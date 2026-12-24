@@ -6,8 +6,10 @@ import {chromium} from 'playwright';
 const base=process.env.VIALAB_STATIC_URL||'http://127.0.0.1:8001';
 const start=Date.parse('2026-10-31T00:30:00+01:00');
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+let page;
 try {
-  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
+  page=await browser.newPage({viewport:{width:1280,height:800}});
+  const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:original.call(this,type,...args);};});
   await page.clock.install({time:new Date(start)});
@@ -17,14 +19,25 @@ try {
     entered();await gate;
     await route.fulfill({json:{features:[[1,'rail','Vía de prueba','','','rail',[[37.39,-5.98],[37.40,-5.97]]]],stations:[],counts:{rail:1},source_date:'2026-10-30'}});
   });
+  const pageNow=async()=>{
+    try { return await page.evaluate(()=>Date.now()); }
+    catch (error) {
+      if (page.isClosed()) return null;
+      throw error;
+    }
+  };
   await page.route('**/api/trenes**',async route=>{
     const scope=new URL(route.request().url()).searchParams.get('ambito');
     if(scope==='espana')return route.fulfill({status:404,body:'static host'});
-    const now=(await page.evaluate(()=>Date.now()))/1000,empty={status:'fresh',header_timestamp:now,count:0,vehicles:[]};
+    const ms=await pageNow();
+    if(ms==null)return route.abort();
+    const now=ms/1000,empty={status:'fresh',header_timestamp:now,count:0,vehicles:[]};
     return route.fulfill({json:{scope:'sevilla',generated_at:now,fresh_seconds:90,feeds:{cercanias:empty,larga_distancia:empty}}});
   });
   await page.route('https://radardetrenes.com/api/v1/fleet?type=all',async route=>{
-    calls++;const time=new Date(await page.evaluate(()=>Date.now())).toISOString();
+    const ms=await pageNow();
+    if(ms==null)return route.abort();
+    calls++;const time=new Date(ms).toISOString();
     const trains=Array.from({length:calls},(_,index)=>({id:`polling-${index}`,trainCode:`0130${index}`,type:'long_distance',latitude:37.39,longitude:-5.98,timestamp:time,productName:'MD'}));
     return route.fulfill({json:{updatedAt:time,count:trains.length,trains}});
   });
@@ -55,11 +68,21 @@ try {
   assert.equal(calls,3,'reanuda al mostrar la pestaña');
 
   await page.locator('#showSevilla').click();
+  await page.locator('#sevillaView').waitFor({state:'visible'});
+  // On the static test server a 404 marks the local API missing, so Sevilla
+  // may also read Radar. Spain's own count must stay frozen while that view
+  // is hidden; a new national snapshot would change #nationalAVCount.
+  const spainCount=await page.locator('#nationalAVCount').textContent();
   await page.clock.fastForward(62000);
-  assert.equal(calls,3,'España no consulta mientras se muestra Sevilla');
+  assert.equal(await page.locator('#nationalAVCount').textContent(),spainCount,'España no actualiza su flota mientras se muestra Sevilla');
   await page.locator('#showNational').click();
-  await waitForRenderedCount(4);
-  assert.equal(calls,4,'España reanuda su consulta al volver');
+  // Returning may reuse a Radar snapshot that Sevilla fetched, so the proof
+  // is that Spain renders a newer count, not that the shared request counter moved.
+  await page.waitForFunction(previous=>document.querySelector('#nationalAVCount')?.textContent!==previous,spainCount,{timeout:15000});
+  assert.notEqual(await page.locator('#nationalAVCount').textContent(),spainCount,'España reanuda su consulta al volver');
   assert.deepEqual(errors,[]);
   console.log('OK · sondeo tras la caché y pausa/reanudación por vista y pestaña');
-}finally{await browser.close();}
+}finally{
+  await page?.unrouteAll({behavior:'ignoreErrors'}).catch(()=>{});
+  await browser.close();
+}
