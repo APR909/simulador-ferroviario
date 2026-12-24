@@ -8,7 +8,7 @@
   <title>Vía Lab · Red ferroviaria de España y Sevilla</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=18">
+  <link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap">Saltar al mapa</a>
@@ -28,7 +28,7 @@
       <svg class="theme-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2m12.4 0h2M4.2 4.2l1.4 1.4m8.8 8.8 1.4 1.4m0-11.6-1.4 1.4m-8.8 8.8-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       <span id="themeLabel">Oscuro</span>
     </button>
-    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> VÍAS REALES · SIMULACIÓN DIDÁCTICA</span><span class="version">v 0.14.0</span></div>
+    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> VÍAS REALES · SIMULACIÓN DIDÁCTICA</span><span class="version">v 0.15.0</span></div>
   </header>
 
   <div class="app-layout view" id="sevillaView" hidden>
@@ -281,6 +281,7 @@
       </div>
       <div class="timetable-tabs" role="tablist" aria-label="Secciones de itinerarios">
         <button type="button" role="tab" id="timetableTabCurrent" data-timetable-tab="current" aria-selected="true" aria-controls="timetablePanelCurrent">En curso</button>
+        <button type="button" role="tab" id="timetableTabLine" data-timetable-tab="line" aria-selected="false" aria-controls="timetablePanelLine">Línea</button>
         <button type="button" role="tab" id="timetableTabTimeline" data-timetable-tab="timeline" aria-selected="false" aria-controls="timetablePanelTimeline">24 horas</button>
         <button type="button" role="tab" id="timetableTabMap" data-timetable-tab="map" aria-selected="false" aria-controls="timetableMap">Mapa</button>
       </div>
@@ -294,6 +295,24 @@
         <p id="timetableCurrentStatus" class="timetable-current-status" role="status">Conectando con la flota actual…</p>
         <div id="timetableCurrentResults" class="timetable-results timetable-current-results" aria-label="Trenes detectados actualmente"></div>
         <button type="button" id="timetableCurrentMore" class="timetable-more" hidden>Mostrar más recorridos</button>
+      </section>
+      <section class="panel-section timetable-line" id="timetablePanelLine" aria-labelledby="timetable-line-heading">
+        <div class="section-title"><h2 id="timetable-line-heading">SEGUIR UNA LÍNEA</h2><span class="section-number">LÍNEA</span></div>
+        <p class="timetable-current-description">Elige una línea de Cercanías o un corredor de AV / LD / MD. Las horas estimadas salen del tablón actual; el horario solo no demuestra que el tren haya pasado.</p>
+        <label class="field-label" for="timetableLineKind">TIPO</label>
+        <select id="timetableLineKind" class="timetable-search"><option value="commuter">Cercanías</option><option value="long_distance">AV / LD / MD</option></select>
+        <label class="field-label timetable-search-label" for="timetableLineSearch">BUSCAR LÍNEA O ESTACIÓN</label>
+        <input id="timetableLineSearch" class="timetable-search" type="search" autocomplete="off" placeholder="Ej. C1, AVE o Santa Justa" disabled>
+        <label class="field-label timetable-search-label" for="timetableLineSelect">LÍNEA</label>
+        <select id="timetableLineSelect" class="timetable-search" disabled><option value="">Cargando líneas…</option></select>
+        <label class="field-label timetable-search-label" for="timetableLineStation">ESTACIÓN DEL TABLÓN</label>
+        <select id="timetableLineStation" class="timetable-search" disabled><option value="">Elige una línea</option></select>
+        <p id="timetableLineStatus" class="timetable-current-status" role="status">Las líneas aparecen al cargar los horarios.</p>
+        <div class="timetable-results-heading"><span>PASOS EN ESTA ESTACIÓN</span><strong id="timetableLineBoardCount">—</strong></div>
+        <div id="timetableLineBoard" class="timetable-results timetable-line-board" aria-label="Horas estimadas de la línea en la estación"></div>
+        <div class="timetable-results-heading"><span>TRENES DE LA LÍNEA</span><strong id="timetableLineTrainCount">—</strong></div>
+        <p class="timetable-results-explainer">Detectado es una posición publicada. Programado es solo el horario. Pulsa un tren para ver su itinerario.</p>
+        <div id="timetableLineTrains" class="timetable-results" aria-label="Trenes de la línea seleccionada"></div>
       </section>
       <section class="panel-section timetable-controls" id="timetablePanelTimeline" aria-labelledby="timetable-heading">
         <div class="section-title"><h2 id="timetable-heading">LÍNEA DE TIEMPO</h2><span class="section-number">24 H</span></div>
@@ -332,6 +351,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=18"></script>
+  <script type="module" src="src/app.js?v=19"></script>
 </body>
 </html>

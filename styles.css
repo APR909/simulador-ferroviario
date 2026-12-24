@@ -423,12 +423,37 @@ html[data-theme="dark"] .timetable-current-result .timetable-current-badge,html[
 .timetable-tabs{display:flex;gap:6px;margin:0 0 12px}
 .timetable-tabs button{flex:1;border:1px solid #d5e4d8;border-radius:6px;background:#f4f8f4;color:#3d6758;font-size:13px;font-weight:800;padding:8px 10px}
 .timetable-tabs button[aria-selected="true"]{background:#205c50;border-color:#205c50;color:#fff}
+#timetablePanelLine{display:none}
+.timetable-line .field-label{display:block;margin:10px 0 6px}
+.timetable-line .timetable-results-heading{margin-top:14px;align-items:flex-start}
+.timetable-line .timetable-results-heading strong{text-align:right;line-height:1.3}
+.timetable-line-board{max-height:240px}
+.timetable-line-pass{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid #e0eae0;border-radius:5px;background:#fff;color:#426356}
+.timetable-line-pass strong{font-size:11px;color:#215e4d}
+.timetable-line-pass span{font-size:10px;line-height:1.35}
+.timetable-line-pass small{font-size:10px;font-weight:750}
+.timetable-line-pass small.estimada{color:#a86616}
+.timetable-line-pass small.real{color:#16795d}
+.timetable-line-pass small.programada{color:#63796a}
+.timetable-line-train{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:8px 10px;border:1px solid #e0eae0;border-radius:5px;background:#fff;color:#426356;text-align:left}
+.timetable-line-train strong{font-size:11px;color:#215e4d}
+.timetable-line-train span{font-size:10px}
+.timetable-line-train small{font-size:9px;font-weight:800;letter-spacing:.04em;color:#917751}
+html[data-theme="dark"] .timetable-line-train{background:#172b22;border-color:#405e4d;color:#d5eadc}
+html[data-theme="dark"] .timetable-line-train strong{color:#e7f7ee}
+html[data-theme="dark"] .timetable-line-pass{background:#172b22;border-color:#405e4d;color:#d5eadc}
+html[data-theme="dark"] .timetable-line-pass strong{color:#e7f7ee}
 @media(min-width:651px){
   #timetableTabMap{display:none}
   .timetable-layout #timetablePanelCurrent,.timetable-layout #timetablePanelTimeline{display:block}
+  .timetable-layout[data-tab="line"] #timetablePanelLine{display:block}
+  .timetable-layout[data-tab="line"] #timetablePanelCurrent,.timetable-layout[data-tab="line"] #timetablePanelTimeline{display:none}
 }
 @media(max-width:650px){
-  .timetable-layout[data-tab="current"] #timetablePanelTimeline,.timetable-layout[data-tab="timeline"] #timetablePanelCurrent,.timetable-layout:not([data-tab]) #timetablePanelTimeline{display:none}
+  .timetable-layout[data-tab="current"] #timetablePanelTimeline,.timetable-layout[data-tab="timeline"] #timetablePanelCurrent,.timetable-layout:not([data-tab]) #timetablePanelTimeline,.timetable-layout[data-tab="line"] #timetablePanelCurrent,.timetable-layout[data-tab="line"] #timetablePanelTimeline,.timetable-layout[data-tab="map"] #timetablePanelLine,.timetable-layout[data-tab="current"] #timetablePanelLine,.timetable-layout[data-tab="timeline"] #timetablePanelLine{display:none}
+  .timetable-layout[data-tab="line"] #timetablePanelLine{display:block}
+  .timetable-sidebar>.timetable-line{order:1;background:#fff;padding:16px 18px}
+  html[data-theme="dark"] .timetable-sidebar>.timetable-line{background:#13231c}
   .view-switch button,.region-actions button,.theme-toggle,.timetable-tabs button{min-height:44px;min-width:44px}
   .national-map-wrap{display:flex;flex-direction:column;height:auto;min-height:0;overflow:visible}
   .national-map-wrap #nationalMap{position:relative;height:52vh;min-height:300px}
@@ -437,7 +462,7 @@ html[data-theme="dark"] .timetable-current-result .timetable-current-badge,html[
   .national-map-card .map-card-label,.national-map-card .base-status{grid-column:1 / -1}
   .national-legend{position:static;left:auto;bottom:auto;max-width:none;margin-top:8px;box-shadow:none}
   .ltv-map-status{bottom:auto;top:auto;position:static;margin-top:8px;max-width:none}
-  .timetable-layout[data-tab="current"] .timetable-main,.timetable-layout[data-tab="timeline"] .timetable-main{display:none}
+  .timetable-layout[data-tab="current"] .timetable-main,.timetable-layout[data-tab="timeline"] .timetable-main,.timetable-layout[data-tab="line"] .timetable-main{display:none}
   .timetable-layout[data-tab="map"] .timetable-sidebar>.timetable-current,.timetable-layout[data-tab="map"] .timetable-sidebar>.timetable-controls,.timetable-layout[data-tab="map"] .timetable-source{display:none}
   .timetable-layout[data-tab="map"] .timetable-main{display:flex;flex-direction:column}
   .timetable-layout[data-tab="map"] .timetable-detail{order:1}

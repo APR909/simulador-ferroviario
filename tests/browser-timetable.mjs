@@ -184,4 +184,40 @@ try {
   assert.deepEqual(fileErrors,[]);
   await offline.close();
   console.log('OK · HTML autocontenido sin red');
+
+  const linePage=await browser.newPage({viewport:{width:1280,height:800}});
+  const lineErrors=[];
+  linePage.on('pageerror',error=>lineErrors.push(error.message));
+  await linePage.clock.install({time:new Date(now)});
+  const lineFixture={...fixture,stops:[...fixture.stops,['13200','Bilbao-Abando',43.26,-2.928],['13400','Santurtzi',43.329,-3.032]],
+    trips:[...fixture.trips,
+      [1,'23502','C1','1',[0,23*3600+40*60,23*3600+40*60,1,24*3600+50*60,24*3600+50*60]],
+      [1,'23590','C1','1',[3,23*3600+40*60,23*3600+40*60,4,24*3600+50*60,24*3600+50*60]]]};
+  await linePage.route('**/data/itinerarios-renfe.json',route=>route.fulfill({json:lineFixture}));
+  await linePage.route('https://radardetrenes.com/api/v1/fleet?type=all',route=>route.fulfill({json:{updatedAt:now,count:0,trains:[]}}));
+  await linePage.route('**/api/trenes**',route=>route.fulfill({status:404,body:'static'}));
+  await linePage.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',async route=>{
+    const code=route.request().url().split('/').at(-2);
+    const current=await linePage.evaluate(()=>Date.now());
+    const departures=code==='51003'?[{trainCode:'23502',stationCode:'51003',originCode:'51003',destinationCode:'51100',originName:'Sevilla Santa Justa',destinationName:'San Bernardo',trafficType:'CERCANIAS',line:'C1',plannedTime:now+10*60000,delayMinutes:6,timeType:'ESTIMATED',timestamp:current}]:[];
+    return route.fulfill({json:{updatedAt:current,arrivals:[],departures}});
+  });
+  await linePage.goto(`${url}/#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
+  await linePage.locator('#timetableTabLine').click();
+  await linePage.locator('#timetableLineSelect:not([disabled])').waitFor({timeout:45000});
+  const lineValues=await linePage.locator('#timetableLineSelect option').evaluateAll(options=>options.map(option=>option.textContent));
+  assert.equal(lineValues.filter(label=>label.startsWith('C1 · ')).length,2,'cada núcleo C1 debe aparecer por separado');
+  const sevilla=lineValues.find(label=>label.includes('Sevilla')||label.includes('San Bernardo'));
+  await linePage.locator('#timetableLineSelect').selectOption({label:sevilla});
+  await linePage.locator('#timetableLineStation').selectOption('51003');
+  await linePage.locator('#timetableLineBoard .timetable-line-pass small.estimada').waitFor({timeout:15000});
+  assert.match(await linePage.locator('#timetableLineBoard').innerText(),/23502/);
+  assert.match(await linePage.locator('#timetableLineBoard .estimada').innerText(),/estimada/);
+  assert.match(await linePage.locator('#timetableLineBoard').innerText(),/\+6 min/);
+  await linePage.locator('.timetable-line-train').filter({hasText:'23502'}).click();
+  await linePage.locator('#timetableJourneyHeading').filter({hasText:'23502'}).waitFor({timeout:15000});
+  assert.equal(await linePage.locator('#timetableStops tr').count(),2);
+  assert.deepEqual(lineErrors,[]);
+  console.log('OK · línea de Cercanías separada por núcleo y hora estimada del tablón');
+  await linePage.close();
 } finally {await browser.close();}

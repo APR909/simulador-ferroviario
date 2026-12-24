@@ -3,6 +3,7 @@ import { LIVE_POLL_MS, summarizeLive, recentTimestamp } from './realtime.js?v=12
 import { fetchRadarPositions } from './live-source.js?v=16';
 import { matchLiveJourneys } from './live-journeys.js?v=15';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, liveTimeDiffers } from './timetable-follow.js';
+import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode } from './timetable-lines.js';
 
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
@@ -38,7 +39,8 @@ export async function initializeTimetableView(setupBasemap) {
   const drawing=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',
-    current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'}};
+    current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
+    line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',board:null,status:'idle',sequence:0,timer:null,busy:false}};
   function selectedLiveVehicle() {
     return state.current.selectedId ? state.current.vehicles.find(v=>v.id===state.current.selectedId) || null : null;
   }
@@ -49,7 +51,7 @@ export async function initializeTimetableView(setupBasemap) {
   timetableElement('timetableBaseRetry').addEventListener('click',()=>setupBasemap(map,timetableElement('timetableBaseStatus'),timetableElement('timetableBaseRetry')));
   const timetableLayout=document.getElementById('timetableView');
   function setTimetableTab(tab) {
-    if (!['current','timeline','map'].includes(tab)) tab='current';
+    if (!['current','line','timeline','map'].includes(tab)) tab='current';
     timetableLayout?.setAttribute('data-tab', tab);
     for (const button of document.querySelectorAll('[data-timetable-tab]')) {
       const selected=button.dataset.timetableTab===tab;
@@ -57,6 +59,7 @@ export async function initializeTimetableView(setupBasemap) {
       button.tabIndex=selected ? 0 : -1;
     }
     if (tab==='map') requestAnimationFrame(()=>map.invalidateSize({animate:false}));
+    if (tab==='line') { renderLinePanel(); if(lineCanPoll())refreshLineBoard(); }
   }
   for (const button of document.querySelectorAll('[data-timetable-tab]')) {
     button.addEventListener('click',()=>setTimetableTab(button.dataset.timetableTab));
@@ -104,6 +107,148 @@ export async function initializeTimetableView(setupBasemap) {
     const cell=timetableNode('td','Selecciona un viaje en la lista.');cell.colSpan=3;
     const row=timetableNode('tr');row.append(cell);timetableElement('timetableStops').replaceChildren(row);
     renderCurrentList();renderCurrentMap();
+    if(state.line.selectedId)drawLineOverview();
+  }
+  function selectedLine() {
+    return lineById(state.line.groups, state.line.selectedId);
+  }
+  function lineCanPoll() {
+    return Boolean(state.active && !document.hidden && !timetableElement('timetableView').hidden && selectedLine() && state.line.stationCode);
+  }
+  function stopLinePolling() {
+    clearTimeout(state.line.timer);state.line.timer=null;state.line.sequence++;state.line.busy=false;
+  }
+  function drawLineOverview() {
+    const line=selectedLine();
+    if(!line || state.selected || state.current.selectedId)return;
+    drawing.clearLayers();
+    const visits=line.spine?.visits || [];
+    const points=visits.map(visit=>[visit.station.latitude,visit.station.longitude]).filter(point=>point.every(Number.isFinite));
+    if(points.length>1)L.polyline(points,{color:'#1f7a68',weight:3,opacity:.85,dashArray:'6 8',interactive:false}).addTo(drawing);
+    for(const visit of visits) {
+      if(!Number.isFinite(visit.station.latitude) || !Number.isFinite(visit.station.longitude))continue;
+      L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:4,color:'#fff',weight:1,fillColor:'#1f7a68',fillOpacity:1})
+        .bindTooltip(visit.station.name).addTo(drawing);
+    }
+    timetableElement('timetableMapNotice').textContent=`${line.label}: recorrido publicado más largo. La línea discontinua une estaciones y no es la vía. Algunos trenes hacen un recorrido más corto.`;
+    if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
+  }
+  function fillLineSelect() {
+    const select=timetableElement('timetableLineSelect'),query=timetableSearchText(state.line.query);
+    const lines=state.line.groups.filter(line=>line.kind===state.line.kind && (!query || line.search.includes(query)));
+    const previous=state.line.selectedId;
+    select.replaceChildren();
+    const placeholder=timetableNode('option',lines.length?'Elige una línea':'No hay líneas con ese filtro');
+    placeholder.value='';select.append(placeholder);
+    for(const line of lines) {
+      const option=timetableNode('option',line.label);option.value=line.id;select.append(option);
+    }
+    select.disabled=!state.index;
+    if(lines.some(line=>line.id===previous))select.value=previous;
+    else if(previous){state.line.selectedId='';state.line.stationCode='';}
+  }
+  function fillLineStations(line) {
+    const select=timetableElement('timetableLineStation');
+    select.replaceChildren();
+    if(!line) {
+      const option=timetableNode('option','Elige una línea');option.value='';select.append(option);select.disabled=true;return;
+    }
+    for(const station of line.stations) {
+      const option=timetableNode('option',station.name);option.value=timetableStationCode(station.code);select.append(option);
+    }
+    select.disabled=!line.stations.length;
+    if(!line.codes.has(state.line.stationCode)) {
+      const query=timetableSearchText(state.line.query);
+      const searched=query ? line.stations.find(station=>timetableSearchText(station.name).includes(query)) : null;
+      const anchor=line.stations.find(station=>station.name===line.anchor);
+      state.line.stationCode=timetableStationCode((searched||anchor||line.stations[0])?.code);
+    }
+    select.value=state.line.stationCode;
+  }
+  function renderLineBoard() {
+    const box=timetableElement('timetableLineBoard'),count=timetableElement('timetableLineBoardCount'),line=selectedLine();
+    box.replaceChildren();
+    if(!line){count.textContent='—';box.append(timetableNode('p','Elige una línea para consultar el tablón.','timetable-empty'));return;}
+    if(state.line.status==='loading'){count.textContent='—';box.append(timetableNode('p','Consultando el tablón de la estación…','timetable-empty'));return;}
+    if(state.line.status==='stale'){count.textContent='—';box.append(timetableNode('p','El tablón está desactualizado; no se muestran horas como actuales.','timetable-empty'));return;}
+    if(state.line.status==='rate'){count.textContent='—';box.append(timetableNode('p','El proveedor limita las consultas; se esperará antes de reintentar.','timetable-empty'));return;}
+    if(state.line.status!=='ready'){count.textContent='—';box.append(timetableNode('p','Sin tablón reciente no se muestran horas estimadas.','timetable-empty'));return;}
+    const result=lineBoardPasses(state.line.board,line,state.line.stationCode,Date.now());
+    if(result.status!=='ok'){count.textContent='—';box.append(timetableNode('p','El tablón está desactualizado; no se muestran horas como actuales.','timetable-empty'));return;}
+    count.textContent=String(result.rows.length);
+    if(!result.rows.length){box.append(timetableNode('p','No hay pasos de esta línea en las próximas horas de este tablón.','timetable-empty'));return;}
+    for(const row of result.rows) {
+      const item=timetableNode('div',undefined,'timetable-line-pass');
+      const delay=row.basis==='programada'?'sin estimación publicada':`${row.delayMinutes>0?'+':''}${row.delayMinutes} min`;
+      item.append(timetableNode('strong',row.label),timetableNode('span',`${row.origin} → ${row.destination}`),
+        timetableNode('span',`Programada ${row.planned}`),timetableNode('small',`${row.basis} ${row.when} · ${delay}`,row.basis));
+      box.append(item);
+    }
+  }
+  function renderLineTrains() {
+    const box=timetableElement('timetableLineTrains'),count=timetableElement('timetableLineTrainCount'),line=selectedLine();
+    box.replaceChildren();
+    if(!line){count.textContent='—';box.append(timetableNode('p','Elige una línea para ver sus trenes.','timetable-empty'));return;}
+    const live=state.current.status==='ready'?state.current.vehicles.filter(vehicle=>vehicleOnTimetableLine(vehicle,line,state.current.matches.get(vehicle.id))):[];
+    const scheduled=state.index?findTimetableJourneys(state.index,Date.now(),{av:line.feed===0,commuter:line.feed===1}).filter(journey=>line.patternIds.has(journey.pattern.id)):[];
+    count.textContent=`${live.length} detectados · ${scheduled.length} según horario`;
+    if(state.current.status!=='ready')box.append(timetableNode('p',state.current.status==='paused'?'La flota se consulta al abrir esta vista.':'Sin instantánea reciente no se listan trenes detectados.','timetable-empty'));
+    for(const vehicle of live.slice(0,12)) {
+      const button=timetableNode('button',undefined,'timetable-line-train');button.type='button';
+      button.append(timetableNode('strong',currentName(vehicle)),timetableNode('span',currentRoute(vehicle)),timetableNode('small','DETECTADO'));
+      button.addEventListener('click',()=>selectCurrent(vehicle.id));
+      box.append(button);
+    }
+    for(const journey of scheduled.slice(0,12)) {
+      const button=timetableNode('button',undefined,'timetable-line-train');button.type='button';
+      button.append(timetableNode('strong',timetablePatternName(journey)),timetableNode('span',currentDescription(journey)),
+        timetableNode('span',`${formatTimetableTime(journey.departure)} → ${formatTimetableTime(journey.arrival)}`),timetableNode('small','SEGÚN HORARIO'));
+      button.addEventListener('click',()=>selectJourney(journey));
+      box.append(button);
+    }
+    if(!live.length && !scheduled.length)box.append(timetableNode('p','Ahora no hay trenes detectados ni servicios programados de esta línea.','timetable-empty'));
+  }
+  function renderLinePanel() {
+    const status=timetableElement('timetableLineStatus');
+    if(!status)return;
+    fillLineSelect();
+    const line=selectedLine();
+    fillLineStations(line);
+    timetableElement('timetableLineSearch').disabled=!state.index;
+    if(!state.index)status.textContent=state.timetableStatus==='error'?'No hay horarios para separar las líneas.':'Cargando horarios para separar las líneas…';
+    else if(!line)status.textContent='Elige una línea. Cercanías con el mismo código en otra ciudad aparecen por separado.';
+    else status.textContent=`${line.label} · ${line.stations.length} estaciones publicadas. La hora estimada solo aparece si el tablón la marca como estimada o real.`;
+    renderLineBoard();renderLineTrains();
+  }
+  async function refreshLineBoard() {
+    clearTimeout(state.line.timer);state.line.timer=null;
+    if(!lineCanPoll() || state.line.busy)return;
+    const line=selectedLine(),code=state.line.stationCode,sequence=++state.line.sequence;
+    state.line.busy=true;
+    if(state.line.status!=='ready'){state.line.status='loading';renderLineBoard();}
+    try {
+      const board=await boardSource.get(code);
+      if(sequence!==state.line.sequence || !lineCanPoll() || selectedLine()!==line || state.line.stationCode!==code)return;
+      state.line.board=board;state.line.status=isTimetableBoardFresh(board,Date.now())?'ready':'stale';
+    } catch(error) {
+      if(sequence!==state.line.sequence)return;
+      state.line.board=null;state.line.status=error?.status===429?'rate':'error';
+      if(error?.status===429)state.retryAfter=Math.max(state.retryAfter,Date.now()+(error.retryAfterMs||120000));
+    } finally {
+      if(sequence===state.line.sequence)state.line.busy=false;
+      renderLineBoard();
+      if(lineCanPoll())state.line.timer=setTimeout(refreshLineBoard,Math.max(TIMETABLE_BOARD_REFRESH_MS,state.retryAfter-Date.now(),1000));
+    }
+  }
+  function chooseLine(id) {
+    state.line.selectedId=id||'';
+    state.line.stationCode='';
+    state.line.board=null;state.line.status='idle';
+    stopLinePolling();
+    if(state.selected || state.current.selectedId)resetSelection();
+    renderLinePanel();
+    if(!state.selected && !state.current.selectedId)drawLineOverview();
+    if(lineCanPoll())refreshLineBoard();
   }
   function updateResults({preserveSelection=false}={}) {
     const instant=updateClock();
@@ -260,6 +405,7 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function selectJourney(journey,{liveId=null}={}) {
     state.selectionVersion++;stopAuto();state.selected=journey;state.current.selectedId=liveId;state.current.selectedKey=liveId ? journey.key : null;state.current.selectedSignature=liveId ? currentIdentity(state.current.vehicles.find(v=>v.id===liveId)) : '';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=true;
+    renderLinePanel();
     timetableElement('timetableJourneyHeading').textContent=selectedTrainName(journey);
     const pattern=timetablePatternLabel(journey);
     const liveName=selectedTrainName(journey);
@@ -474,7 +620,7 @@ export async function initializeTimetableView(setupBasemap) {
       const journey=live.matches.get(live.selectedId);live.pendingMatch=false;
       if(journey)selectJourney(journey,{liveId:live.selectedId});
     }
-    renderCurrentList();renderCurrentMap();updateCurrentStatus(summary);
+    renderCurrentList();renderCurrentMap();updateCurrentStatus(summary);renderLineTrains();
     if(state.selected){updateResults({preserveSelection:true});renderStops();}
     else if(live.selectedId)drawUnmatchedCurrent(selectedVehicle || null);
     clearTimeout(live.expiry);live.expiry=null;
@@ -537,6 +683,10 @@ export async function initializeTimetableView(setupBasemap) {
   timetableElement('timetableCurrentType').addEventListener('change',()=>{state.current.limit=8;renderCurrentList();renderCurrentMap();updateCurrentStatus();});
   timetableElement('timetableCurrentMap').addEventListener('change',renderCurrentMap);
   timetableElement('timetableCurrentMore').addEventListener('click',()=>{state.current.limit+=8;renderCurrentList();});
+  timetableElement('timetableLineKind').addEventListener('change',()=>{state.line.kind=timetableElement('timetableLineKind').value;state.line.selectedId='';state.line.stationCode='';stopLinePolling();if(state.selected||state.current.selectedId)resetSelection();renderLinePanel();});
+  timetableElement('timetableLineSearch').addEventListener('input',()=>{state.line.query=timetableElement('timetableLineSearch').value;renderLinePanel();});
+  timetableElement('timetableLineSelect').addEventListener('change',()=>chooseLine(timetableElement('timetableLineSelect').value));
+  timetableElement('timetableLineStation').addEventListener('change',()=>{state.line.stationCode=timetableElement('timetableLineStation').value;state.line.board=null;state.line.status='idle';stopLinePolling();renderLineBoard();if(lineCanPoll())refreshLineBoard();});
   timetableElement('timetableRange').addEventListener('input',()=>{state.limit=12;updateResults();});
   timetableElement('timetableSearch').addEventListener('input',()=>{state.limit=12;updateResults();});
   for(const id of ['timetableAV','timetableCommuter'])timetableElement(id).addEventListener('change',()=>{state.limit=12;updateResults();});
@@ -549,8 +699,8 @@ export async function initializeTimetableView(setupBasemap) {
     updateResults({preserveSelection:true});
   }
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){pauseAuto();stopCurrentPolling();}
-    else if(state.active){advanceWindow();refreshCurrentFleet();if(state.selected)refreshBoards();}
+    if(document.hidden){pauseAuto();stopCurrentPolling();stopLinePolling();}
+    else if(state.active){advanceWindow();refreshCurrentFleet();if(state.selected)refreshBoards();refreshLineBoard();}
   });
   for(const button of document.querySelectorAll('[data-timetable-offset]'))button.addEventListener('click',()=>{
     state.windowEnd=Date.now();timetableElement('timetableRange').value=String(1440-Number(button.dataset.timetableOffset)*60);
@@ -574,7 +724,9 @@ export async function initializeTimetableView(setupBasemap) {
       const date=Number.isFinite(captured)?formatTimetableTime(captured):'desconocida';
       state.statusBase=`Instantánea ${date} · Días de servicio incluidos: AV/LD/MD ${timetableDateLabel(av.included_from)}–${timetableDateLabel(av.included_until)}; Cercanías ${timetableDateLabel(cer.included_from)}–${timetableDateLabel(cer.included_until)}. Puede haber horarios incompletos o cambios.`;
       timetableElement('timetableRange').disabled=false;timetableElement('timetableSearch').disabled=false;
+      state.line.groups=buildTimetableLines(state.index);
       updateResults({preserveSelection:true});
+      renderLinePanel();
       if(state.current.payload)updateCurrentFromPayload();
     } catch(error) {
       state.timetableStatus='error';state.current.pendingMatch=false;
@@ -582,6 +734,7 @@ export async function initializeTimetableView(setupBasemap) {
       timetableElement('timetableDatasetStatus').textContent=`No se pudieron cargar los horarios: ${reason}.`;
       timetableElement('timetableCount').textContent='—';
       timetableElement('timetableResults').replaceChildren(timetableNode('p','No hay una instantánea de horarios disponible.','timetable-empty'));
+      state.line.groups=[];renderLinePanel();
       if(state.current.payload) {
         renderCurrentList();renderCurrentMap();
         if(!state.selected && state.current.selectedId)drawUnmatchedCurrent(state.current.vehicles.find(v=>v.id===state.current.selectedId) || null);
@@ -597,8 +750,9 @@ export async function initializeTimetableView(setupBasemap) {
       advanceWindow();
       if(!document.hidden)refreshCurrentFleet();
       if(state.selected && !document.hidden)refreshBoards();else updateBoardStatus();
+      if(!document.hidden)refreshLineBoard();
     },
-    hide(){state.active=false;pauseAuto();stopCurrentPolling();},
+    hide(){state.active=false;pauseAuto();stopCurrentPolling();stopLinePolling();},
     map,
   };
 }
