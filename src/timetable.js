@@ -164,14 +164,16 @@ export function matchBoardEvent(board, journey, stopIndex, kind, now=Date.now())
 
 export function createBoardSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now()}={}) {
   const cache=new Map();
-  async function get(code,{signal}={}) {
+  async function get(code,{signal,force=false}={}) {
     if(typeof code!=='string' || !/^\d{1,8}$/.test(code))throw new Error('Código de estación no válido.');
     if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
     const key=timetableCanonicalCode(code),now=clock();
     for(const [cachedKey,item] of cache)if(!item.pending && (now-item.at<0 || now-item.at>=30000))cache.delete(cachedKey);
     const old=cache.get(key);
     // Never attach a new selection to a request canceled by an older selection.
-    if(old && now-old.at>=0 && now-old.at<30000 && !(old.pending && old.signal?.aborted))return old.promise;
+    // A manual refresh may skip a finished cache entry, but still joins a request already in flight.
+    const reusable=old && now-old.at>=0 && now-old.at<30000 && !(old.pending && old.signal?.aborted);
+    if(reusable && (!force || old.pending))return old.promise;
     // Keep long browsing sessions bounded without evicting requests in flight.
     for(const [cachedKey,item] of cache)if(cache.size>=48 && !item.pending)cache.delete(cachedKey);
     const entry={at:now,signal,pending:true,promise:null};
