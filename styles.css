@@ -386,3 +386,53 @@ html[data-theme="dark"] .timetable-current-result .timetable-current-badge,html[
   .timetable-current-results{max-height:240px}
   html[data-theme="dark"] .timetable-sidebar>.timetable-current{background:#13231c}
 }
+
+/* Readable type, skip link, clustering, collapsible legend and itinerary tabs. */
+.skip-link{position:absolute;left:12px;top:-48px;z-index:2000;background:#205c50;color:#fff;padding:10px 14px;border-radius:6px;font-size:14px;font-weight:750;text-decoration:none}
+.skip-link:focus{top:12px}
+.section-title h2,.field-label,.index-tag,.map-overline,.live-badge,.state-pill,.count-pill,.section-number,.brand-caption,.demo-badge,.version,.map-card-label,.map-card-sub,.national-layer b,.national-layer small,.national-hint,.national-disclaimer,.ltv-date,.ltv-warning,.cancel-warning,.live-disclaimer,.live-footer,.live-sources,.national-bottom,.timetable-current-description,.timetable-data-status,.source-status{font-size:12px}
+.view-switch button,.region-actions button,.theme-toggle,.map-button,.timetable-quick button,.timetable-more,.legend-toggle,.timetable-tabs button{min-height:40px}
+.cluster-marker{background:transparent;border:0}
+.cluster-pin{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;border:2px solid #fff;color:#fff;font:800 12px/1 system-ui,sans-serif;box-shadow:0 2px 8px #13261f66}
+.cluster-train .cluster-pin,.cluster-pin.cluster-train{background:#1f6f9a}
+.cluster-ltv .cluster-pin,.cluster-pin.cluster-ltv{background:#a6662b}
+.legend-toggle{border:0;background:transparent;color:#3d6758;font-size:12px;font-weight:800;padding:4px 0;min-height:36px}
+.national-map-wrap{display:flex;flex-direction:column;overflow:visible}
+.national-map-wrap #nationalMap{position:relative;flex:1;min-height:280px}
+.national-legend{position:static;left:auto;bottom:auto;max-width:none;margin-top:8px;align-items:flex-start;flex-direction:column;gap:8px;box-shadow:none}
+.national-legend .legend-body{display:flex;flex-wrap:wrap;gap:10px 12px}
+.national-legend.is-collapsed .legend-body{display:none}
+.ltv-map-status{right:14px;bottom:14px}
+.source-status{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 0}
+.source-status span{border:1px solid #d7e4d8;border-radius:999px;padding:5px 9px;background:#fff;color:#4d6b5d;font-weight:700}
+.source-status span[data-state="warn"]{border-color:#e4c9a4;background:#fff7ec;color:#8a5a2b}
+.source-status span[data-state="ok"]{border-color:#c5e0cf;background:#eef8f1;color:#2d6d55}
+.national-cancellations.is-static-unavailable .cancel-option,.national-cancellations.is-static-unavailable .cancel-warning,.national-cancellations.is-static-unavailable .ltv-details,.national-cancellations.is-static-unavailable .ltv-sources{display:none}
+.timetable-tabs{display:flex;gap:6px;margin:0 0 12px}
+.timetable-tabs button{flex:1;border:1px solid #d5e4d8;border-radius:6px;background:#f4f8f4;color:#3d6758;font-size:13px;font-weight:800;padding:8px 10px}
+.timetable-tabs button[aria-selected="true"]{background:#205c50;border-color:#205c50;color:#fff}
+@media(min-width:651px){
+  #timetableTabMap{display:none}
+  .timetable-layout #timetablePanelCurrent,.timetable-layout #timetablePanelTimeline{display:block}
+}
+@media(max-width:650px){
+  .timetable-layout[data-tab="current"] #timetablePanelTimeline,.timetable-layout[data-tab="timeline"] #timetablePanelCurrent,.timetable-layout:not([data-tab]) #timetablePanelTimeline{display:none}
+  .view-switch button,.region-actions button,.theme-toggle,.timetable-tabs button{min-height:44px;min-width:44px}
+  .national-map-wrap{display:flex;flex-direction:column;height:auto;min-height:0;overflow:visible}
+  .national-map-wrap #nationalMap{position:relative;height:52vh;min-height:300px}
+  .national-map-card,.national-notice{position:static;left:auto;right:auto;top:auto;transform:none;width:auto;max-width:none;margin-top:8px}
+  .national-map-card{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:baseline}
+  .national-map-card .map-card-label,.national-map-card .base-status{grid-column:1 / -1}
+  .national-legend{position:static;left:auto;bottom:auto;max-width:none;margin-top:8px;box-shadow:none}
+  .ltv-map-status{bottom:auto;top:auto;position:static;margin-top:8px;max-width:none}
+  .timetable-layout[data-tab="current"] .timetable-main,.timetable-layout[data-tab="timeline"] .timetable-main{display:none}
+  .timetable-layout[data-tab="map"] .timetable-sidebar>.timetable-current,.timetable-layout[data-tab="map"] .timetable-sidebar>.timetable-controls,.timetable-layout[data-tab="map"] .timetable-source{display:none}
+  .timetable-layout[data-tab="map"] .timetable-map-wrap{height:58vh;min-height:320px}
+}
+html[data-theme="dark"] .legend-toggle,html[data-theme="dark"] .source-status span{color:#c5ddd0}
+html[data-theme="dark"] .source-status span{background:#1a2c24;border-color:#3b5347}
+html[data-theme="dark"] .source-status span[data-state="warn"]{background:#3a2e20;border-color:#806040;color:#ffe0b7}
+html[data-theme="dark"] .source-status span[data-state="ok"]{background:#1d3a2c;border-color:#3f6d54;color:#b7ebc9}
+html[data-theme="dark"] .timetable-tabs button{background:#223c31;border-color:#3b5e4b;color:#c8e5d3}
+html[data-theme="dark"] .timetable-tabs button[aria-selected="true"]{background:#3d7a62;border-color:#3d7a62;color:#f3fff8}
+html[data-theme="dark"] .skip-link{background:#3d7a62}

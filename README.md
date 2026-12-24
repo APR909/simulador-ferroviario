@@ -1,6 +1,12 @@
 # Vía Lab · España y Sevilla
 
-Mapa ferroviario web y simulador didáctico. La vista **España** presenta vías de OpenStreetMap, posiciones recientes de Renfe cuando están disponibles y dos capas independientes: **cancelaciones identificables de viajes AV de Renfe** y **limitaciones temporales de velocidad (LTV) de Adif**. La vista **Sevilla** conserva, por separado, el escenario ficticio de cinco líneas, diez trenes y recursos virtuales compartidos. **Itinerarios** permite explorar horarios programados de las últimas 24 horas; no reproduce posiciones históricas.
+Demo publicada: [https://apr909.github.io/simulador-ferroviario/](https://apr909.github.io/simulador-ferroviario/)
+
+Vía Lab es un mapa ferroviario web y un simulador didáctico. La vista inicial **España** muestra vías de OpenStreetMap, posiciones recientes de Renfe cuando la fuente las publica y las limitaciones temporales de velocidad de Adif como instantánea fechada. **Sevilla** conserva un escenario ficticio de circulación. **Itinerarios** permite consultar horarios programados de las últimas 24 horas; no reproduce un histórico GPS.
+
+En GitHub Pages la aplicación es estática: las posiciones se consultan a través de RadarDeTrenes, las LTV usan la instantánea publicada y las cancelaciones AV en directo solo están disponibles con `servidor.py`. No es un sistema de control ferroviario ni debe usarse para operar trenes.
+
+Las notas detalladas de datos, límites y generación siguen a continuación.
 
 > **Límite importante:** las LTV son una instantánea publicada, no un feed de averías o cortes en tiempo real. Las cancelaciones son avisos de viajes de Renfe, no causas ni ubicaciones de cortes. Ninguna capa es un diagnóstico completo de la red; consulta el [estado de la red de Adif](https://www.adif.es/viajeros/estado-de-la-red) para los avisos de tráfico.
 
@@ -12,7 +18,7 @@ Mapa ferroviario web y simulador didáctico. La vista **España** presenta vías
 
 En GitHub Pages la aplicación es estática y no puede ejecutar `servidor.py`. Cuando falta `/api/trenes`, el navegador consulta directamente la API pública con CORS de [RadarDeTrenes](https://radardetrenes.com/docs) para posiciones AV/LD/MD y Cercanías. Se actualiza como máximo cada 30 segundos por pestaña, requiere conexión y depende de la disponibilidad del intermediario. Las consultas de cada vista se pausan al cambiar de vista u ocultar la pestaña y se reanudan al volver. Si el proveedor responde con HTTP 429, se respeta `Retry-After` hasta un máximo de siete días; sin cabecera válida se espera dos minutos. La cobertura es parcial; el reloj del dispositivo debe estar bien ajustado para que se validen correctamente las fechas. Los puntos de Cercanías consultados de esta forma no se animan si su hora GPS individual no puede verificarse.
 
-Además, al seleccionar un itinerario el navegador consulta automáticamente los tablones actuales mediante el mismo intermediario. En GitHub Pages las cancelaciones necesitan el servidor Python y se indican como **SIN SERVIDOR**; las LTV solo muestran la **INSTANTÁNEA** incluida, no una consulta actual. No se presenta ninguna de ellas como disponible en tiempo real.
+Además, al seleccionar un itinerario el navegador consulta automáticamente los tablones actuales mediante el mismo intermediario. En GitHub Pages las cancelaciones no se consultan y el panel indica **NO DISPONIBLE AQUÍ**, sin presentar un recuento vacío. Las LTV muestran la instantánea incluida y, si su fecha supera el umbral de frescura, **DATO ANTIGUO**. No se presenta ninguna de ellas como disponible en tiempo real.
 
 ### Itinerarios y línea de tiempo de 24 horas
 
@@ -148,7 +154,7 @@ La capa **LTV Adif** usa el [servicio público de limitaciones temporales](https
 - El **punto es la referencia geográfica suministrada por Adif**, no una señal física ni necesariamente el inicio, fin o lugar exacto de una incidencia. El registro da los PK inicial y final por separado. Una LTV no es necesariamente una avería o un corte, y no se conocen automáticamente sus causas.
 - Se presentan por separado la **última edición de datos** del servicio, la **fecha efectiva del archivo** indicado por Adif y la **fecha de consulta**. Se usa la más antigua de las dos primeras para evaluar el envejecimiento. Si excede seis horas, la interfaz indica **DATO ANTIGUO**; este umbral es conservador y no describe la periodicidad garantizada de Adif. Incluso un dato reciente no garantiza información al minuto ni vigencia operativa.
 - El servidor consulta las capas fijas a demanda, con caché compartida de cinco minutos, validación de esquema, IDs, sistema de coordenadas y controles frente a consultas truncadas o cambios entre capas. Si alguna consulta falla, devuelve `status=error` y `count=null`, nunca un cero. El navegador mantiene, claramente etiquetada, la última instantánea válida o la incluida sin conexión. Los registros AV sin geometría se conservan en una lista y no reciben un punto inventado. Un código AV sin PK clasificable se cuenta como desconocido y no se inventa su clasificación.
-- La instantánea distribuida se consultó el **30-10-2026**; la última edición de datos de origen era **26-10-2026 08:22** y la fecha efectiva del archivo **26-10-2026 09:00**, hora peninsular. Contiene **84 puntos** que cumplen el cruce descrito. Son datos históricos, no 84 incidencias actuales. Las cifras y fechas pueden cambiar al consultar el servidor.
+- La instantánea distribuida se consultó el **24-12-2026**; la última edición de datos de origen era **21-12-2026 08:29** y la fecha efectiva del archivo **21-12-2026 09:00**, hora peninsular. Contiene **78 puntos** que cumplen el cruce descrito. Como la fuente supera el umbral de seis horas, la interfaz la marca **DATO ANTIGUO** y no la presenta como estado actual. Las cifras y fechas pueden cambiar al consultar el servidor o al renovar la publicación diaria.
 - El visor enlaza al [estado de la red de Adif](https://www.adif.es/viajeros/estado-de-la-red) para cortes y averías. No hemos integrado un feed público, completo y georreferenciado de incidencias AV al minuto; no se convierte un retraso de un tren en una presunta avería.
 - Atribución exigida por los dos servicios: **© Administrador de infraestructuras ferroviarias**. Las condiciones aparecen en los enlaces a los elementos ArcGIS y permiten cualquier uso con esa atribución.
 

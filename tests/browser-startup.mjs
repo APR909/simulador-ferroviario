@@ -29,10 +29,10 @@ try {
     {id:'ld-01307',trainCode:'01307',type:'long_distance',latitude:37.39,longitude:-5.98,timestamp:new Date(now).toISOString(),
       originCode:'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'MD'}]}}));
   await page.goto(base+'/#itinerarios',{waitUntil:'commit',timeout:45000});
-  await requested;
   await page.locator('#timetableView').waitFor({state:'visible',timeout:5000});
   await page.locator('#timetableCurrentCount').filter({hasText:'1 / 1'}).waitFor({timeout:15000});
   await page.locator('#showSevilla').click();
+  await requested;
   await page.locator('.import-details summary').click();
   assert.equal(await page.locator('#playButton').isDisabled(),true);
   assert.equal(await page.locator('#restoreSample').isDisabled(),true);

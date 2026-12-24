@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - name: Obtener proyecto
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -43,19 +43,57 @@ jobs:
             echo 'Se usará la instantánea inicial del repositorio.'
             cp data/itinerarios-renfe.json "$previous"
           fi
-      - name: Actualizar horarios y generar el HTML
+      - name: Actualizar horarios, limitaciones y generar el HTML
         run: |
           set -eu
           python3 scripts/generar_itinerarios_renfe.py --previous "$RUNNER_TEMP/vialab-horarios-previos.json"
+          # Si Adif no responde o la instantánea no es validable, se publica la anterior.
+          if python3 scripts/actualizar_limitaciones.py; then
+            echo 'Instantánea LTV renovada.'
+          else
+            echo 'No se pudo renovar LTV; se conserva data/limitaciones-adif.json.'
+          fi
           python3 scripts/crear_html_autocontenido.py
       - name: Ejecutar pruebas
         run: npm test
+      - name: Instalar Playwright
+        run: |
+          set -eu
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Ejecutar pruebas de navegador
+        run: |
+          set -eu
+          python3 servidor.py --host 127.0.0.1 --port 8000 &
+          python3 -m http.server 8001 --bind 127.0.0.1 &
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl --fail --silent http://127.0.0.1:8000/ >/dev/null && curl --fail --silent http://127.0.0.1:8001/ >/dev/null && break
+            sleep 1
+          done
+          node tests/browser-motion.mjs
+          node tests/browser-startup.mjs
+          node tests/browser-current-loading.mjs
+          node tests/browser-current-recovery.mjs
+          node tests/browser-current.mjs
+          node tests/browser-timetable.mjs
+          node tests/browser-pages.mjs
+          node tests/browser-polling.mjs
       - name: Preparar los archivos públicos
         run: |
           set -eu
           mkdir -p public
           cp index.html styles.css simulador.html public/
           cp -R src data vendor public/
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('public/index.html')
+          text = path.read_text(encoding='utf-8')
+          needle = '<script>try { document.documentElement.dataset.theme'
+          insert = '<script>window.VIALAB_STATIC_HOST = true;</script>\n  ' + needle
+          if needle not in text:
+              raise SystemExit('No se pudo marcar la publicación estática.')
+          path.write_text(text.replace(needle, insert, 1), encoding='utf-8')
+          PY
       - name: Subir artefacto estático
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:

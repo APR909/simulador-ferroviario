@@ -4,6 +4,7 @@ import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=12';
 import { initializeLimitations } from './limitations.js?v=12';
 import { initializeCancellations } from './cancellations.js?v=12';
+import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
@@ -170,7 +171,7 @@ export async function initializeNationalMap(setupBasemap) {
   });
   map.createPane('nat-stations'); map.getPane('nat-stations').style.zIndex='430';
   const stationRenderer=L.canvas({pane:'nat-stations',padding:.2});
-  const stationLayer=L.layerGroup().addTo(map),liveLayer=L.layerGroup().addTo(map);
+  const stationLayer=L.layerGroup().addTo(map),liveLayer=L.layerGroup().addTo(map),trainClusterLayer=L.layerGroup().addTo(map);
   const nationalAnimate=nationalEl('nationalAnimate');
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)nationalAnimate.checked=false;
   const nationalMotion=createLiveMotionLayer({layer:liveLayer,createMarker:nationalVehicleMarker,updateMarker:updateNationalLiveMarker,
@@ -178,7 +179,16 @@ export async function initializeNationalMap(setupBasemap) {
   nationalAnimate.addEventListener('change',()=>nationalMotion.setEnabled(nationalAnimate.checked));
   const limitations=initializeLimitations(map);
   const cancellations=initializeCancellations(map);
-  initializeInfrastructure(map,'national');
+  let nationalInfraReady=null;
+  const ensureNationalInfrastructure=()=>{
+    if (!nationalInfraReady) nationalInfraReady=initializeInfrastructure(map,'national');
+    return nationalInfraReady;
+  };
+  const maybeLoadNationalInfrastructure=()=>{
+    if (map.getZoom()>=12) ensureNationalInfrastructure();
+  };
+  map.on('zoomend', maybeLoadNationalInfrastructure);
+  nationalEl('nationalInfraExample')?.addEventListener('click',()=>ensureNationalInfrastructure());
   window.addEventListener('vialab:themechange',()=>{
     for (const key of NATIONAL_ORDER) if (layers[key]) layers[key].setStyle(nationalCurrentStyle(key));
   });
@@ -202,6 +212,36 @@ export async function initializeNationalMap(setupBasemap) {
       if (input.checked) layer.addTo(map); else map.removeLayer(layer);
     });
   }
+  const legend=nationalEl('nationalLegend'), legendToggle=nationalEl('nationalLegendToggle'), legendBody=nationalEl('nationalLegendBody');
+  const mobileLegend=window.matchMedia('(max-width:650px)');
+  function setLegendOpen(open) {
+    if (!legend || !legendToggle || !legendBody) return;
+    legend.classList.toggle('is-collapsed', !open);
+    legendBody.hidden=!open;
+    legendToggle.setAttribute('aria-expanded', String(open));
+    legendToggle.textContent=open ? 'Ocultar leyenda' : 'Leyenda';
+  }
+  setLegendOpen(!mobileLegend.matches);
+  legendToggle?.addEventListener('click',()=>setLegendOpen(legendBody.hidden));
+  mobileLegend.addEventListener?.('change', event=>setLegendOpen(!event.matches));
+  function updateSourceStatus() {
+    const set=(key,text,state)=>{
+      const node=document.querySelector(`#sourceStatus [data-source="${key}"]`);
+      if (!node) return;
+      node.textContent=text;
+      node.dataset.state=state;
+    };
+    const osmDate=dataset?.source_date || 'fecha desconocida';
+    set('osm', `OSM · ${osmDate}`, dataset ? 'ok' : 'warn');
+    const liveBadge=nationalEl('nationalLiveBadge')?.textContent || '';
+    set('renfe', `Renfe · ${liveBadge || 'sin datos'}`, /RECIENTES|PARCIAL/.test(liveBadge) ? 'ok' : 'warn');
+    const ltvBadge=nationalEl('ltvBadge')?.textContent || '';
+    const ltvDate=nationalEl('ltvMapStatus')?.textContent || '';
+    set('ltv', ltvDate.replace('LTV ADIF · ','LTV · ') || `LTV · ${ltvBadge}`, /ANTIGUO|INSTANTÁNEA|DESCONOCIDA|SIN DATOS/.test(`${ltvBadge} ${ltvDate}`) ? 'warn' : 'ok');
+    const cancelBadge=nationalEl('cancelBadge')?.textContent || '';
+    set('cancel', `Cancelaciones · ${cancelBadge}`, /RECIENTE|PARCIALES/.test(cancelBadge) ? 'ok' : 'warn');
+  }
+  setInterval(()=>{ if (!nationalEl('nationalView').hidden) updateSourceStatus(); }, 4000);
   setRegion('peninsula');
   nationalEl('nationalBaseRetry').addEventListener('click',()=>setupBasemap(map,nationalEl('nationalBaseStatus'),nationalEl('nationalBaseRetry')));
   setupBasemap(map,nationalEl('nationalBaseStatus'),nationalEl('nationalBaseRetry'));
@@ -225,6 +265,43 @@ export async function initializeNationalMap(setupBasemap) {
     nationalEl('nationalStationsStatus').textContent=`${count} paradas OSM visibles${limited ? ' · máximo 600, amplía el mapa' : ''}.`;
   }
   map.on('moveend',renderStations);
+  function setTrainMarkerVisible(marker, visible) {
+    marker.setOpacity(visible ? 1 : 0);
+    const element=marker.getElement?.();
+    if (!element) return;
+    element.style.pointerEvents=visible ? '' : 'none';
+    if (visible) element.removeAttribute('aria-hidden');
+    else element.setAttribute('aria-hidden','true');
+  }
+  function refreshTrainClusters() {
+    trainClusterLayer.clearLayers();
+    const markers=[];
+    liveLayer.eachLayer(layer=>{ if (layer.getLatLng) markers.push(layer); });
+    if (!shouldClusterMarkers(map.getZoom()) || markers.length<2) {
+      for (const marker of markers) setTrainMarkerVisible(marker,true);
+      return;
+    }
+    const items=markers.map(marker=>{
+      const latlng=marker.getLatLng();
+      return {lat:latlng.lat,lon:latlng.lng,marker};
+    });
+    const clusters=clusterByGrid((lat,lon)=>map.latLngToContainerPoint([lat,lon]), items);
+    for (const cluster of clusters) {
+      if (cluster.count===1) { setTrainMarkerVisible(cluster.items[0].marker,true); continue; }
+      for (const item of cluster.items) setTrainMarkerVisible(item.marker,false);
+      const marker=L.marker([cluster.lat,cluster.lon],{
+        icon:clusterIcon(cluster.count,'train'),
+        zIndexOffset:2100,
+        title:`${cluster.count} trenes observados agrupados · amplía para verlos`,
+        alt:`${cluster.count} trenes Renfe agrupados`,
+        keyboard:true,
+      });
+      marker.on('click',()=>map.setView([cluster.lat,cluster.lon], Math.min(map.getZoom()+2, 11), {animate:false}));
+      marker.addTo(trainClusterLayer);
+    }
+  }
+  map.on('zoomend', refreshTrainClusters);
+  map.on('moveend', refreshTrainClusters);
   map.on('click',event=>{
     if (event.infrastructureHandled || !featureIndex) return;
     const selected=nationalNearestFeature(map,featureIndex,event.latlng,isVisible);
@@ -267,6 +344,7 @@ export async function initializeNationalMap(setupBasemap) {
       : 'El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.';
     const lastFetch=Math.max(summary.cercanias.fetched_at||0,summary.larga.fetched_at||0);
     nationalEl('nationalLiveUpdated').textContent=`Consulta ${nationalDisplayTime(lastFetch)} · máx. cada 30 s`;
+    updateSourceStatus();
     const options={longDistance:nationalEl('nationalLongDistance').checked,commuter:nationalEl('nationalCommuter').checked,expressOnly:nationalEl('nationalExpressOnly').checked};
     const selected=selectNationalVehicles(summary,options);
     const key=JSON.stringify(selected.map(v=>[v.source,v.source_provider,v.id,v.label,v.latitude,v.longitude,v.observed_at,v.time_basis,v.service_name,v.trip_id,v.origin,v.destination,v.origin_code,v.destination_code]));
@@ -277,6 +355,7 @@ export async function initializeNationalMap(setupBasemap) {
         : 'Movimiento en línea recta estimado entre dos GPS recibidos; puede no seguir la vía y nunca avanza más allá del último dato.';
       lastLiveKey=key;
     }
+    refreshTrainClusters();
   }
   function scheduleLiveRefresh() {
     clearTimeout(liveTimer);liveTimer=null;
@@ -326,8 +405,11 @@ export async function initializeNationalMap(setupBasemap) {
     featureIndex=nationalIndexFeatures(dataset.features);
     nationalEl('nationalWayCount').textContent=dataset.features.length.toLocaleString('es-ES');
     nationalEl('nationalDataDate').textContent=`Instantánea OSM · ${dataset.source_date || 'fecha desconocida'}`;
+    updateSourceStatus();
     nationalEl('nationalNotice').textContent='Vías OSM · pulsa un tramo para consultar sus datos.';
+    nationalEl('nationalInfraStatus').textContent='Acerca el mapa (zoom 12+) para cargar elementos OSM.';
     renderStations();
+    maybeLoadNationalInfrastructure();
   } catch (error) {
     nationalEl('nationalNotice').textContent=`No se pudo cargar la red nacional: ${error.message}.`;
     nationalEl('nationalNotice').parentElement.classList.add('error');
@@ -336,7 +418,7 @@ export async function initializeNationalMap(setupBasemap) {
   if (!document.hidden && !nationalEl('nationalView').hidden) refreshLive();
   return {
     show() {
-      requestAnimationFrame(()=>{map.invalidateSize({animate:false});renderStations();});
+      requestAnimationFrame(()=>{map.invalidateSize({animate:false});renderStations();refreshTrainClusters();maybeLoadNationalInfrastructure();});
       limitations.show();cancellations.show();nationalMotion.resume();
       if (!livePayload || performance.now()-lastRequestAt>=LIVE_POLL_MS) refreshLive();
       else {renderLive();scheduleLiveRefresh();}

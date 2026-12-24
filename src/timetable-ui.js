@@ -40,6 +40,21 @@ export async function initializeTimetableView(setupBasemap) {
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'}};
   setupBasemap(map,timetableElement('timetableBaseStatus'),timetableElement('timetableBaseRetry'));
   timetableElement('timetableBaseRetry').addEventListener('click',()=>setupBasemap(map,timetableElement('timetableBaseStatus'),timetableElement('timetableBaseRetry')));
+  const timetableLayout=document.getElementById('timetableView');
+  function setTimetableTab(tab) {
+    if (!['current','timeline','map'].includes(tab)) tab='current';
+    timetableLayout?.setAttribute('data-tab', tab);
+    for (const button of document.querySelectorAll('[data-timetable-tab]')) {
+      const selected=button.dataset.timetableTab===tab;
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex=selected ? 0 : -1;
+    }
+    if (tab==='map') requestAnimationFrame(()=>map.invalidateSize({animate:false}));
+  }
+  for (const button of document.querySelectorAll('[data-timetable-tab]')) {
+    button.addEventListener('click',()=>setTimetableTab(button.dataset.timetableTab));
+  }
+  setTimetableTab(window.matchMedia('(max-width:650px)').matches ? 'current' : 'current');
 
   function updateClock() {
     const range=timetableElement('timetableRange'),value=Math.max(0,Math.min(1440,Number(range.value)||0));
@@ -221,7 +236,7 @@ export async function initializeTimetableView(setupBasemap) {
     drawJourney(journey);renderStops();renderList();renderCurrentList();renderCurrentMap();updateBoardStatus();
     if(liveId)updateResults({preserveSelection:true});
     if(canPoll())refreshBoards();
-    if(window.matchMedia?.('(max-width:650px)').matches)timetableElement('timetableJourneyHeading').scrollIntoView({behavior:'smooth',block:'center'});
+    if(window.matchMedia?.('(max-width:650px)').matches) setTimetableTab('map');
   }
   async function refreshBoards() {
     clearTimeout(state.pollTimer);state.pollTimer=null;
@@ -471,7 +486,7 @@ export async function initializeTimetableView(setupBasemap) {
       timetableElement('timetableBoardRefresh').disabled=true;
       drawUnmatchedCurrent(vehicle,{focus:true});
       updateClock();renderList();renderCurrentList();renderCurrentMap();
-      if(window.matchMedia?.('(max-width:650px)').matches)timetableElement('timetableJourneyHeading').scrollIntoView({behavior:'smooth',block:'center'});
+      if(window.matchMedia?.('(max-width:650px)').matches) setTimetableTab('map');
     }
   }
   timetableElement('timetableCurrentSearch').addEventListener('input',()=>{state.current.limit=8;renderCurrentList();renderCurrentMap();updateCurrentStatus();});
