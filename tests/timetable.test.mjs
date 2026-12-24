@@ -75,7 +75,9 @@ test('consulta de tablones tiene caché y URL segura sin credenciales',async()=>
   }});
   await Promise.all([source.get('51003'),source.get('51003')]);assert.equal(calls,1);
   clock+=29000;await source.get('51003');assert.equal(calls,1);
+  await source.get('51003',{force:true});assert.equal(calls,2,'una actualización manual vuelve a consultar');
   clock+=2000;await source.get('51003');assert.equal(calls,2);
+  clock+=29000;await source.get('51003');assert.equal(calls,3);
   await assert.rejects(source.get('../x'),/no válido/);
 });
 

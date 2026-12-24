@@ -8,7 +8,7 @@
   <title>Vía Lab · Red ferroviaria de España y Sevilla</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=19">
+  <link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap">Saltar al mapa</a>
@@ -309,6 +309,8 @@
         <select id="timetableLineStation" class="timetable-search" disabled><option value="">Elige una línea</option></select>
         <p id="timetableLineStatus" class="timetable-current-status" role="status">Las líneas aparecen al cargar los horarios.</p>
         <div class="timetable-results-heading"><span>PASOS EN ESTA ESTACIÓN</span><strong id="timetableLineBoardCount">—</strong></div>
+        <button type="button" id="timetableLineRefresh" class="timetable-board-button timetable-line-refresh" disabled>Actualizar tablón</button>
+        <p id="timetableLineBoardStatus" class="timetable-board-status" role="status">Elige una línea para consultar el tablón.</p>
         <div id="timetableLineBoard" class="timetable-results timetable-line-board" aria-label="Horas estimadas de la línea en la estación"></div>
         <div class="timetable-results-heading"><span>TRENES DE LA LÍNEA</span><strong id="timetableLineTrainCount">—</strong></div>
         <p class="timetable-results-explainer">Detectado es una posición publicada. Programado es solo el horario. Pulsa un tren para ver su itinerario.</p>
@@ -351,6 +353,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=19"></script>
+  <script type="module" src="src/app.js?v=20"></script>
 </body>
 </html>

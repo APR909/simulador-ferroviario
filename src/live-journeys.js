@@ -1,7 +1,7 @@
 // Match current, attributed fleet observations to scheduled Renfe journeys.
 // A match enriches the live card with planned stops; it does not prove the
 // actual path taken, nor turn a scheduled arrival into a real arrival.
-import { gtfsServiceStart, madridCalendarDate } from './timetable.js?v=15';
+import { gtfsServiceStart, madridCalendarDate } from './timetable.js?v=16';
 
 const liveJourneyDayMs=86400000;
 const liveJourneyAfterArrivalMs=6*60*60*1000;
