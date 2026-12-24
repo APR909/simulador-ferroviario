@@ -2,6 +2,7 @@
 // same-origin API when present, otherwise consume the attributed public
 // RadarDeTrenes API directly in the browser (never a generic CORS proxy).
 import { LIVE_POLL_MS, recentTimestamp } from './realtime.js?v=12';
+import { shouldUseLocalApi, markLocalApiMissing } from './host.js';
 
 export const RADAR_BROWSER_URL='https://radardetrenes.com/api/v1/fleet?type=all';
 const RADAR_BROWSER_MAX_TRAINS=20000;
@@ -150,10 +151,11 @@ export function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args)
   async function get(scope,{signal,forceRadar=false}={}) {
     if(!RADAR_BROWSER_BOXES[scope])throw new Error('Ámbito no válido.');
     if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
-    if(!forceRadar && /^https?:$/.test(protocol())) {
+    if(!forceRadar && shouldUseLocalApi({protocol:protocol()})) {
       const url=scope==='espana'?'./api/trenes?ambito=espana':'./api/trenes';
       try {
         const response=await fetchImpl(url,{cache:'no-store',signal});
+        if(response.status===404){markLocalApiMissing();throw new Error('API local HTTP 404');}
         if(!response.ok)throw new Error(`API local HTTP ${response.status}`);
         const payload=await response.json();
         const validFeed=feed=>feed && ['fresh','partial','stale','error'].includes(feed.status);

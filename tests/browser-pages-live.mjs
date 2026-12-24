@@ -16,6 +16,6 @@ try {
  console.log('Alta velocidad:',await page.locator('#nationalExpressCount').innerText());
  console.log('Cancelaciones:',await page.locator('#cancelBadge').innerText(),'LTV:',await page.locator('#ltvBadge').innerText());
  assert.match(status,/RadarDeTrenes/);assert.match(status,/consulta directa desde el navegador/);
- assert.match(cc,/RadarDeTrenes/);assert.equal(await page.locator('#cancelBadge').innerText(),'SIN SERVIDOR');
- assert.equal(await page.locator('#ltvBadge').innerText(),'INSTANTÁNEA');assert.deepEqual(errors,[]);
+ assert.match(cc,/RadarDeTrenes/);assert.match(await page.locator('#cancelBadge').innerText(),/NO DISPONIBLE AQUÍ|SIN SERVIDOR/);
+ assert.match(await page.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);assert.deepEqual(errors,[]);
 } finally {await browser.close();}

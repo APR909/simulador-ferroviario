@@ -49,6 +49,7 @@ test('el popup no interpreta el texto del operador y no ubica la avería',()=>{
 test('el HTML autónomo avisa que las cancelaciones necesitan servidor y no incluye un feed simulado',async()=>{
   const html=await readFile(new URL('../simulador.html',import.meta.url),'utf8');
   assert.match(html,/id="cancelToggle"/);assert.match(html,/id="cancelCount"/);
-  assert.match(html,/estación de salida prevista/);assert.match(html,/Las cancelaciones requieren servidor.py; GitHub Pages no ejecuta ese servidor/);
+  assert.match(html,/estación de salida prevista/);assert.match(html,/Esta publicación estática no consulta el feed de cancelaciones/);
+  assert.match(html,/Arranca servidor.py en local para ver avisos recientes de Renfe/);
   assert.doesNotMatch(html,/RAIL_CANCELLATION_SAMPLE/);
 });

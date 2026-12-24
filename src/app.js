@@ -118,7 +118,12 @@ function drawNetwork() {
   }
 } 
 window.addEventListener('vialab:themechange',()=>{if (graph) drawNetwork();});
-initializeInfrastructure(map,'local',{canOpen:()=>!picking});
+let localInfrastructureStarted=false;
+function ensureLocalInfrastructure() {
+  if (localInfrastructureStarted) return;
+  localInfrastructureStarted=true;
+  initializeInfrastructure(map,'local',{canOpen:()=>!picking});
+}
 function drawStations(data) {
   stationLayer.clearLayers(); const seen=new Set();
   for (const station of data.stations || []) {
@@ -512,10 +517,13 @@ function animationFrame(now) {
   requestAnimationFrame(animationFrame);
 }
 
-// Loading the Sevilla extract must not block navigation to Spain or
-// itineraries. A late startup response must not overwrite an imported graph.
+// Load the Sevilla extract only when that view opens. A late response must
+// not overwrite an imported graph.
 setDisabled();
+let sevillaLoadStarted=false;
 async function loadInitialSevilla() {
+  if (sevillaLoadStarted) return;
+  sevillaLoadStarted=true;
   const sequence=dataLoadSequence,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
   try {
     const response = window.RAIL_SAMPLE ? null : await fetch('./data/sevilla-osm.json',{signal:controller.signal});
@@ -532,7 +540,6 @@ async function loadInitialSevilla() {
     console.error(error);
   } finally {clearTimeout(timeout);}
 }
-loadInitialSevilla();
 requestAnimationFrame(animationFrame);
 
 /**
@@ -610,6 +617,14 @@ async function initializeBasemap(targetMap=map, status=$('baseStatusText'), retr
       try { vectorMap.setStyle(next); } catch (_) { fallback(); }
     };
     window.addEventListener('vialab:themechange', themeListener);
+    const missingImage = { width: 1, height: 1, data: new Uint8Array(4) };
+    const resolveMissingImage = id => {
+      if (!id || vectorMap.hasImage(id)) return;
+      // OpenFreeMap styles reference sprite icons that are not always packed.
+      try { vectorMap.addImage(id, missingImage); } catch (_) { /* already added */ }
+    };
+    vectorMap.setMissingStyleImageResolver(resolveMissingImage);
+    vectorMap.on('styleimagemissing', event => resolveMissingImage(event?.id));
     vectorMap.on('style.load', () => {
       if (finished) return;
       switchingStyle = false;
@@ -665,9 +680,18 @@ async function changeView(view,updateHash=true) {
   for (const [id,current] of [['showSevilla','sevilla'],['showNational','espana'],['showTimetable','itinerarios']]) {
     $(id).classList.toggle('active',view===current); $(id).setAttribute('aria-pressed',String(view===current));
   }
-  if (updateHash) { try { history.replaceState(null,'',`#${view}`); } catch (_) { /* file:// sandbox */ } }
+  if (updateHash) {
+    try {
+      const next=`#${view}`;
+      if (location.hash!==next) history.pushState({view},'',next);
+    } catch (_) { /* file:// sandbox */ }
+  }
+  const skip=document.getElementById('skipLink');
+  if (skip) skip.setAttribute('href', view==='sevilla' ? '#map' : view==='itinerarios' ? '#timetableMap' : '#nationalMap');
   if (view==='sevilla') {
     ensureLocalBasemap();
+    ensureLocalInfrastructure();
+    loadInitialSevilla();
     localMotion.resume();
     if (!document.hidden) {
       if (!livePayload || performance.now()-liveReceivedAt>=LIVE_POLL_MS) refreshLive();
@@ -702,3 +726,8 @@ $('showNational').addEventListener('click',()=>changeView('espana'));
 $('showTimetable').addEventListener('click',()=>changeView('itinerarios'));
 const initialView=location.hash==='#sevilla' ? 'sevilla' : location.hash==='#itinerarios' ? 'itinerarios' : 'espana';
 changeView(initialView,false);
+try { history.replaceState({view:initialView},'',`#${initialView}`); } catch (_) { /* file:// sandbox */ }
+window.addEventListener('popstate',()=>{
+  const view=location.hash==='#sevilla' ? 'sevilla' : location.hash==='#itinerarios' ? 'itinerarios' : 'espana';
+  changeView(view,false);
+});

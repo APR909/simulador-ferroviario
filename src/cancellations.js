@@ -1,5 +1,7 @@
 // GTFS-RT reported trip cancellations, located at the scheduled ORIGIN only.
 // These are not incident causes or coordinates of an infrastructure failure.
+import { shouldUseLocalApi, markLocalApiMissing } from './host.js';
+
 export const CANCELLATION_POLL_MS=30000;
 const CANCELLATION_WINDOW=24*60*60;
 const CANCELLATION_CLOCK=new Intl.DateTimeFormat('es-ES',{
@@ -72,6 +74,11 @@ export function initializeCancellations(map) {
   const enabled=()=>Boolean(el('cancelToggle').checked);
   const now=()=>payload ? payload.generated_at+Math.max(0,(performance.now()-receivedAt)/1000) : Date.now()/1000;
   const networkCapable=()=>/^https?:$/.test(window.location.protocol);
+  const localApi=()=>shouldUseLocalApi();
+  function setStaticNotice(visible) {
+    const panel=document.querySelector('.national-cancellations');
+    if (panel) panel.classList.toggle('is-static-unavailable', visible);
+  }
   function render() {
     const current=now();let freshness=payload ? cancellationFreshness(payload,current) : mode;
     const within=['fresh','partial'].includes(freshness) ? payload.records.filter(r=>r.planned_departure>=current && r.planned_departure<=current+CANCELLATION_WINDOW) : [];
@@ -83,15 +90,24 @@ export function initializeCancellations(map) {
     lastKey=key;layer.clearLayers();markerById=new Map();
     const list=el('cancelList');list.replaceChildren();
     if (!payload || !['fresh','partial'].includes(freshness)) {
-      const status=mode==='loading' ? 'CARGANDO' : mode==='offline' ? 'SIN SERVIDOR' : freshness==='stale' ? 'FEED ANTIGUO' : 'SIN DATOS';
+      const staticHost=mode==='static';
+      const status=mode==='loading' ? 'CARGANDO' : staticHost ? 'NO DISPONIBLE AQUÍ' : mode==='offline' ? 'SIN SERVIDOR' : freshness==='stale' ? 'FEED ANTIGUO' : 'SIN DATOS';
       el('cancelBadge').textContent=status;el('cancelBadge').className='live-badge offline';el('cancelCount').textContent='—';
       el('cancelSourceDate').textContent=payload?.header_timestamp ? `Feed Renfe: ${cancellationTime(payload.header_timestamp)}` : 'No hay fecha de feed disponible.';
-      el('cancelCoverage').textContent=mode==='offline' ? 'Las cancelaciones requieren servidor.py; GitHub Pages no ejecuta ese servidor.' :
+      el('cancelCoverage').textContent=staticHost
+        ? 'Esta publicación estática no consulta el feed de cancelaciones. Arranca servidor.py en local para ver avisos recientes de Renfe.'
+        : mode==='offline' ? 'Las cancelaciones requieren servidor.py; este alojamiento no ejecuta ese servidor.' :
         freshness==='stale' ? 'El feed está atrasado; no se muestran marcadores.' : 'Fuente no disponible: no se puede conocer el número de cancelaciones.';
       el('cancelListSummary').textContent='Sin datos disponibles';
-      list.append(cancellationNode('p','No se puede concluir que no haya cancelaciones. Consulta la información oficial de los operadores.','cancel-list-empty'));
+      list.append(cancellationNode('p', staticHost
+        ? 'No se muestra un panel vacío como si no hubiera cancelaciones. Consulta la información oficial de Renfe.'
+        : 'No se puede concluir que no haya cancelaciones. Consulta la información oficial de los operadores.','cancel-list-empty'));
+      setStaticNotice(staticHost);
+      el('cancelRefresh').hidden=staticHost;
       return;
     }
+    setStaticNotice(false);
+    el('cancelRefresh').hidden=false;
     el('cancelBadge').textContent=freshness==='partial' ? 'DATOS PARCIALES' : 'FEED RECIENTE';
     el('cancelBadge').className=`live-badge ${freshness==='partial'?'partial':'fresh'}`;
     el('cancelCount').textContent=active.length.toLocaleString('es-ES');
@@ -124,17 +140,18 @@ export function initializeCancellations(map) {
   async function refresh() {
     if(busy)return;lastAttemptAt=performance.now();
     if(!networkCapable()){payload=null;mode='offline';render();return;}
+    if(!localApi()){payload=null;mode='static';render();return;}
     busy=true;el('cancelRefresh').disabled=true;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
     try {
       const response=await fetch('./api/cancelaciones-av',{cache:'no-store',signal:controller.signal});
-      if(response.status===404){payload=null;mode='offline';return;}
+      if(response.status===404){markLocalApiMissing();payload=null;mode='static';return;}
       if(!response.ok)throw new Error(`HTTP ${response.status}`);
       const data=await response.json();if(!validCancellationPayload(data))throw new Error('Feed no válido');
       // Count the entire request duration against freshness; never extend it
       // by assuming a delayed response was generated at arrival time.
       payload=data;receivedAt=lastAttemptAt;mode='server';
-    } catch (_) {payload=null;mode='error';}
+    } catch (_) {payload=null;mode=localApi() ? 'error' : 'static';}
     finally {clearTimeout(timer);busy=false;el('cancelRefresh').disabled=false;render();}
   }
   el('cancelToggle').addEventListener('change',render);el('cancelRefresh').addEventListener('click',refresh);

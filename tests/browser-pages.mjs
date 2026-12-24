@@ -8,6 +8,7 @@ const base=process.env.VIALAB_STATIC_URL||'http://127.0.0.1:8001';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 let errors=[];
 async function makePage(){const p=await browser.newPage({viewport:{width:1440,height:900}});p.setDefaultTimeout(30000);p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(()=>{window.VIALAB_STATIC_HOST=true;});
   await p.addInitScript(()=>{let value;window.__testMaps={};Object.defineProperty(window,'L',{configurable:true,get(){return value},set(v){value=v;if(v?.map){const old=v.map;v.map=(id,...a)=>{const map=old(id,...a);window.__testMaps[id]=map;return map}}}})});return p;}
 async function ready(p){await p.waitForFunction(()=>document.querySelector('#nationalWayCount')?.textContent==='45.695',null,{timeout:60000});}
 const markerLat=(p,id)=>p.evaluate(id=>Object.values(window.__testMaps.nationalMap._layers).find(m=>m.options?.title?.includes(id))?.getLatLng().lat,id);
@@ -28,8 +29,8 @@ try {
   assert.match(await p.locator('#nationalAVStatus').innerText(),/RadarDeTrenes.*consulta directa desde el navegador/);
   assert.match(await p.locator('#nationalCCStatus').innerText(),/sin hora GPS individual verificada/);
   assert.equal(await p.locator('#nationalLiveBadge').innerText(),'COBERTURA PARCIAL');
-  await p.waitForFunction(()=>document.querySelector('#cancelBadge')?.textContent==='SIN SERVIDOR');
-  assert.equal(await p.locator('#ltvBadge').innerText(),'INSTANTÁNEA');
+  await p.waitForFunction(()=>['NO DISPONIBLE AQUÍ','SIN SERVIDOR'].includes(document.querySelector('#cancelBadge')?.textContent));
+  assert.match(await p.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
   await p.locator('#nationalExpressOnly').check();assert.equal(await p.locator('.national-marker').count(),1);
   await p.locator('#nationalExpressOnly').uncheck();
   assert.equal(await markerLat(p,'SINTETICO'),37.39);

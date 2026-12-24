@@ -166,6 +166,7 @@ try {
   await mobile.route('**/data/itinerarios-renfe.json',route=>route.fulfill({json:fixture}));
   await mobile.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',route=>route.fulfill({json:{updatedAt:now,arrivals:[],departures:[]}}));
   await mobile.goto(`${url}/#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
+  await mobile.locator('#timetableTabTimeline').click();
   await mobile.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no debe haber desbordamiento horizontal');
   assert.equal(await mobile.locator('#showTimetable').isVisible(),true);

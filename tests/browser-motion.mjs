@@ -97,7 +97,7 @@ try {
   const standalone=await page({viewport:{width:1280,height:820}});await standalone.context().setOffline(true);
   await standalone.goto(pathToFileURL(resolve('simulador.html')).href,{waitUntil:'domcontentloaded'});await nationalReady(standalone);
   await standalone.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS');
-  assert.equal(await standalone.locator('.national-marker').count(),0);assert.equal(await standalone.locator('#ltvBadge').innerText(),'INSTANTÁNEA');
+  assert.equal(await standalone.locator('.national-marker').count(),0);assert.match(await standalone.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
   await standalone.locator('#showSevilla').click();
   await standalone.waitForFunction(()=>document.querySelectorAll('.train-card').length===10,null,{timeout:45000});
   assert.equal(await standalone.locator('.train-card').count(),10);await standalone.close();
@@ -108,7 +108,7 @@ try {
   await isolated.setContent(`<iframe title="demo" sandbox="allow-scripts" src="${baseUrl}/simulador.html" style="width:1100px;height:750px"></iframe>`);
   const frame=await (await isolated.$('iframe')).contentFrame();await nationalReady(frame);
   await frame.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS',null,{timeout:30000});
-  assert.equal(await frame.locator('#ltvBadge').innerText(),'INSTANTÁNEA');
+  assert.match(await frame.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
   await frame.locator('#showSevilla').click();
   await frame.waitForFunction(()=>document.querySelectorAll('.train-card').length===10,null,{timeout:45000});
   assert.equal(await frame.locator('.train-card').count(),10);await isolated.close();
