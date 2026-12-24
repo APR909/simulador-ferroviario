@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexTimetable } from '../src/timetable.js';
-import { matchLiveJourneys } from '../src/live-journeys.js';
+import { matchLiveJourneys, liveIdForJourney } from '../src/live-journeys.js';
 
 const sample={schema:1,timezone:'Europe/Madrid',start_date:'2026-10-30',days:4,
   sources:[{id:'av',included_from:'2026-10-30',included_until:'2026-11-02'},
@@ -33,4 +33,12 @@ test('acepta un retraso después de la llegada programada sin inventar la hora r
 test('ninguna coincidencia cuando hay más de un viaje viable para la misma identidad',()=>{
   const extra=[...sample.trips[0]];extra[4]=[0,23*3600+40*60,23*3600+40*60,1,24*3600,24*3600+2*60,2,24*3600+55*60,24*3600+55*60];
   assert.equal(matchLiveJourneys(indexTimetable({...sample,trips:[...sample.trips,extra]}),[car],now).size,0);
+});
+test('un viaje programado solo se asocia si hay un único tren detectado',()=>{
+  const matches=matchLiveJourneys(indexTimetable(sample),[car],now);
+  const key=matches.get(car.id).key;
+  assert.equal(liveIdForJourney(matches,key),car.id);
+  assert.equal(liveIdForJourney(matches,'otro'),null);
+  matches.set('radar:otro',{key});
+  assert.equal(liveIdForJourney(matches,key),null);
 });

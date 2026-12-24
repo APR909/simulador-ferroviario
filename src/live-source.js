@@ -112,15 +112,17 @@ export function radarBrowserSnapshot(parsed,scope,now,fetchedAt=now) {
 export function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now()/1000,
   monotonic=()=>performance.now(),protocol=()=>globalThis.location?.protocol||'https:'}={}) {
   let cached=null,lastAttempt=null,pending=null,lastError=null,retryUntil=null;
-  async function directSnapshot(scope) {
+  async function directSnapshot(scope,{force=false}={}) {
     const current=monotonic(),elapsed=lastAttempt===null ? Infinity : current-lastAttempt;
     if(elapsed<0)retryUntil=null; // defensive if an injected clock is reset
-    if(!pending && (retryUntil===null || current>=retryUntil) && (lastAttempt===null || elapsed<0 || elapsed>=LIVE_POLL_MS)) {
+    // A manual refresh may ask again inside the 30 s window, but never while
+    // the provider has required a wait or another request is already in flight.
+    if(!pending && (retryUntil===null || current>=retryUntil) && (force || lastAttempt===null || elapsed<0 || elapsed>=LIVE_POLL_MS)) {
       lastAttempt=current;
       pending=(async()=>{
         const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
         try {
-          const response=await fetchImpl(RADAR_BROWSER_URL,{method:'GET',credentials:'omit',cache:'default',signal:controller.signal});
+          const response=await fetchImpl(RADAR_BROWSER_URL,{method:'GET',credentials:'omit',cache:force?'no-store':'default',signal:controller.signal});
           if(!response.ok) {
             const error=new Error(`RadarDeTrenes HTTP ${response.status}`);error.status=response.status;
             if(response.status===429) {
@@ -148,7 +150,7 @@ export function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args)
     if(!cached)throw lastError || new Error('RadarDeTrenes no disponible.');
     return radarBrowserSnapshot(cached.parsed,scope,clock(),cached.fetchedAt);
   }
-  async function get(scope,{signal,forceRadar=false}={}) {
+  async function get(scope,{signal,forceRadar=false,force=false}={}) {
     if(!RADAR_BROWSER_BOXES[scope])throw new Error('Ámbito no válido.');
     if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
     if(!forceRadar && shouldUseLocalApi({protocol:protocol()})) {
@@ -163,7 +165,7 @@ export function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args)
         return payload;
       } catch(error) {if(signal?.aborted)throw error;}
     }
-    const payload=await directSnapshot(scope);
+    const payload=await directSnapshot(scope,{force});
     if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
     return payload;
   }
