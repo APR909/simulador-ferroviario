@@ -2,6 +2,7 @@ import { TIMETABLE_URL, TIMETABLE_WINDOW_MS, TIMETABLE_BOARD_REFRESH_MS, indexTi
 import { LIVE_POLL_MS, summarizeLive, recentTimestamp } from './realtime.js?v=12';
 import { fetchRadarPositions } from './live-source.js?v=16';
 import { matchLiveJourneys } from './live-journeys.js?v=15';
+import { followedTrainName, timetablePatternLabel, stopProgressLabel, liveTimeDiffers } from './timetable-follow.js';
 
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
@@ -21,7 +22,7 @@ function timetableDateLabel(value) {
   const [y,m,d]=value.split('-');return `${d}/${m}/${y}`;
 }
 function timetablePatternName(journey) {
-  return `${journey.pattern.route || 'Renfe'} · ${journey.pattern.code}`;
+  return timetablePatternLabel(journey);
 }
 function timetableStopEvent(journey,index,kind) {
   const stop=journey.pattern.visits[index];
@@ -38,6 +39,12 @@ export async function initializeTimetableView(setupBasemap) {
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'}};
+  function selectedLiveVehicle() {
+    return state.current.selectedId ? state.current.vehicles.find(v=>v.id===state.current.selectedId) || null : null;
+  }
+  function selectedTrainName(journey=state.selected) {
+    return followedTrainName(selectedLiveVehicle(), journey);
+  }
   setupBasemap(map,timetableElement('timetableBaseStatus'),timetableElement('timetableBaseRetry'));
   timetableElement('timetableBaseRetry').addEventListener('click',()=>setupBasemap(map,timetableElement('timetableBaseStatus'),timetableElement('timetableBaseRetry')));
   const timetableLayout=document.getElementById('timetableView');
@@ -118,9 +125,12 @@ export async function initializeTimetableView(setupBasemap) {
     if(state.selected && !selectedIsListed && !preserveSelection)resetSelection();
     else if(state.selected) {
       const journey=state.selected;
-      const current=state.current.selectedId ? state.current.vehicles.find(v=>v.id===state.current.selectedId) : null;
+      const current=selectedLiveVehicle();
       const observation=state.current.selectedId ? ` · ${current && state.current.status==='ready' ? 'detectado en la última instantánea' : currentSelectionUnavailable()}` : '';
-      timetableElement('timetableJourneyMeta').textContent=`${currentDescription(journey)} · día de servicio ${timetableDateLabel(journey.serviceDate)} · según horario${observation}`+
+      const pattern=timetablePatternLabel(journey), liveName=selectedTrainName(journey);
+      const patternNote=state.current.selectedId && pattern && pattern!==liveName ? ` · horario publicado: ${pattern}` : '';
+      timetableElement('timetableJourneyHeading').textContent=liveName;
+      timetableElement('timetableJourneyMeta').textContent=`${currentDescription(journey)} · día de servicio ${timetableDateLabel(journey.serviceDate)} · según horario${patternNote}${observation}`+
         (selectedIsListed?'':' · viaje conservado para seguimiento, fuera del instante programado');
     }
     renderList();
@@ -128,7 +138,7 @@ export async function initializeTimetableView(setupBasemap) {
   function drawJourney(journey) {
     drawing.clearLayers();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
-    L.polyline(coordinates,{color:'#32a893',weight:3,opacity:.9,dashArray:'6 8',interactive:false}).addTo(drawing);
+    L.polyline(coordinates,{color:'#32a893',weight:3,opacity:.55,dashArray:'6 8',interactive:false}).addTo(drawing);
     journey.pattern.visits.forEach((visit,index)=>{
       const terminal=index===0||index===journey.pattern.visits.length-1;
       const marker=L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:terminal?6:4,weight:2,color:'#fff',
@@ -149,10 +159,17 @@ export async function initializeTimetableView(setupBasemap) {
     cell.append(planned);
     const value=state.boardValues.get(`${index}:${kind}`),actual=isTimetableBoardValueFresh(value) ? value : null;
     if(actual) {
-      const live=timetableNode('div',undefined,`timetable-time-live ${actual.kind}`);
-      live.append(timetableNode('b',formatTimetableTime(actual.time)),timetableNode('small',`${actual.kind} · ${timetableDelayLabel(actual.delayMinutes)}`,actual.kind));
-      live.title=`Hora ${actual.kind}: programada más ${actual.delayMinutes} min de demora publicada. Última actualización del tablón: ${formatTimetableTime(actual.updatedAt)}.`;
-      cell.append(live);
+      const plannedMs=timetableStopEvent(journey,index,kind);
+      if(liveTimeDiffers(plannedMs, actual)) {
+        const live=timetableNode('div',undefined,`timetable-time-live ${actual.kind}`);
+        live.append(timetableNode('b',formatTimetableTime(actual.time)),timetableNode('small',`${actual.kind} · ${timetableDelayLabel(actual.delayMinutes)}`,actual.kind));
+        live.title=`Hora ${actual.kind}: programada más ${actual.delayMinutes} min de demora publicada. Última actualización del tablón: ${formatTimetableTime(actual.updatedAt)}.`;
+        cell.append(live);
+      } else {
+        const same=timetableNode('small',`${actual.kind} · coincide con la programada`,`${actual.kind} timetable-time-same`);
+        same.title=`El tablón publica esta hora ${actual.kind} sin demora respecto al horario. Última actualización: ${formatTimetableTime(actual.updatedAt)}.`;
+        cell.append(same);
+      }
     } else {
       const code=timetableBoardCode(journey.pattern.visits[index].station.code),status=state.stationStates.get(code);
       let message=state.poll ? 'consultando…' : 'sin dato actual';
@@ -179,7 +196,14 @@ export async function initializeTimetableView(setupBasemap) {
         map.setView([visit.station.latitude,visit.station.longitude],Math.max(map.getZoom(),10),{animate:false});
         state.markers.get(index)?.openTooltip();
       });
-      stationCell.append(button);row.append(stationCell,timetableTimeCell(journey,index,'arrivals'),timetableTimeCell(journey,index,'departures'));
+      stationCell.append(button);
+      if(state.current.selectedId) {
+        const progress=stopProgressLabel(visit,index,journey.pattern.visits,selectedLiveVehicle());
+        const note=timetableNode('small',progress,`timetable-stop-progress${progress==='Próxima publicada'||progress.startsWith('Cerca')?' is-observed':''}`);
+        stationCell.append(note);
+        row.classList.toggle('is-next-stop', progress==='Próxima publicada' || progress.startsWith('Cerca'));
+      }
+      row.append(stationCell,timetableTimeCell(journey,index,'arrivals'),timetableTimeCell(journey,index,'departures'));
       body.append(row);
     });
     if(focused)timetableElement(focused)?.querySelector('button')?.focus({preventScroll:true});
@@ -198,16 +222,21 @@ export async function initializeTimetableView(setupBasemap) {
     button.disabled=!canPoll() || Boolean(state.poll) || now<state.retryAfter;
     if(!state.selected){status.textContent='Selecciona un viaje para activar la consulta automática.';return;}
     if(!canPoll()){status.textContent='Actualización automática pausada mientras esta vista o pestaña está oculta.';return;}
-    if(state.poll){status.textContent='AUTO · consultando los tablones actuales…';return;}
-    if(now<state.retryAfter){status.textContent='AUTO · límite de consultas del proveedor; se respetará el tiempo de espera antes de reintentar.';return;}
-    if(!state.lastCycle){status.textContent='AUTO · iniciando consulta de tablones actuales…';return;}
+    if(state.poll){status.replaceChildren(document.createTextNode('Consultando los tablones actuales…'));return;}
+    if(now<state.retryAfter){status.replaceChildren(document.createTextNode('El proveedor limita las consultas; se esperará antes de reintentar.'));return;}
+    if(!state.lastCycle){status.replaceChildren(document.createTextNode('Iniciando la consulta de tablones actuales…'));return;}
     const {fresh,stale,failed,omitted,at}=state.lastCycle;
-    const parts=['AUTO · cada ~45 s',`${fresh} tablón(es) recientes`,`${state.boardValues.size} hora(s) coincidentes`,
-      `última comprobación ${timetableLiveClock.format(new Date(at))} · Madrid`];
-    if(stale)parts.push(`${stale} tablón(es) desactualizados`);
-    if(failed)parts.push(`${failed} tablón(es) no disponibles`);
-    if(omitted)parts.push(`límite de 12 · ${omitted} paradas sin consultar`);
-    status.textContent=parts.join(' · ')+'.';
+    const matched=state.boardValues.size;
+    let summary=`Tablones actualizados a las ${timetableLiveClock.format(new Date(at))} (Madrid). ${fresh} estaciones recientes y ${matched} horas coincidentes.`;
+    if(stale)summary+=` ${stale} tablón(es) desactualizados.`;
+    if(failed)summary+=` ${failed} tablón(es) no disponibles.`;
+    const details=document.createElement('details');details.className='timetable-board-details';
+    const extra=[`Consulta automática cada ~45 s`,`${fresh} tablón(es) recientes`,`${matched} hora(s) coincidentes`];
+    if(stale)extra.push(`${stale} tablón(es) desactualizados`);
+    if(failed)extra.push(`${failed} tablón(es) no disponibles`);
+    if(omitted)extra.push(`límite de 12 · ${omitted} paradas sin consultar`);
+    details.append(timetableNode('summary','Detalle técnico'),timetableNode('p',extra.join(' · ')+'.'));
+    status.replaceChildren(document.createTextNode(summary),details);
   }
   function scheduleNextPoll() {
     clearTimeout(state.pollTimer);state.pollTimer=null;
@@ -231,12 +260,18 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function selectJourney(journey,{liveId=null}={}) {
     state.selectionVersion++;stopAuto();state.selected=journey;state.current.selectedId=liveId;state.current.selectedKey=liveId ? journey.key : null;state.current.selectedSignature=liveId ? currentIdentity(state.current.vehicles.find(v=>v.id===liveId)) : '';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=true;
-    timetableElement('timetableJourneyHeading').textContent=timetablePatternName(journey);
-    timetableElement('timetableJourneyMeta').textContent=`${currentDescription(journey)} · día de servicio ${timetableDateLabel(journey.serviceDate)} · según horario`;
+    timetableElement('timetableJourneyHeading').textContent=selectedTrainName(journey);
+    const pattern=timetablePatternLabel(journey);
+    const liveName=selectedTrainName(journey);
+    const patternNote=liveId && pattern && pattern!==liveName ? ` · horario publicado: ${pattern}` : '';
+    timetableElement('timetableJourneyMeta').textContent=`${currentDescription(journey)} · día de servicio ${timetableDateLabel(journey.serviceDate)} · según horario${patternNote}`;
     drawJourney(journey);renderStops();renderList();renderCurrentList();renderCurrentMap();updateBoardStatus();
     if(liveId)updateResults({preserveSelection:true});
     if(canPoll())refreshBoards();
-    if(window.matchMedia?.('(max-width:650px)').matches) setTimetableTab('map');
+    if(window.matchMedia?.('(max-width:650px)').matches) {
+      setTimetableTab('map');
+      requestAnimationFrame(()=>timetableElement('timetableJourneyHeading')?.scrollIntoView({behavior:'smooth',block:'start'}));
+    }
   }
   async function refreshBoards() {
     clearTimeout(state.pollTimer);state.pollTimer=null;
@@ -289,12 +324,11 @@ export async function initializeTimetableView(setupBasemap) {
     state.stationStates=stationStates;state.boardValues=values;
     state.lastCycle={fresh,stale,failed:failed.size,omitted:Math.max(0,byCode.size-codes.length),at:checkedAt};
     renderStops();
-    // On the first cycle only, reveal the live event nearest the present.
-    // Never move the user's table on subsequent automatic updates.
-    if(state.firstCycle && values.size) {
-      const [key]=[...values.entries()].sort((a,b)=>Math.abs(a[1].time-checkedAt)-Math.abs(b[1].time-checkedAt))[0];
-      const row=timetableElement(`timetable-stop-${key.split(':')[0]}`),wrap=row?.closest('.timetable-table-wrap');
-      if(row && wrap)wrap.scrollTop+=row.getBoundingClientRect().top-wrap.getBoundingClientRect().top-wrap.clientHeight/3;
+    // Keep the first station readable under the sticky header. Progress labels
+    // already show the observed next stop without jumping the table.
+    if(state.firstCycle) {
+      const wrap=timetableElement('timetableStops')?.closest('.timetable-table-wrap');
+      if(wrap)wrap.scrollTop=0;
     }
     state.firstCycle=false;
     updateBoardStatus();scheduleExpiry();scheduleNextPoll();
@@ -390,8 +424,15 @@ export async function initializeTimetableView(setupBasemap) {
     if(selectedVehicle && !vehicles.some(v=>v.id===selectedVehicle.id))vehicles.push(selectedVehicle);
     for(const vehicle of vehicles) {
       const selected=vehicle.id===live.selectedId,commuter=vehicle.time_basis==='feed';
-      const marker=L.circleMarker([vehicle.latitude,vehicle.longitude],{radius:selected?7:4,weight:selected?2:1.3,
-        color:'#fff',fillColor:selected?'#ef9f43':commuter?'#338d82':'#367eb7',fillOpacity:.9}).addTo(currentLayer);
+      const following=Boolean(live.selectedId);
+      const marker=L.circleMarker([vehicle.latitude,vehicle.longitude],{
+        radius:selected?10:following?3:4,weight:selected?3:1,
+        color:selected?'#fff7ea':'#d7e4ea',
+        fillColor:selected?'#ef9f43':commuter?'#338d82':'#367eb7',
+        fillOpacity:selected?1:following?0.28:0.9,
+        opacity:selected?1:following?0.35:0.9,
+      }).addTo(currentLayer);
+      if(selected)marker.bringToFront();
       const tooltip=timetableNode('div');
       tooltip.append(timetableNode('strong',currentName(vehicle)),timetableNode('span',` · ${currentRoute(vehicle)}`));
       tooltip.append(timetableNode('small',commuter?' · hora GPS individual no verificada':' · posición con hora individual publicada'));
@@ -434,7 +475,7 @@ export async function initializeTimetableView(setupBasemap) {
       if(journey)selectJourney(journey,{liveId:live.selectedId});
     }
     renderCurrentList();renderCurrentMap();updateCurrentStatus(summary);
-    if(state.selected)updateResults({preserveSelection:true});
+    if(state.selected){updateResults({preserveSelection:true});renderStops();}
     else if(live.selectedId)drawUnmatchedCurrent(selectedVehicle || null);
     clearTimeout(live.expiry);live.expiry=null;
     if(live.status==='ready' && currentCanPoll()) {
@@ -486,7 +527,10 @@ export async function initializeTimetableView(setupBasemap) {
       timetableElement('timetableBoardRefresh').disabled=true;
       drawUnmatchedCurrent(vehicle,{focus:true});
       updateClock();renderList();renderCurrentList();renderCurrentMap();
-      if(window.matchMedia?.('(max-width:650px)').matches) setTimetableTab('map');
+      if(window.matchMedia?.('(max-width:650px)').matches) {
+        setTimetableTab('map');
+        requestAnimationFrame(()=>timetableElement('timetableJourneyHeading')?.scrollIntoView({behavior:'smooth',block:'start'}));
+      }
     }
   }
   timetableElement('timetableCurrentSearch').addEventListener('input',()=>{state.current.limit=8;renderCurrentList();renderCurrentMap();updateCurrentStatus();});
