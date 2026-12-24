@@ -69,6 +69,18 @@ test('sin API local usa CORS directo, comparte una consulta y respeta los 30 seg
   ms=30000;await source.get('sevilla');assert.equal(radarCalls,2);
 });
 
+test('una actualización manual puede volver a consultar la flota antes de 30 segundos',async()=>{
+  let ms=0,radarCalls=0;
+  const source=createLiveSource({clock:()=>NOW+ms/1000,monotonic:()=>ms,protocol:()=> 'file:',fetchImpl:async(_url,options)=>{
+    radarCalls++;assert.equal(options.cache,radarCalls===1?'default':'no-store');
+    return response(fleet([train('av',{latitude:37.39+radarCalls/100})]));
+  }});
+  assert.equal((await source.get('espana',{forceRadar:true})).feeds.larga_distancia.vehicles[0].latitude,37.4);
+  ms=1000;await source.get('espana',{forceRadar:true});assert.equal(radarCalls,1);
+  ms=2000;assert.equal((await source.get('espana',{forceRadar:true,force:true})).feeds.larga_distancia.vehicles[0].latitude,37.39+2/100);
+  assert.equal(radarCalls,2);
+});
+
 test('con file:// consulta directamente Radar y conserva errores sin inventar cero',async()=>{
   let ms=0,calls=0;
   const source=createLiveSource({clock:()=>NOW+ms/1000,monotonic:()=>ms,protocol:()=> 'file:',fetchImpl:async url=>{

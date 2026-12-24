@@ -13,7 +13,20 @@ const data={schema:1,timezone:'Europe/Madrid',start_date:'2026-10-30',days:4,gen
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 try {
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
-  let calls=0,stale=false,changed=false;
+  let calls=0,stale=false,changed=false,latitude=37.39;
+  await page.addInitScript(() => {
+    const timer=setInterval(() => {
+      if (!window.L || window.L.__vialabWrapped) return;
+      window.L.__vialabWrapped=true;
+      const original=window.L.map;
+      window.L.map=function(...args){
+        const map=original.apply(this,args);
+        (window.__vialabMaps??=[]).push(map);
+        return map;
+      };
+      clearInterval(timer);
+    }, 5);
+  });
   page.on('pageerror',e=>errors.push(e.message));
   await page.clock.install({time:new Date(now)});
   await page.route('**/data/itinerarios-renfe.json',route=>route.fulfill({json:data}));
@@ -27,7 +40,7 @@ try {
   });
   await page.route('https://radardetrenes.com/api/v1/fleet?type=all',async route=>{
     calls++;const current=await page.evaluate(()=>Date.now()),time=new Date(stale?current-180000:current).toISOString();
-    const trains=[{id:'ld-01307',trainCode:'01307',type:'long_distance',latitude:37.39,longitude:-5.98,timestamp:time,
+    const trains=[{id:'ld-01307',trainCode:'01307',type:'long_distance',latitude,longitude:-5.98,timestamp:time,
       originCode:changed?'99999':'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'MD',nextStationName:'San Bernardo',delayMinutes:7},
       {id:'c-23502',trainCode:'23502',type:'commuter',latitude:37.38,longitude:-5.97,timestamp:time,
         originCode:'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'Cercanías',line:'C1'},
@@ -52,10 +65,40 @@ try {
   const card=page.locator('.timetable-current-result').first();
   assert.match(await card.innerText(),/01307.*DETECTADO/s);
   assert.match(await card.innerText(),/Paradas programadas disponibles/);
+  await page.locator('#timetableTabTimeline').click();
+  await page.locator('.timetable-result').filter({hasText:'01307'}).first().click();
+  assert.match(await page.locator('#timetableJourneyMeta').innerText(),/detectado en la última instantánea/);
+  assert.match(await page.locator('#timetableMapNotice').innerText(),/círculo amarillo es el tren detectado/);
+  const selectedPoint=async()=>page.evaluate(()=>{
+    const map=(window.__vialabMaps||[]).find(item=>item.getContainer()?.id==='timetableMap');
+    let found=null;
+    map.eachLayer(layer=>{
+      if(!layer.eachLayer)return;
+      layer.eachLayer(child=>{
+        if(child.options?.fillColor==='#ef9f43' && child.getLatLng)found=child.getLatLng();
+      });
+    });
+    return found;
+  });
+  assert.deepEqual(await selectedPoint(),{lat:37.39,lng:-5.98});
+  latitude=37.41;
+  await page.locator('#timetableBoardRefresh:not([disabled])').waitFor({timeout:15000});
+  await page.locator('#timetableBoardRefresh').click();
+  await page.waitForFunction(()=>{
+    const map=(window.__vialabMaps||[]).find(item=>item.getContainer()?.id==='timetableMap');
+    let lat=null;
+    map?.eachLayer(layer=>{
+      if(!layer.eachLayer)return;
+      layer.eachLayer(child=>{if(child.options?.fillColor==='#ef9f43' && child.getLatLng)lat=child.getLatLng().lat;});
+    });
+    return lat===37.41;
+  },null,{timeout:15000});
+  assert.equal(calls,2,'Actualizar ahora debe volver a consultar la posición aunque no hayan pasado 30 segundos');
+  await page.locator('#timetableTabCurrent').click();
   await card.click();
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/detectado en la última instantánea/);
   assert.equal(await page.locator('#timetableStops tr').count(),3);
-  assert.match(await page.locator('#timetableMapNotice').innerText(),/no son un recorrido GPS histórico/);
+  assert.match(await page.locator('#timetableMapNotice').innerText(),/recorrido GPS histórico/);
   await page.locator('#timetableCurrentMap').uncheck();
   assert.equal(await page.locator('#timetableCurrentMap').isChecked(),false);
   // If a provider reuses the same id for a different route, it must not be

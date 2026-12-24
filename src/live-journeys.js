@@ -64,3 +64,15 @@ export function matchLiveJourneys(index,vehicles,now=Date.now()) {
   }
   return result;
 }
+
+/** The detected train for one scheduled journey, or null if none or several. */
+export function liveIdForJourney(matches,journeyKey) {
+  if(!matches || typeof journeyKey!=='string' || !journeyKey)return null;
+  let found=null;
+  for(const [id,match] of matches) {
+    if(match?.key!==journeyKey)continue;
+    if(found)return null;
+    found=id;
+  }
+  return found;
+}

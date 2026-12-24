@@ -1,7 +1,7 @@
 import { TIMETABLE_URL, TIMETABLE_WINDOW_MS, TIMETABLE_BOARD_REFRESH_MS, TIMETABLE_BOARD_MAX_AGE_MS, indexTimetable, findTimetableJourneys, formatTimetableTime, timetableSearchText, madridCalendarDate, matchBoardEvent, createBoardSource, isTimetableBoardFresh, isTimetableBoardValueFresh } from './timetable.js?v=16';
 import { LIVE_POLL_MS, summarizeLive, recentTimestamp } from './realtime.js?v=12';
-import { fetchRadarPositions } from './live-source.js?v=16';
-import { matchLiveJourneys } from './live-journeys.js?v=15';
+import { fetchRadarPositions } from './live-source.js?v=17';
+import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, liveTimeDiffers } from './timetable-follow.js';
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode } from './timetable-lines.js';
 
@@ -320,6 +320,11 @@ export async function initializeTimetableView(setupBasemap) {
     }
     renderList();
   }
+  function updateJourneyMapNotice() {
+    timetableElement('timetableMapNotice').textContent=state.current.selectedId
+      ? 'Línea entre paradas programadas · el círculo amarillo es el tren detectado; los demás puntos son la instantánea actual. No es un recorrido GPS histórico.'
+      : 'Línea entre paradas programadas · puntos de la instantánea actual; no son un recorrido GPS histórico.';
+  }
   function drawJourney(journey) {
     drawing.clearLayers();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
@@ -327,14 +332,14 @@ export async function initializeTimetableView(setupBasemap) {
     journey.pattern.visits.forEach((visit,index)=>{
       const terminal=index===0||index===journey.pattern.visits.length-1;
       const marker=L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:terminal?6:4,weight:2,color:'#fff',
-        fillColor:terminal?'#edab58':'#3ab7a1',fillOpacity:1}).addTo(drawing);
+        fillColor:terminal?'#f4efe4':'#3ab7a1',fillOpacity:1}).addTo(drawing);
       marker.bindTooltip(timetableNode('span',visit.station.name));
       marker.on('click',()=>{const row=timetableElement(`timetable-stop-${index}`);row?.scrollIntoView({block:'nearest'});});
       state.markers.set(index,marker);
     });
     const bounds=L.latLngBounds(coordinates);
     if(bounds.isValid())requestAnimationFrame(()=>{map.invalidateSize({animate:false});map.fitBounds(bounds,{padding:[35,35],maxZoom:12,animate:false});});
-    timetableElement('timetableMapNotice').textContent='Línea entre paradas programadas · puntos de la instantánea actual; no son un recorrido GPS histórico.';
+    updateJourneyMapNotice();
   }
   function timetableTimeCell(journey,index,kind) {
     const cell=timetableNode('td'),last=journey.pattern.visits.length-1;
@@ -444,6 +449,7 @@ export async function initializeTimetableView(setupBasemap) {
     renderStops();updateBoardStatus();
   }
   function selectJourney(journey,{liveId=null}={}) {
+    if(!liveId)liveId=liveIdForJourney(state.current.matches,journey?.key);
     state.selectionVersion++;stopAuto();state.selected=journey;state.current.selectedId=liveId;state.current.selectedKey=liveId ? journey.key : null;state.current.selectedSignature=liveId ? currentIdentity(state.current.vehicles.find(v=>v.id===liveId)) : '';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=true;
     renderLinePanel();
     timetableElement('timetableJourneyHeading').textContent=selectedTrainName(journey);
@@ -567,7 +573,7 @@ export async function initializeTimetableView(setupBasemap) {
     const points=[[vehicle.latitude,vehicle.longitude]];
     if(start && end && [start[2],start[3],end[2],end[3]].every(Number.isFinite)) {
       const endpoints=[[start[2],start[3]],[end[2],end[3]]];L.polyline(endpoints,{color:'#32a893',weight:3,opacity:.8,dashArray:'6 8',interactive:false}).addTo(drawing);
-      for(const point of endpoints)L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:'#edab58',fillOpacity:1}).addTo(drawing);
+      for(const point of endpoints)L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:'#f4efe4',fillOpacity:1}).addTo(drawing);
       points.push(...endpoints);
     }
     timetableElement('timetableMapNotice').textContent='Punto de la instantánea actual; si hay línea, solo une origen y destino, no representa el trazado real.';
@@ -643,15 +649,16 @@ export async function initializeTimetableView(setupBasemap) {
     live.vehicles=summary?.usable ? summary.vehicles : [];
     live.matches=state.index ? matchLiveJourneys(state.index,live.vehicles,Date.now()) : new Map();
     const selectedVehicle=live.vehicles.find(v=>v.id===live.selectedId);
+    let releasedSelection=false;
     // A train id can be reused for another run. Never attach that new point to
     // an old selected itinerary if its route or unique service date changes.
     if(selectedVehicle && (currentIdentity(selectedVehicle)!==live.selectedSignature ||
        (live.selectedKey && live.matches.get(live.selectedId)?.key!==live.selectedKey))) {
-      live.selectedId=null;live.selectedKey=null;live.selectedSignature='';live.pendingMatch=false;
+      live.selectedId=null;live.selectedKey=null;live.selectedSignature='';live.pendingMatch=false;releasedSelection=true;
       if(!state.selected){
         drawUnmatchedCurrent(null);
         timetableElement('timetableJourneyMeta').textContent='Ya no se puede verificar que sea la misma circulación.';
-      }
+      } else updateJourneyMapNotice();
     }
     // If a train was selected before the timetable was available, associate
     // it when both the GTFS and that same fresh identity are present. This
@@ -659,6 +666,17 @@ export async function initializeTimetableView(setupBasemap) {
     if(live.pendingMatch && state.index && live.selectedId && selectedVehicle) {
       const journey=live.matches.get(live.selectedId);live.pendingMatch=false;
       if(journey)selectJourney(journey,{liveId:live.selectedId});
+    }
+    // A journey opened from the timetable can be linked once its detected
+    // train is known. Do not reattach in the same update that just released a
+    // reused identity.
+    if(state.selected && !live.selectedId && !releasedSelection) {
+      const id=liveIdForJourney(live.matches,state.selected.key);
+      const vehicle=id ? live.vehicles.find(item=>item.id===id) : null;
+      if(vehicle) {
+        live.selectedId=id;live.selectedKey=state.selected.key;live.selectedSignature=currentIdentity(vehicle);
+        updateJourneyMapNotice();
+      }
     }
     renderCurrentList();renderCurrentMap();updateCurrentStatus(summary);renderLineTrains();
     if(state.selected){updateResults({preserveSelection:true});renderStops();}
@@ -677,7 +695,7 @@ export async function initializeTimetableView(setupBasemap) {
     if(state.selected && live.selectedId)updateResults({preserveSelection:true});
     else if(live.selectedId)drawUnmatchedCurrent(null);
   }
-  async function refreshCurrentFleet() {
+  async function refreshCurrentFleet({force=false}={}) {
     const live=state.current;if(!currentCanPoll()||live.busy)return;
     live.busy=true;const sequence=++live.sequence;
     if(!live.payload){
@@ -686,7 +704,7 @@ export async function initializeTimetableView(setupBasemap) {
       else if(live.selectedId)drawUnmatchedCurrent(null);
     }
     try {
-      const payload=await fetchRadarPositions('espana');
+      const payload=await fetchRadarPositions('espana',force?{force:true}:{});
       if(sequence!==live.sequence || !currentCanPoll())return;
       live.payload=payload;updateCurrentFromPayload();
     } catch(error) {
@@ -731,7 +749,7 @@ export async function initializeTimetableView(setupBasemap) {
   timetableElement('timetableSearch').addEventListener('input',()=>{state.limit=12;updateResults();});
   for(const id of ['timetableAV','timetableCommuter'])timetableElement(id).addEventListener('change',()=>{state.limit=12;updateResults();});
   timetableElement('timetableMore').addEventListener('click',()=>{state.limit+=12;renderList();});
-  timetableElement('timetableBoardRefresh').addEventListener('click',refreshBoards);
+  timetableElement('timetableBoardRefresh').addEventListener('click',()=>{refreshBoards();refreshCurrentFleet({force:true});});
   timetableElement('timetableLineRefresh').addEventListener('click',()=>refreshLineBoard({force:true}));
   function advanceWindow() {
     const range=timetableElement('timetableRange'),wasNow=Number(range.value)>=1439,previous=state.windowEnd-TIMETABLE_WINDOW_MS+Number(range.value)*60000;
