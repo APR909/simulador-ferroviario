@@ -420,6 +420,9 @@ html[data-theme="dark"] .timetable-current-result .timetable-current-badge,html[
   .view-switch button,.region-actions button,.theme-toggle,.timetable-tabs button{min-height:44px;min-width:44px}
   .national-map-wrap{display:flex;flex-direction:column;height:auto;min-height:0;overflow:visible}
   .national-map-wrap #nationalMap{position:relative;height:52vh;min-height:300px}
+  .national-map-card,.national-notice{position:static;left:auto;right:auto;top:auto;transform:none;width:auto;max-width:none;margin-top:8px}
+  .national-map-card{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:baseline}
+  .national-map-card .map-card-label,.national-map-card .base-status{grid-column:1 / -1}
   .national-legend{position:static;left:auto;bottom:auto;max-width:none;margin-top:8px;box-shadow:none}
   .ltv-map-status{bottom:auto;top:auto;position:static;margin-top:8px;max-width:none}
   .timetable-layout[data-tab="current"] .timetable-main,.timetable-layout[data-tab="timeline"] .timetable-main{display:none}

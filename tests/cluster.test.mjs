@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clusterByPixel, shouldClusterMarkers, CLUSTER_ZOOM } from '../src/cluster.js';
+import { clusterByPixel, clusterByGrid, shouldClusterMarkers, CLUSTER_ZOOM } from '../src/cluster.js';
 
 const project = (lat, lon) => ({ x: lon * 10, y: lat * 10 });
 
@@ -15,6 +15,16 @@ test('agrupa puntos cercanos y deja aislados los que no se solapan', () => {
   const single = clusters.find(cluster => cluster.count === 1);
   assert.deepEqual(grouped.items.map(item => item.id).sort(), ['a', 'b']);
   assert.equal(single.items[0].id, 'c');
+});
+
+test('la rejilla no encadena un corredor entero en un solo grupo', () => {
+  const line = Array.from({length: 12}, (_, i) => ({ id: `t${i}`, lat: 40, lon: -4 + i * 0.4 }));
+  const chained = clusterByPixel(project, line, 5);
+  const grid = clusterByGrid(project, line, 8);
+  assert.equal(chained.length, 1, 'el radio creciente sí puede encadenar el corredor');
+  assert.ok(grid.length > 1, 'la rejilla debe partir el corredor en celdas');
+  assert.equal(grid.reduce((sum, cluster) => sum + cluster.count, 0), line.length);
+  assert.ok(grid.every(cluster => cluster.count < line.length));
 });
 
 test('solo agrupa por debajo del zoom de detalle y rechaza radios inválidos', () => {

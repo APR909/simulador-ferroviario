@@ -4,7 +4,7 @@ import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=12';
 import { initializeLimitations } from './limitations.js?v=12';
 import { initializeCancellations } from './cancellations.js?v=12';
-import { clusterByPixel, clusterIcon, shouldClusterMarkers } from './cluster.js';
+import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
@@ -285,7 +285,7 @@ export async function initializeNationalMap(setupBasemap) {
       const latlng=marker.getLatLng();
       return {lat:latlng.lat,lon:latlng.lng,marker};
     });
-    const clusters=clusterByPixel((lat,lon)=>map.latLngToContainerPoint([lat,lon]), items);
+    const clusters=clusterByGrid((lat,lon)=>map.latLngToContainerPoint([lat,lon]), items);
     for (const cluster of clusters) {
       if (cluster.count===1) { setTrainMarkerVisible(cluster.items[0].marker,true); continue; }
       for (const item of cluster.items) setTrainMarkerVisible(item.marker,false);

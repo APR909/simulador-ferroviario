@@ -1,7 +1,7 @@
 // ADIF LTV: a published snapshot of temporary speed restrictions, NOT live
 // disruption alerts, physical railway signals, or simulator instructions.
 import { shouldUseLocalApi, markLocalApiMissing } from './host.js';
-import { clusterByPixel, clusterIcon, shouldClusterMarkers } from './cluster.js';
+import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
 
 export const LTV_POLL_MS = 300000;
 const LTV_PAGE = 'https://www.arcgis.com/home/item.html?id=5e62ef71f0614bb3b007df238607e8bf';
@@ -117,7 +117,7 @@ export function initializeLimitations(map) {
       const latlng=marker.getLatLng();
       return {lat:latlng.lat,lon:latlng.lng,marker};
     });
-    const clusters=clusterByPixel((lat,lon)=>map.latLngToContainerPoint([lat,lon]), items);
+    const clusters=clusterByGrid((lat,lon)=>map.latLngToContainerPoint([lat,lon]), items);
     for (const cluster of clusters) {
       if (cluster.count===1) { showMarker(cluster.items[0].marker); continue; }
       for (const item of cluster.items) hideMarker(item.marker);
