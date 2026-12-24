@@ -47,13 +47,13 @@ try {
   assert.equal(await end.locator('.timetable-time-planned b').innerText(),'31/10 · 00:50');
   assert.equal(await end.locator('.timetable-time-live b').innerText(),'31/10 · 01:00');
   assert.match(await end.locator('.timetable-time-live small').innerText(),/estimada · \+10 min/);
-  assert.match(await page.locator('#timetableBoardStatus').innerText(),/AUTO.*3 tablón\(es\) recientes.*2 hora\(s\) coincidentes/);
+  assert.match(await page.locator('#timetableBoardStatus').innerText(),/3 estaciones recientes.*2 horas coincidentes/);
   assert.match(await page.locator('#timetable-stop-1 td').nth(1).innerText(),/sin coincidencia actual/);
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
 
   // A manual check within 30 seconds reuses the shared station cache.
   await page.locator('#timetableBoardRefresh').click();
-  await page.locator('#timetableBoardStatus').filter({hasText:'2 hora(s) coincidentes'}).waitFor();
+  await page.locator('#timetableBoardStatus').filter({hasText:'2 horas coincidentes'}).waitFor();
   assert.equal(boardCalls,3);
 
   // Advance the clock: live values change automatically without another click.
@@ -69,7 +69,7 @@ try {
   const pausedCalls=boardCalls;await page.clock.fastForward(90000);
   assert.equal(boardCalls,pausedCalls,'no debe consultar tablones fuera de la vista');
   await page.locator('#showTimetable').click();
-  await page.locator('#timetableBoardStatus').filter({hasText:'2 hora(s) coincidentes'}).waitFor({timeout:15000});
+  await page.locator('#timetableBoardStatus').filter({hasText:'2 horas coincidentes'}).waitFor({timeout:15000});
   assert.equal(boardCalls,pausedCalls+3);
 
   // An invisible browser tab also pauses; on visibility it resumes.
@@ -77,16 +77,16 @@ try {
   const hiddenCalls=boardCalls;await page.clock.fastForward(90000);
   assert.equal(boardCalls,hiddenCalls,'no debe consultar tablones en una pestaña oculta');
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
-  await page.locator('#timetableBoardStatus').filter({hasText:'2 hora(s) coincidentes'}).waitFor({timeout:15000});
+  await page.locator('#timetableBoardStatus').filter({hasText:'2 horas coincidentes'}).waitFor({timeout:15000});
   assert.equal(boardCalls,hiddenCalls+3);
 
   // Source timestamps near the TTL expire even if the next poll has not run.
   mode='near-expiry';await page.clock.fastForward(46100);
-  await page.locator('#timetableBoardStatus').filter({hasText:'2 hora(s) coincidentes'}).waitFor({timeout:15000});
+  await page.locator('#timetableBoardStatus').filter({hasText:'2 horas coincidentes'}).waitFor({timeout:15000});
   await page.clock.fastForward(1500);
   assert.equal(await page.locator('.timetable-time-live').count(),0,'no se deben presentar valores caducados como actuales');
   assert.equal(await start.locator('.timetable-time-planned b').innerText(),'30/10 · 23:50');
-  assert.match(await page.locator('#timetableBoardStatus').innerText(),/0 hora\(s\) coincidentes/);
+  assert.match(await page.locator('#timetableBoardStatus').innerText(),/0 horas coincidentes/);
 
   // A stale board is visible as unavailable, not as a real or punctual event.
   mode='stale';await page.clock.fastForward(46100);
@@ -125,13 +125,13 @@ try {
   await throttle.goto(`${url}/#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
   await throttle.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   await throttle.locator('.timetable-result').first().click();
-  await throttle.locator('#timetableBoardStatus').filter({hasText:'límite de consultas'}).waitFor({timeout:15000});
+  await throttle.locator('#timetableBoardStatus').filter({hasText:'limita las consultas'}).waitFor({timeout:15000});
   assert.equal(await throttle.locator('#timetableBoardRefresh').isDisabled(),true);
   await throttle.clock.pauseAt(new Date(await throttle.evaluate(()=>Date.now())+1000));
   const limitedCalls=requests;limited=false;await throttle.clock.fastForward(60000);
   assert.equal(requests,limitedCalls,'no debe reintentar antes de Retry-After');
   await throttle.clock.fastForward(61000);
-  await throttle.locator('#timetableBoardStatus').filter({hasText:'3 tablón(es) recientes'}).waitFor({timeout:15000});
+  await throttle.locator('#timetableBoardStatus').filter({hasText:'3 estaciones recientes'}).waitFor({timeout:15000});
   assert.equal(requests,limitedCalls+3);
   console.log('OK · límite HTTP 429 y reintento controlado');
   await throttle.close();
@@ -172,7 +172,7 @@ try {
   assert.equal(await mobile.locator('#showTimetable').isVisible(),true);
   await mobile.locator('.timetable-result').first().click();
   assert.match(await mobile.locator('#timetableJourneyHeading').innerText(),/01307/);
-  await mobile.locator('#timetableBoardStatus').filter({hasText:'3 tablón(es) recientes'}).waitFor({timeout:15000});
+  await mobile.locator('#timetableBoardStatus').filter({hasText:'3 estaciones recientes'}).waitFor({timeout:15000});
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'la tabla no debe desbordar la página móvil');
   console.log('OK · interfaz móvil sin desbordamiento');
 

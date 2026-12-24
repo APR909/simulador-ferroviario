@@ -13,7 +13,7 @@ maplibre_css = (root / 'vendor/maplibre-gl.css').read_text(encoding='utf-8')
 style = (root / 'styles.css').read_text(encoding='utf-8')
 leaflet_js = (root / 'vendor/leaflet.js').read_text(encoding='utf-8')
 modules = []
-for name in ('geo.js', 'graph.js', 'scenario.js', 'multiline.js', 'host.js', 'cluster.js', 'realtime.js', 'live-source.js', 'live-motion.js', 'infrastructure.js', 'theme.js', 'limitations.js', 'cancellations.js', 'national.js', 'timetable.js', 'live-journeys.js', 'timetable-ui.js', 'app.js'):
+for name in ('geo.js', 'graph.js', 'scenario.js', 'multiline.js', 'host.js', 'cluster.js', 'realtime.js', 'live-source.js', 'live-motion.js', 'infrastructure.js', 'theme.js', 'limitations.js', 'cancellations.js', 'national.js', 'timetable.js', 'timetable-follow.js', 'live-journeys.js', 'timetable-ui.js', 'app.js'):
     code = (root / 'src' / name).read_text(encoding='utf-8')
     code = re.sub(r'^import .+? from [\'"].+?[\'"];\s*$', '', code, flags=re.MULTILINE)
     code = re.sub(r'^export (?=(?:async )?(?:function|class|const|let|var)\b)', '', code, flags=re.MULTILINE)
