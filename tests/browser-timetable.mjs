@@ -232,6 +232,8 @@ try {
   assert.equal(lineValues.filter(label=>label.startsWith('C1 · ')).length,2,'cada núcleo C1 debe aparecer por separado');
   const sevilla=lineValues.find(label=>label.includes('Sevilla')||label.includes('San Bernardo'));
   await linePage.locator('#timetableLineSelect').selectOption({label:sevilla});
+  await linePage.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
+  assert.ok(await linePage.locator('#timetableMap .vialab-line-selected').count()>0,'la línea elegida debe destacarse en el mapa');
   await linePage.locator('#timetableLineStation').selectOption('51003');
   await linePage.locator('#timetableLineBoard .timetable-line-pass small.estimada').waitFor({timeout:15000});
   assert.match(await linePage.locator('#timetableLineBoard').innerText(),/23502/);

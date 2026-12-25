@@ -5,6 +5,7 @@ import { initializeInfrastructure, infrastructureTrackPopup } from './infrastruc
 import { initializeLimitations } from './limitations.js?v=12';
 import { initializeCancellations } from './cancellations.js?v=12';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
+import { selectedLineClass } from './route-track.js?v=24';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
@@ -170,8 +171,11 @@ export async function initializeNationalMap(setupBasemap) {
     renderers[key]=L.canvas({pane:NATIONAL_STYLE[key].pane,padding:.25});
   });
   map.createPane('nat-stations'); map.getPane('nat-stations').style.zIndex='430';
+  map.createPane('nat-selected'); map.getPane('nat-selected').style.zIndex='440';
   const stationRenderer=L.canvas({pane:'nat-stations',padding:.2});
+  const selectedRenderer=L.svg({pane:'nat-selected',padding:.5});
   const stationLayer=L.layerGroup().addTo(map),liveLayer=L.layerGroup().addTo(map),trainClusterLayer=L.layerGroup().addTo(map);
+  let selectedTrack=null, selectedTrackFeature=null;
   const nationalAnimate=nationalEl('nationalAnimate');
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)nationalAnimate.checked=false;
   const nationalMotion=createLiveMotionLayer({layer:liveLayer,createMarker:nationalVehicleMarker,updateMarker:updateNationalLiveMarker,
@@ -189,8 +193,28 @@ export async function initializeNationalMap(setupBasemap) {
   };
   map.on('zoomend', maybeLoadNationalInfrastructure);
   nationalEl('nationalInfraExample')?.addEventListener('click',()=>ensureNationalInfrastructure());
+  function nationalSelectedColor() {
+    return document.documentElement.dataset.theme==='dark' ? '#ffe08a' : '#c97832';
+  }
+  function clearSelectedTrack() {
+    if (selectedTrack) { map.removeLayer(selectedTrack); selectedTrack=null; }
+    selectedTrackFeature=null;
+  }
+  function showSelectedTrack(feature) {
+    clearSelectedTrack();
+    if (!feature || !Array.isArray(feature[6]) || feature[6].length<2) return;
+    selectedTrackFeature=feature;
+    selectedTrack=L.polyline(feature[6],{
+      pane:'nat-selected', renderer:selectedRenderer, color:nationalSelectedColor(),
+      weight:6, opacity:1, className:selectedLineClass(), interactive:false, lineCap:'round', lineJoin:'round',
+    }).addTo(map);
+  }
   window.addEventListener('vialab:themechange',()=>{
     for (const key of NATIONAL_ORDER) if (layers[key]) layers[key].setStyle(nationalCurrentStyle(key));
+    if (selectedTrackFeature) showSelectedTrack(selectedTrackFeature);
+  });
+  window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
+    if (selectedTrackFeature) showSelectedTrack(selectedTrackFeature);
   });
   let dataset=null, featureIndex=null, livePayload=null, liveReceivedAt=0, liveBusy=false, lastLiveKey='';
   let lastRequestAt=0,liveTimer=null;
@@ -210,6 +234,7 @@ export async function initializeNationalMap(setupBasemap) {
     input.addEventListener('change',()=>{
       const layer=layers[input.dataset.nationalLayer]; if (!layer) return;
       if (input.checked) layer.addTo(map); else map.removeLayer(layer);
+      if (!input.checked && selectedTrackFeature?.[1]===input.dataset.nationalLayer) clearSelectedTrack();
     });
   }
   const legend=nationalEl('nationalLegend'), legendToggle=nationalEl('nationalLegendToggle'), legendBody=nationalEl('nationalLegendBody');
@@ -305,7 +330,10 @@ export async function initializeNationalMap(setupBasemap) {
   map.on('click',event=>{
     if (event.infrastructureHandled || !featureIndex) return;
     const selected=nationalNearestFeature(map,featureIndex,event.latlng,isVisible);
-    if (selected) L.popup().setLatLng(event.latlng).setContent(nationalTrackPopup(selected)).openOn(map);
+    if (selected) {
+      showSelectedTrack(selected);
+      L.popup().setLatLng(event.latlng).setContent(nationalTrackPopup(selected)).openOn(map);
+    } else clearSelectedTrack();
   });
 
   function liveUnavailable(message) {

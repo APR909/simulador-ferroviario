@@ -4,6 +4,7 @@ import { fetchRadarPositions } from './live-source.js?v=17';
 import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, liveTimeDiffers } from './timetable-follow.js';
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations } from './timetable-lines.js?v=20';
+import { corridorFeatures, corridorLatLngs, loadSpainNetwork, preferCorridorGroups, selectedLineClass } from './route-track.js?v=24';
 
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
@@ -30,13 +31,16 @@ function timetableStopEvent(journey,index,kind) {
   return journey.serviceStart+(kind==='arrivals'?stop.arrival:stop.departure)*1000;
 }
 
-/** An independent itinerary view: the map draws station-to-station chords,
- * not train positions or recorded GPS tracks. */
+/** An independent itinerary view: dashed chords join scheduled stops.
+ * OSM tracks, when available, show the railway under a detected GPS point. */
 export async function initializeTimetableView(setupBasemap) {
   const map=L.map('timetableMap',{zoomControl:false,preferCanvas:true,zoomSnap:.5,maxZoom:18}).setView([40,-4],6);
   L.control.zoom({position:'topright'}).addTo(map);
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
-  const drawing=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
+  map.createPane('timetable-route'); map.getPane('timetable-route').style.zIndex='430';
+  const routeRenderer=L.svg({pane:'timetable-route',padding:.5});
+  const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
+  let spainNetwork=window.RAIL_SPAIN_SAMPLE||null;
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
@@ -116,7 +120,7 @@ export async function initializeTimetableView(setupBasemap) {
     timetableElement('timetableMore').textContent=`Mostrar más (${Math.max(0,state.results.length-state.limit)} restantes)`;
   }
   function resetSelection() {
-    state.selectionVersion++;stopAuto();state.selected=null;state.current.selectedId=null;state.current.selectedKey=null;state.current.selectedSignature='';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=false;state.markers.clear();drawing.clearLayers();
+    state.selectionVersion++;stopAuto();state.selected=null;state.current.selectedId=null;state.current.selectedKey=null;state.current.selectedSignature='';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=false;state.markers.clear();clearRouteDrawing();
     timetableElement('timetableJourneyHeading').textContent='Selecciona un viaje';
     timetableElement('timetableJourneyMeta').textContent='Se mostrarán las paradas y sus horas publicadas.';
     timetableElement('timetableMapNotice').textContent='Selecciona un viaje para ver sus estaciones.';
@@ -155,20 +159,53 @@ export async function initializeTimetableView(setupBasemap) {
     if(state.line.board)scheduleLineExpiry();
     updateLineRefreshButton();
   }
-  function drawLineOverview() {
+  function clearRouteDrawing() {
+    drawing.clearLayers();
+    trackLayer.clearLayers();
+  }
+  function routeStroke() {
+    return document.documentElement.dataset.theme==='dark' ? '#7ddec0' : '#1f7a68';
+  }
+  function drawCorridor(points,kind='') {
+    if(!spainNetwork?.features || points.length<2)return false;
+    const groups=preferCorridorGroups(points,kind);
+    if(!groups.length)return false;
+    const maxMeters=kind==='commuter'?8000:10000;
+    let features=corridorFeatures(spainNetwork.features,points,{groups:groups[0]==='highspeed'?['highspeed']:groups,maxMeters});
+    if(features.length<4)features=corridorFeatures(spainNetwork.features,points,{groups,maxMeters});
+    const latlngs=corridorLatLngs(features);
+    if(!latlngs.length)return false;
+    L.polyline(latlngs,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:4.5,opacity:.95,
+      className:selectedLineClass(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(trackLayer);
+    return true;
+  }
+  function drawScheduleLine(points,style) {
+    if(points.length<2)return;
+    L.polyline(points,{pane:'timetable-route',renderer:routeRenderer,dashArray:'6 8',interactive:false,
+      className:selectedLineClass(),lineCap:'round',...style}).addTo(drawing);
+  }
+  function redrawSelectedRoute({fit=false}={}) {
+    if(state.selected)drawJourney(state.selected,{fit});
+    else if(state.current.selectedId)drawUnmatchedCurrent(state.current.vehicles.find(v=>v.id===state.current.selectedId)||null,{focus:fit});
+    else if(state.line.selectedId)drawLineOverview({fit});
+  }
+  function drawLineOverview({fit=true}={}) {
     const line=selectedLine();
     if(!line || state.selected || state.current.selectedId)return;
-    drawing.clearLayers();
+    clearRouteDrawing();
     const visits=line.spine?.visits || [];
     const points=visits.map(visit=>[visit.station.latitude,visit.station.longitude]).filter(point=>point.every(Number.isFinite));
-    if(points.length>1)L.polyline(points,{color:'#1f7a68',weight:3,opacity:.85,dashArray:'6 8',interactive:false}).addTo(drawing);
+    const tracked=drawCorridor(points,line.kind);
+    if(points.length>1)drawScheduleLine(points,{color:'#1f7a68',weight:3,opacity:tracked ? .7 : .85});
     for(const visit of visits) {
       if(!Number.isFinite(visit.station.latitude) || !Number.isFinite(visit.station.longitude))continue;
       L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:4,color:'#fff',weight:1,fillColor:'#1f7a68',fillOpacity:1})
         .bindTooltip(visit.station.name).addTo(drawing);
     }
-    timetableElement('timetableMapNotice').textContent=`${line.label}: recorrido publicado más largo. La línea discontinua une estaciones y no es la vía. Algunos trenes hacen un recorrido más corto.`;
-    scheduleTimetableMapRefresh(()=>{
+    timetableElement('timetableMapNotice').textContent=tracked
+      ? `${line.label}: recorrido publicado más largo. La línea discontinua une estaciones; el trazo continuo es la vía OSM. Algunos trenes hacen un recorrido más corto.`
+      : `${line.label}: recorrido publicado más largo. La línea discontinua une estaciones y no es la vía. Algunos trenes hacen un recorrido más corto.`;
+    if(fit)scheduleTimetableMapRefresh(()=>{
       if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
     });
   }
@@ -348,14 +385,18 @@ export async function initializeTimetableView(setupBasemap) {
     renderList();
   }
   function updateJourneyMapNotice() {
+    const tracked=trackLayer.getLayers().length>0;
     timetableElement('timetableMapNotice').textContent=state.current.selectedId
-      ? 'Línea entre paradas programadas · el círculo amarillo es el tren detectado; los demás puntos son la instantánea actual. No es un recorrido GPS histórico.'
+      ? (tracked
+        ? 'Línea discontinua entre paradas programadas · el trazo continuo es la vía OSM · el círculo amarillo es el tren detectado en su posición publicada. No es un recorrido GPS histórico.'
+        : 'Línea entre paradas programadas · el círculo amarillo es el tren detectado; los demás puntos son la instantánea actual. No es un recorrido GPS histórico.')
       : 'Línea entre paradas programadas · puntos de la instantánea actual; no son un recorrido GPS histórico.';
   }
-  function drawJourney(journey) {
-    drawing.clearLayers();state.markers.clear();
+  function drawJourney(journey,{fit=true}={}) {
+    clearRouteDrawing();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
-    L.polyline(coordinates,{color:'#32a893',weight:3,opacity:.55,dashArray:'6 8',interactive:false}).addTo(drawing);
+    const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'');
+    drawScheduleLine(coordinates,{color:'#32a893',weight:3,opacity:tracked ? .45 : .55});
     journey.pattern.visits.forEach((visit,index)=>{
       const terminal=index===0||index===journey.pattern.visits.length-1;
       const marker=L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:terminal?6:4,weight:2,color:'#fff',
@@ -365,7 +406,7 @@ export async function initializeTimetableView(setupBasemap) {
       state.markers.set(index,marker);
     });
     const bounds=L.latLngBounds(coordinates);
-    if(bounds.isValid())requestAnimationFrame(()=>{map.invalidateSize({animate:false});map.fitBounds(bounds,{padding:[35,35],maxZoom:12,animate:false});});
+    if(fit && bounds.isValid())requestAnimationFrame(()=>{map.invalidateSize({animate:false});map.fitBounds(bounds,{padding:[35,35],maxZoom:12,animate:false});});
     updateJourneyMapNotice();
   }
   function timetableTimeCell(journey,index,kind) {
@@ -578,7 +619,7 @@ export async function initializeTimetableView(setupBasemap) {
   // Keep a selected, unmatched train truthful across loss and recovery. The
   // schematic is restored on reappearance without moving the user's map.
   function drawUnmatchedCurrent(vehicle,{focus=false}={}) {
-    drawing.clearLayers();
+    clearRouteDrawing();
     if(!vehicle) {
       timetableElement('timetableJourneyMeta').textContent=currentSelectionUnavailable();
       timetableElement('timetableMapNotice').textContent='Sin posición actual confirmada; no se dibuja un recorrido observado.';
@@ -599,11 +640,15 @@ export async function initializeTimetableView(setupBasemap) {
     const end=!vehicle.route_ambiguous && destination ? stops.find(s=>timetableBoardCode(s[0])===destination) : null;
     const points=[[vehicle.latitude,vehicle.longitude]];
     if(start && end && [start[2],start[3],end[2],end[3]].every(Number.isFinite)) {
-      const endpoints=[[start[2],start[3]],[end[2],end[3]]];L.polyline(endpoints,{color:'#32a893',weight:3,opacity:.8,dashArray:'6 8',interactive:false}).addTo(drawing);
+      const endpoints=[[start[2],start[3]],[end[2],end[3]]];
+      const tracked=drawCorridor(endpoints);
+      drawScheduleLine(endpoints,{color:'#32a893',weight:3,opacity:tracked ? .55 : .8});
       for(const point of endpoints)L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:'#f4efe4',fillOpacity:1}).addTo(drawing);
       points.push(...endpoints);
     }
-    timetableElement('timetableMapNotice').textContent='Punto de la instantánea actual; si hay línea, solo une origen y destino, no representa el trazado real.';
+    timetableElement('timetableMapNotice').textContent=trackLayer.getLayers().length
+      ? 'Punto de la instantánea actual · el trazo continuo es la vía OSM; la línea discontinua solo une origen y destino, no representa el trazado real.'
+      : 'Punto de la instantánea actual; si hay línea, solo une origen y destino, no representa el trazado real.';
     if(focus) {
       scheduleTimetableMapRefresh(()=>{
         const bounds=L.latLngBounds(points);if(points.length>1)map.fitBounds(bounds,{padding:[35,35],maxZoom:10,animate:false});else map.setView(points[0],9,{animate:false});
@@ -755,7 +800,7 @@ export async function initializeTimetableView(setupBasemap) {
     if(journey) {
       selectJourney(journey,{liveId:id});
     } else {
-      state.selectionVersion++;stopAuto();state.selected=null;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.markers.clear();drawing.clearLayers();
+      state.selectionVersion++;stopAuto();state.selected=null;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.markers.clear();clearRouteDrawing();
       timetableElement('timetableJourneyHeading').textContent=currentName(vehicle);
       timetableElement('timetableBoardRefresh').disabled=true;
       drawUnmatchedCurrent(vehicle,{focus:true});
@@ -831,6 +876,16 @@ export async function initializeTimetableView(setupBasemap) {
     } finally {clearTimeout(timeout);}
   }
   loadTimetable();
+  loadSpainNetwork().then(payload=>{
+    spainNetwork=payload;
+    if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
+  }).catch(()=>{});
+  window.addEventListener('vialab:themechange',()=>{
+    if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
+  });
+  window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
+    if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
+  });
   return {
     show(){
       state.active=true;

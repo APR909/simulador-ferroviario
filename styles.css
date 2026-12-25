@@ -480,3 +480,12 @@ html[data-theme="dark"] .source-status span[data-state="ok"]{background:#1d3a2c;
 html[data-theme="dark"] .timetable-tabs button{background:#223c31;border-color:#3b5e4b;color:#c8e5d3}
 html[data-theme="dark"] .timetable-tabs button[aria-selected="true"]{background:#3d7a62;border-color:#3d7a62;color:#f3fff8}
 html[data-theme="dark"] .skip-link{background:#3d7a62}
+
+/* Selected route / track: pulse so the choice is obvious; stay still if motion is reduced. */
+.leaflet-pane .vialab-line-selected{filter:drop-shadow(0 0 3px #7ddec0cc)}
+.leaflet-pane .vialab-line-pulse{animation:vialab-line-pulse 1.15s ease-in-out infinite}
+@keyframes vialab-line-pulse{0%,100%{stroke-opacity:1}50%{stroke-opacity:.22}}
+@media (prefers-reduced-motion:reduce){
+  .leaflet-pane .vialab-line-pulse{animation:none!important;stroke-opacity:1}
+  .leaflet-pane .vialab-line-selected{filter:none}
+}
