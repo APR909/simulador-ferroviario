@@ -56,7 +56,7 @@ test('el HTML autónomo incorpora infraestructura, tema y advertencia de estado'
   assert.match(html,/id="themeToggle"/);
   assert.match(html,/id="nationalInfra-signal"/);
   assert.match(html,/id="nationalInfraExample"/);
-  assert.match(html,/id="localInfra-signal"/);
+  assert.doesNotMatch(html,/id="localInfra-signal"/);
   assert.match(html,/el estado o aspecto actual de la señal no está disponible/i);
   assert.doesNotMatch(html,/href="styles\.css/);
 });

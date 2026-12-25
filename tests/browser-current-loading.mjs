@@ -16,9 +16,8 @@ async function isolate(page) {
   // Other views may start their own requests; keep those independent of the
   // controlled Radar fleet used by this test.
   await page.route('**/api/trenes**',route=>{
-    const scope=new URL(route.request().url()).searchParams.get('ambito')==='espana'?'espana':'sevilla';
     const empty={status:'fresh',header_timestamp:now/1000,count:0,vehicles:[]};
-    return route.fulfill({json:{scope,generated_at:now/1000,fresh_seconds:90,feeds:{cercanias:empty,larga_distancia:empty}}});
+    return route.fulfill({json:{scope:'espana',generated_at:now/1000,fresh_seconds:90,feeds:{cercanias:empty,larga_distancia:empty}}});
   });
 }
 try {

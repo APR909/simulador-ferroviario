@@ -20,18 +20,19 @@ test('clasifica por ámbito, no duplica y excluye datos antiguos, dudosos o inco
     train('bad',{longitude:'-5.9'}),train('ambig'),train('ambig',{latitude:37.45}),
     train('other',{type:'unknown'}),train('naive',{timestamp:'2026-10-30T23:08:32'})];
   const parsed=parseRadarBrowserFleet(fleet(rows));
-  const local=radarBrowserSnapshot(parsed,'sevilla',NOW);
-  assert.equal(local.feeds.larga_distancia.status,'partial');
-  assert.deepEqual(local.feeds.larga_distancia.vehicles.map(v=>v.label).sort(),['dup','sev-av']);
-  assert.equal(local.feeds.larga_distancia.excluded_stale,1);
-  assert.equal(local.feeds.larga_distancia.excluded_reported_stale,1);
-  assert.equal(local.feeds.larga_distancia.excluded_ambiguous,1);
-  assert.ok(local.feeds.larga_distancia.excluded_invalid>=2);
-  assert.equal(local.feeds.cercanias.count,1);
-  assert.equal(local.feeds.cercanias.vehicles[0].time_basis,'feed','hora individual de Cercanías no verificada');
-  assert.equal(local.feeds.larga_distancia.vehicles[0].source_provider,'radar');
-  assert.equal(local.feeds.larga_distancia.access_mode,'browser');
-  assert.equal(radarBrowserSnapshot(parsed,'espana',NOW).feeds.larga_distancia.count,3);
+  const national=radarBrowserSnapshot(parsed,'espana',NOW);
+  assert.equal(national.feeds.larga_distancia.status,'partial');
+  assert.deepEqual(national.feeds.larga_distancia.vehicles.map(v=>v.label).sort(),['dup','madrid','sev-av']);
+  assert.equal(national.feeds.larga_distancia.excluded_stale,1);
+  assert.equal(national.feeds.larga_distancia.excluded_reported_stale,1);
+  assert.equal(national.feeds.larga_distancia.excluded_ambiguous,1);
+  assert.ok(national.feeds.larga_distancia.excluded_invalid>=2);
+  assert.equal(national.feeds.cercanias.count,1);
+  assert.equal(national.feeds.cercanias.vehicles[0].time_basis,'feed','hora individual de Cercanías no verificada');
+  assert.equal(national.feeds.larga_distancia.vehicles[0].source_provider,'radar');
+  assert.equal(national.feeds.larga_distancia.access_mode,'browser');
+  assert.equal(national.feeds.larga_distancia.count,3);
+  assert.throws(()=>radarBrowserSnapshot(parsed,'sevilla',NOW),/Ámbito/);
 });
 
 test('la instantánea caducada o futura no se presenta como cero ni como posiciones actuales',()=>{
@@ -62,11 +63,11 @@ test('sin API local usa CORS directo, comparte una consulta y respeta los 30 seg
     if(url===RADAR_BROWSER_URL){radarCalls++;return response(fleet([train('av'),train('cc',{type:'commuter'})]));}
     localCalls++;return {ok:false,status:404};
   }});
-  const [national,local]=await Promise.all([source.get('espana'),source.get('sevilla')]);
+  const [national,again]=await Promise.all([source.get('espana'),source.get('espana')]);
   assert.equal(radarCalls,1);assert.equal(localCalls,2);
-  assert.equal(national.feeds.larga_distancia.count,1);assert.equal(local.feeds.cercanias.count,1);
+  assert.equal(national.feeds.larga_distancia.count,1);assert.equal(again.feeds.cercanias.count,1);
   ms=29999;await source.get('espana');assert.equal(radarCalls,1);
-  ms=30000;await source.get('sevilla');assert.equal(radarCalls,2);
+  ms=30000;await source.get('espana');assert.equal(radarCalls,2);
 });
 
 test('una actualización manual puede volver a consultar la flota antes de 30 segundos',async()=>{
@@ -86,7 +87,7 @@ test('con file:// consulta directamente Radar y conserva errores sin inventar ce
   const source=createLiveSource({clock:()=>NOW+ms/1000,monotonic:()=>ms,protocol:()=> 'file:',fetchImpl:async url=>{
     assert.equal(url,RADAR_BROWSER_URL);calls++;if(calls===1)throw new Error('offline');return response(fleet([train('av')]));
   }});
-  await assert.rejects(source.get('sevilla'),/offline/);await assert.rejects(source.get('espana'),/offline/);assert.equal(calls,1);
+  await assert.rejects(source.get('espana'),/offline/);await assert.rejects(source.get('espana'),/offline/);assert.equal(calls,1);
   ms=30000;assert.equal((await source.get('espana')).feeds.larga_distancia.count,1);assert.equal(calls,2);
 });
 
@@ -96,7 +97,7 @@ test('Itinerarios puede usar Radar directamente y compartir la misma caché',asy
     calls++;assert.equal(url,RADAR_BROWSER_URL);
     return response(fleet([train('01307',{trainCode:'01307',originCode:'51003',destinationCode:'51405',line:'C1',nextStationName:'Cádiz',delayMinutes:7})]));
   }});
-  const [a,b]=await Promise.all([source.get('espana',{forceRadar:true}),source.get('sevilla',{forceRadar:true})]);
+  const [a,b]=await Promise.all([source.get('espana',{forceRadar:true}),source.get('espana',{forceRadar:true})]);
   assert.equal(calls,1);const v=a.feeds.larga_distancia.vehicles[0];
   assert.equal(v.origin_code,'51003');assert.equal(v.destination_code,'51405');assert.equal(v.next_station,'Cádiz');assert.equal(v.delay_minutes,7);
   assert.equal(b.feeds.larga_distancia.count,1);
@@ -124,7 +125,7 @@ test('la flota respeta Retry-After ante HTTP 429 incluso en consultas compartida
     return response(fleet([train('av',{timestamp:iso(NOW+ms/1000)})],NOW+ms/1000));
   }});
   await assert.rejects(source.get('espana'),/429/);
-  ms=30000;await assert.rejects(source.get('sevilla'),/429/);assert.equal(calls,1);
+  ms=30000;await assert.rejects(source.get('espana'),/429/);assert.equal(calls,1);
   ms=119999;await assert.rejects(source.get('espana'),/429/);assert.equal(calls,1);
   ms=120000;assert.equal((await source.get('espana')).feeds.larga_distancia.count,1);assert.equal(calls,2);
 });
@@ -138,7 +139,7 @@ test('Retry-After en fecha HTTP y sin cabecera se aplica desde la respuesta',asy
       return response(fleet([train('av',{timestamp:iso(NOW+ms/1000)})],NOW+ms/1000));
     }});
     await assert.rejects(source.get('espana'),/429/);
-    ms=5000+delay-1;await assert.rejects(source.get('sevilla'),/429/);assert.equal(calls,1);
+    ms=5000+delay-1;await assert.rejects(source.get('espana'),/429/);assert.equal(calls,1);
     ms=5000+delay;assert.equal((await source.get('espana')).feeds.larga_distancia.count,1);assert.equal(calls,2);
   }
 });

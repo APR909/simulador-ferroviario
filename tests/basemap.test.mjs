@@ -16,11 +16,11 @@ test('el fondo utiliza OpenFreeMap, no el servidor de teselas bloqueado', async 
 test('la interfaz conserva un modo sin fondo y permite reintentar', async () => {
   const [source, html] = await Promise.all([read('../src/app.js'), read('../index.html')]);
   assert.match(source, /Fondo no disponible · vías visibles/);
-  assert.match(source, /addEventListener\('click', \(\) => initializeBasemap\(\)\)/);
   const national = await read('../src/national.js');
   assert.match(national, /nationalBaseRetry/);
   assert.match(national, /setupBasemap\(map/);
-  assert.match(html, /id="baseRetry"/);
+  assert.match(html, /id="nationalBaseRetry"/);
+  assert.doesNotMatch(html, /id="baseRetry"/);
   for (const path of ['../vendor/maplibre-gl.mjs', '../vendor/maplibre-gl-worker.mjs', '../vendor/leaflet-maplibre-gl.js']) {
     await access(new URL(path, import.meta.url));
   }

@@ -49,19 +49,19 @@ class ParseFeedTests(unittest.TestCase):
                 server.parse_feed(data)
 
     def test_bbox_missing_positions_invalid_numbers_and_boundaries(self):
-        entities = [vehicle('inside','1'), vehicle('outside','2', lon=-6.281),
-                    vehicle('boundary','3', lat=37.14, lon=-5.68),
+        entities = [vehicle('inside','1', lat=40.4, lon=-3.7), vehicle('outside','2', lat=52.3, lon=4.9),
+                    vehicle('boundary','3', lat=35.0, lon=-9.8),
                     vehicle('invalid','4', lat=float('nan')), vehicle('missing','5', lat=None),
                     {'id': 'no-position', 'vehicle': {'vehicle': {'id': '6'}}},
-                    {'vehicle': {'position': {'latitude':37.39,'longitude':-5.98}}}]
+                    {'vehicle': {'position': {'latitude':40.4,'longitude':-3.7}}}]
         result = server.feed_snapshot(cached(feed(*entities)), NOW)
         self.assertEqual(result['count'], 2)
         self.assertEqual({v['id'] for v in result['vehicles']}, {'1', '3'})
 
     def test_deduplicates_before_bbox_filter_using_latest_measurement(self):
-        result = server.feed_snapshot(cached(feed(vehicle('old','same', t=NOW-5),
-                                                  vehicle('new','same', lat=38, t=NOW),
-                                                  vehicle('another','2', t=NOW))), NOW)
+        result = server.feed_snapshot(cached(feed(vehicle('old','same', lat=40.4, lon=-3.7, t=NOW-5),
+                                                  vehicle('new','same', lat=52.3, lon=4.9, t=NOW),
+                                                  vehicle('another','2', lat=40.4, lon=-3.7, t=NOW))), NOW)
         self.assertEqual([v['id'] for v in result['vehicles']], ['2'])
 
     def test_stale_individual_position_excluded_and_missing_time_is_marked(self):
@@ -94,11 +94,6 @@ class ParseFeedTests(unittest.TestCase):
         self.assertEqual(result['status'], 'error')
         self.assertIsNone(result['count'])
         self.assertEqual(result['vehicles'], [])
-
-    def test_bundled_data_uses_same_documented_bbox(self):
-        bundled = json.loads((ROOT / 'data/sevilla-osm.json').read_text())
-        self.assertEqual(bundled['bbox'], server.BBOX)
-
 
 class CacheTests(unittest.TestCase):
     def test_shared_30_second_ttl_partial_failure_and_expiry(self):
@@ -178,7 +173,8 @@ class CacheTests(unittest.TestCase):
                     self.assertEqual(response.status, 200)
                     self.assertEqual(response.headers['Cache-Control'], 'no-store')
                     self.assertEqual(body['feeds']['cercanias']['count'], 0)
-                    self.assertEqual(body['bbox'], server.BBOX)
+                    self.assertEqual(body['scope'], 'espana')
+                    self.assertIsNone(body['bbox'])
             finally:
                 httpd.shutdown(); thread.join(); httpd.server_close()
 
