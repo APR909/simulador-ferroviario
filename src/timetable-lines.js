@@ -248,3 +248,47 @@ export function lineBoardPasses(board, line, stationCode, now = Date.now()) {
   rows.sort((a, b) => a.time - b.time || a.trainCode.localeCompare(b.trainCode, 'es', { numeric: true }));
   return { status: 'ok', rows: rows.slice(0, 16) };
 }
+
+function circulationCode(value) {
+  const raw = String(value || '').trim();
+  return raw ? raw.replace(/^0+(?=\d)/, '') : '';
+}
+
+/** One row per train on the line board. A detected vehicle keeps that
+ * status when it matches a scheduled journey; the schedule is not listed again. */
+export function mergeLineCirculations(live, scheduled, matches = new Map()) {
+  const vehicles = Array.isArray(live) ? live.filter(Boolean) : [];
+  const journeys = Array.isArray(scheduled) ? scheduled.filter(journey => journey?.key) : [];
+  const matchMap = matches instanceof Map ? matches : new Map();
+  const usedLive = new Set(), usedJourneys = new Set(), rows = [];
+
+  for (const vehicle of vehicles) {
+    const matched = matchMap.get(vehicle.id);
+    const journey = matched?.key ? journeys.find(item => item.key === matched.key) : null;
+    if (!journey || usedJourneys.has(journey.key)) continue;
+    usedLive.add(vehicle.id);
+    usedJourneys.add(journey.key);
+    rows.push({ status: 'detected', vehicle, journey });
+  }
+
+  const remainingLive = vehicles.filter(vehicle => !usedLive.has(vehicle.id));
+  const remainingJourneys = journeys.filter(journey => !usedJourneys.has(journey.key));
+  for (const vehicle of remainingLive) {
+    const code = circulationCode(vehicle.label);
+    const liveSame = code ? remainingLive.filter(item => circulationCode(item.label) === code) : [];
+    const journeySame = code ? remainingJourneys.filter(item => circulationCode(item.pattern?.code) === code && !usedJourneys.has(item.key)) : [];
+    if (code && liveSame.length === 1 && journeySame.length === 1) {
+      usedLive.add(vehicle.id);
+      usedJourneys.add(journeySame[0].key);
+      rows.push({ status: 'detected', vehicle, journey: journeySame[0] });
+    }
+  }
+
+  for (const vehicle of vehicles) {
+    if (!usedLive.has(vehicle.id)) rows.push({ status: 'detected', vehicle, journey: matchMap.get(vehicle.id) || null });
+  }
+  for (const journey of journeys) {
+    if (!usedJourneys.has(journey.key)) rows.push({ status: 'scheduled', vehicle: null, journey });
+  }
+  return rows;
+}

@@ -188,13 +188,32 @@ try {
   const linePage=await browser.newPage({viewport:{width:1280,height:800}});
   const lineErrors=[];
   linePage.on('pageerror',error=>lineErrors.push(error.message));
+  await linePage.addInitScript(() => {
+    const timer=setInterval(() => {
+      if (!window.L || window.L.__vialabWrapped) return;
+      window.L.__vialabWrapped=true;
+      const original=window.L.map;
+      window.L.map=function(...args){
+        const map=original.apply(this,args);
+        (window.__vialabMaps??=[]).push(map);
+        return map;
+      };
+      clearInterval(timer);
+    }, 5);
+  });
   await linePage.clock.install({time:new Date(now)});
   const lineFixture={...fixture,stops:[...fixture.stops,['13200','Bilbao-Abando',43.26,-2.928],['13400','Santurtzi',43.329,-3.032]],
     trips:[...fixture.trips,
       [1,'23502','C1','1',[0,23*3600+40*60,23*3600+40*60,1,24*3600+50*60,24*3600+50*60]],
       [1,'23590','C1','1',[3,23*3600+40*60,23*3600+40*60,4,24*3600+50*60,24*3600+50*60]]]};
   await linePage.route('**/data/itinerarios-renfe.json',route=>route.fulfill({json:lineFixture}));
-  await linePage.route('https://radardetrenes.com/api/v1/fleet?type=all',route=>route.fulfill({json:{updatedAt:now,count:0,trains:[]}}));
+  await linePage.route('https://radardetrenes.com/api/v1/fleet?type=all',async route=>{
+    const current=await linePage.evaluate(()=>Date.now()).catch(()=>now);
+    const time=new Date(current).toISOString();
+    const trains=[{id:'c-23502',trainCode:'23502',type:'commuter',latitude:37.385,longitude:-5.976,timestamp:time,
+      originCode:'51003',destinationCode:'51100',originName:'Sevilla Santa Justa',destinationName:'San Bernardo',productName:'Cercanías',line:'C1'}];
+    return route.fulfill({json:{updatedAt:time,count:trains.length,trains}});
+  });
   await linePage.route('**/api/trenes**',route=>route.fulfill({status:404,body:'static'}));
   let lineBoardCalls=0,santaCalls=0;
   await linePage.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',async route=>{
@@ -239,9 +258,28 @@ try {
   await linePage.locator('#timetableLineBoardStatus').filter({hasText:'ya no está vigente'}).waitFor({timeout:15000});
   assert.equal(lineBoardCalls,callsAfterRefresh,'la caducidad local no vuelve a consultar el tablón');
   assert.equal(await linePage.locator('#timetableLineBoard .estimada').count(),0);
+  await linePage.locator('#timetableLineTrainCount').filter({hasText:'1 detectados · 0 según horario'}).waitFor({timeout:15000});
+  assert.equal(await linePage.locator('.timetable-line-train').filter({hasText:'23502'}).count(),1,'el tren detectado no debe repetirse según horario');
+  assert.match(await linePage.locator('.timetable-line-train').filter({hasText:'23502'}).innerText(),/DETECTADO/);
+  const mapFits=async page=>page.evaluate(()=>{
+    const wrap=document.querySelector('.timetable-map-wrap'),mapEl=document.getElementById('timetableMap');
+    const leaflet=window.__vialabMaps?.find(item=>item.getContainer?.()===mapEl);
+    const size=leaflet?.getSize?.();
+    return {wrapW:wrap.clientWidth,wrapH:wrap.clientHeight,mapW:mapEl.clientWidth,mapH:mapEl.clientHeight,
+      leafletW:size?.x ?? 0,leafletH:size?.y ?? 0};
+  });
+  const beforeDetail=await mapFits(linePage);
+  assert.ok(Math.abs(beforeDetail.wrapH-beforeDetail.mapH)<=2 && Math.abs(beforeDetail.wrapW-beforeDetail.mapW)<=2,'el mapa debe ocupar su contenedor al elegir la línea');
+  assert.ok(Math.abs(beforeDetail.mapH-beforeDetail.leafletH)<=2 && Math.abs(beforeDetail.mapW-beforeDetail.leafletW)<=2,'Leaflet debe conocer el tamaño real del mapa');
   await linePage.locator('.timetable-line-train').filter({hasText:'23502'}).click();
   await linePage.locator('#timetableJourneyHeading').filter({hasText:'23502'}).waitFor({timeout:15000});
   assert.equal(await linePage.locator('#timetableStops tr').count(),2);
+  const bilbao=lineValues.find(label=>label.includes('Bilbao')||label.includes('Santurtzi'));
+  await linePage.locator('#timetableLineSelect').selectOption({label:bilbao});
+  await linePage.waitForTimeout(250);
+  const afterSwitch=await mapFits(linePage);
+  assert.ok(Math.abs(afterSwitch.wrapH-afterSwitch.mapH)<=2 && Math.abs(afterSwitch.wrapW-afterSwitch.mapW)<=2,'al cambiar de línea el mapa debe rellenar el contenedor');
+  assert.ok(Math.abs(afterSwitch.mapH-afterSwitch.leafletH)<=2 && Math.abs(afterSwitch.mapW-afterSwitch.leafletW)<=2,'tras cambiar de línea Leaflet debe recuperar el alto del contenedor');
   assert.deepEqual(lineErrors,[]);
   console.log('OK · línea de Cercanías separada por núcleo y hora estimada del tablón');
   await linePage.close();

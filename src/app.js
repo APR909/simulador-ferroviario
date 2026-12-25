@@ -6,7 +6,7 @@ import { LIVE_POLL_MS, summarizeLive, isExpressService } from './realtime.js?v=1
 import { fetchLivePositions } from './live-source.js?v=17';
 import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live-motion.js?v=12';
 import { initializeNationalMap } from './national.js?v=17';
-import { initializeTimetableView } from './timetable-ui.js?v=19';
+import { initializeTimetableView } from './timetable-ui.js?v=20';
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=12';
 import { initializeTheme } from './theme.js?v=12';
 

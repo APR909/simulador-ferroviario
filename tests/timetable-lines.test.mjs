@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexTimetable } from '../src/timetable.js';
-import { buildTimetableLines, vehicleOnTimetableLine, lineBoardPasses } from '../src/timetable-lines.js';
+import { buildTimetableLines, vehicleOnTimetableLine, lineBoardPasses, mergeLineCirculations } from '../src/timetable-lines.js';
 
 const when = Date.parse('2026-10-31T10:00:00+01:00');
 
@@ -76,4 +76,27 @@ test('el tablón muestra la estimada y no convierte una hora programada en estim
   assert.equal(result.rows[1].basis, 'programada');
   assert.equal(result.rows[1].time, when + 20 * 60000);
   assert.equal(lineBoardPasses({ ...board, updatedAt: when - 180000 }, line, '51003', when).status, 'stale');
+});
+
+test('un tren detectado y su horario aparecen una sola vez', () => {
+  const vehicle = { id: 'ld-02151', label: '02151', type: 'long_distance' };
+  const journey = { key: 'ave:02151:1', pattern: { code: '02151' }, departure: when, arrival: when + 3600000 };
+  const other = { key: 'ave:02152:1', pattern: { code: '02152' }, departure: when, arrival: when + 3600000 };
+  const matches = new Map([[vehicle.id, { key: journey.key }]]);
+  const rows = mergeLineCirculations([vehicle], [journey, other], matches);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].status, 'detected');
+  assert.equal(rows[0].vehicle.id, 'ld-02151');
+  assert.equal(rows[0].journey.key, journey.key);
+  assert.equal(rows[1].status, 'scheduled');
+  assert.equal(rows[1].journey.key, other.key);
+});
+
+test('el mismo número con ceros a la izquierda también se unifica si es único', () => {
+  const vehicle = { id: 'c-2151', label: '02151', type: 'commuter' };
+  const journey = { key: 'cer:2151:1', pattern: { code: '2151' }, departure: when, arrival: when + 1800000 };
+  const rows = mergeLineCirculations([vehicle], [journey], new Map());
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, 'detected');
+  assert.equal(rows[0].journey.key, journey.key);
 });
