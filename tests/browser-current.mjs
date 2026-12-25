@@ -68,6 +68,30 @@ try {
   await page.locator('.timetable-result').filter({hasText:'01307'}).first().click();
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/detectado en la última instantánea/);
   assert.match(await page.locator('#timetableMapNotice').innerText(),/círculo amarillo es el tren detectado/);
+  await page.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
+  const markerAlign=await page.evaluate(()=>{
+    const map=(window.__vialabMaps||[]).find(item=>item.getContainer()?.id==='timetableMap');
+    let selected=null;
+    map.eachLayer(layer=>{
+      if(!layer.eachLayer)return;
+      layer.eachLayer(child=>{if(child.options?.fillColor==='#ef9f43' && child.getLatLng)selected=child;});
+    });
+    const gps=selected.getLatLng(), projected=map.latLngToContainerPoint(gps);
+    const canvas=[...map.getContainer().querySelectorAll('canvas')].find(c=>{try{return Boolean(c.getContext('2d'));}catch{return false;}});
+    const rect=canvas.getBoundingClientRect(), mapRect=map.getContainer().getBoundingClientRect();
+    const ctx=canvas.getContext('2d'), dprX=canvas.width/canvas.clientWidth, dprY=canvas.height/canvas.clientHeight;
+    const cx=(projected.x+mapRect.left-rect.left)*dprX, cy=(projected.y+mapRect.top-rect.top)*dprY;
+    const r=28, x0=Math.max(0,Math.floor(cx-r)), y0=Math.max(0,Math.floor(cy-r));
+    const w=Math.min(canvas.width-x0,r*2), h=Math.min(canvas.height-y0,r*2), img=ctx.getImageData(x0,y0,w,h);
+    let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9,n=0;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=(y*w+x)*4,R=img.data[i],G=img.data[i+1],B=img.data[i+2],A=img.data[i+3];
+      if(A>160 && R>200 && G>110 && G<200 && B<120){const px=x0+x,py=y0+y;n++;if(px<minx)minx=px;if(py<miny)miny=py;if(px>maxx)maxx=px;if(py>maxy)maxy=py;}
+    }
+    return {n, dx:n?((minx+maxx)/2-cx):null, dy:n?((miny+maxy)/2-cy):null};
+  });
+  assert.ok(markerAlign.n>20,'debe verse el círculo ámbar del tren seleccionado');
+  assert.ok(Math.abs(markerAlign.dx)<=1.5 && Math.abs(markerAlign.dy)<=1.5,`el círculo debe quedar centrado en el GPS (${markerAlign.dx}, ${markerAlign.dy})`);
   const selectedPoint=async()=>page.evaluate(()=>{
     const map=(window.__vialabMaps||[]).find(item=>item.getContainer()?.id==='timetableMap');
     let found=null;

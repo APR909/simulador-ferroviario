@@ -1175,6 +1175,15 @@ html[data-theme="dark"] .timetable-tabs button{background:#223c31;border-color:#
 html[data-theme="dark"] .timetable-tabs button[aria-selected="true"]{background:#3d7a62;border-color:#3d7a62;color:#f3fff8}
 html[data-theme="dark"] .skip-link{background:#3d7a62}
 
+/* Selected route / track: pulse so the choice is obvious; stay still if motion is reduced. */
+.leaflet-pane .vialab-line-selected{filter:drop-shadow(0 0 3px #7ddec0cc)}
+.leaflet-pane .vialab-line-pulse{animation:vialab-line-pulse 1.15s ease-in-out infinite}
+@keyframes vialab-line-pulse{0%,100%{stroke-opacity:1}50%{stroke-opacity:.22}}
+@media (prefers-reduced-motion:reduce){
+  .leaflet-pane .vialab-line-pulse{animation:none!important;stroke-opacity:1}
+  .leaflet-pane .vialab-line-selected{filter:none}
+}
+
 </style>
 </head>
 <body>
@@ -2545,7 +2554,129 @@ function freshCoverage(unmatched,ambiguous,status,old,missingDates) {
     'Solo cancelaciones Renfe identificadas; no es un diagnóstico completo de la red.';
 }
 
+// --- route-track.js ---
+/** OSM corridor next to a scheduled station chord. The chord is not the track. */
+
+const SPAIN_BOXES=[
+  {south:35.0,north:44.5,west:-10.0,east:5.0},
+  {south:27.4,north:29.9,west:-18.6,east:-13.0},
+];
+
+function inSpainExtract(lat,lon) {
+  return SPAIN_BOXES.some(box=>lat>=box.south && lat<=box.north && lon>=box.west && lon<=box.east);
+}
+
+function toXY(lat,lon,lat0) {
+  const kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
+  return [lon*kx, lat*ky];
+}
+
+function pointToSegmentMeters(lat,lon,a,b) {
+  const lat0=(lat+a[0]+b[0])/3;
+  const p=toXY(lat,lon,lat0), p1=toXY(a[0],a[1],lat0), p2=toXY(b[0],b[1],lat0);
+  const dx=p2[0]-p1[0], dy=p2[1]-p1[1], length=dx*dx+dy*dy;
+  const t=length ? Math.max(0,Math.min(1,((p[0]-p1[0])*dx+(p[1]-p1[1])*dy)/length)) : 0;
+  return Math.hypot(p[0]-(p1[0]+t*dx), p[1]-(p1[1]+t*dy));
+}
+
+function segmentDistanceMeters(a1,a2,b1,b2) {
+  return Math.min(
+    pointToSegmentMeters(a1[0],a1[1],b1,b2),
+    pointToSegmentMeters(a2[0],a2[1],b1,b2),
+    pointToSegmentMeters(b1[0],b1[1],a1,a2),
+    pointToSegmentMeters(b2[0],b2[1],a1,a2),
+  );
+}
+
+function chordBoxes(points,padDeg) {
+  const boxes=[];
+  for(let i=1;i<points.length;i++) {
+    const a=points[i-1], b=points[i];
+    if(!a || !b || !a.every(Number.isFinite) || !b.every(Number.isFinite))continue;
+    boxes.push({
+      south:Math.min(a[0],b[0])-padDeg, north:Math.max(a[0],b[0])+padDeg,
+      west:Math.min(a[1],b[1])-padDeg, east:Math.max(a[1],b[1])+padDeg,
+      a,b,
+    });
+  }
+  return boxes;
+}
+
+function featureBounds(points) {
+  let south=Infinity,north=-Infinity,west=Infinity,east=-Infinity;
+  for(const point of points) {
+    if(!Array.isArray(point) || !Number.isFinite(point[0]) || !Number.isFinite(point[1]))continue;
+    south=Math.min(south,point[0]); north=Math.max(north,point[0]);
+    west=Math.min(west,point[1]); east=Math.max(east,point[1]);
+  }
+  return Number.isFinite(south) ? {south,north,west,east} : null;
+}
+
+function boxesOverlap(a,b) {
+  return a.south<=b.north && a.north>=b.south && a.west<=b.east && a.east>=b.west;
+}
+
+/** Ways whose geometry stays near the scheduled chords. Never invents a path. */
+function corridorFeatures(features,points,{maxMeters=15000,groups=['highspeed','rail']}={}) {
+  if(!Array.isArray(features) || !Array.isArray(points) || points.length<2)return [];
+  const padDeg=Math.max(0.04,maxMeters/110540*1.4);
+  const chords=chordBoxes(points,padDeg);
+  if(!chords.length)return [];
+  const allowed=new Set(groups);
+  const selected=[];
+  for(const feature of features) {
+    if(!allowed.has(feature?.[1]) || !Array.isArray(feature[6]) || feature[6].length<2)continue;
+    const bounds=featureBounds(feature[6]);
+    if(!bounds)continue;
+    const nearby=chords.filter(chord=>boxesOverlap(bounds,chord));
+    if(!nearby.length)continue;
+    let matched=false;
+    for(const chord of nearby) {
+      for(let i=1;i<feature[6].length;i++) {
+        if(segmentDistanceMeters(feature[6][i-1],feature[6][i],chord.a,chord.b)<=maxMeters) {matched=true;break;}
+      }
+      if(matched)break;
+    }
+    if(matched)selected.push(feature);
+  }
+  return selected;
+}
+
+function corridorLatLngs(features) {
+  return features.map(feature=>feature[6]).filter(points=>Array.isArray(points) && points.length>1);
+}
+
+function preferCorridorGroups(points,kind='') {
+  const spanish=points.filter(point=>Array.isArray(point) && inSpainExtract(point[0],point[1]));
+  if(spanish.length<2 && points.length>=2)return [];
+  if(kind==='commuter' || kind==='Cercanías')return ['rail','highspeed','narrow'];
+  return ['highspeed','rail'];
+}
+
+let networkPromise=null;
+function loadSpainNetwork() {
+  if(networkPromise)return networkPromise;
+  networkPromise=(async()=>{
+    if(window.RAIL_SPAIN_SAMPLE?.features)return window.RAIL_SPAIN_SAMPLE;
+    const response=await fetch('./data/espana-osm.json');
+    if(!response.ok)throw new Error(`HTTP ${response.status}`);
+    const payload=await response.json();
+    if(!Array.isArray(payload?.features))throw new Error('Formato nacional no válido');
+    return payload;
+  })().catch(error=>{networkPromise=null;throw error;});
+  return networkPromise;
+}
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+}
+
+function selectedLineClass() {
+  return prefersReducedMotion() ? 'vialab-line-selected' : 'vialab-line-selected vialab-line-pulse';
+}
+
 // --- national.js ---
+
 
 
 
@@ -2717,8 +2848,11 @@ async function initializeNationalMap(setupBasemap) {
     renderers[key]=L.canvas({pane:NATIONAL_STYLE[key].pane,padding:.25});
   });
   map.createPane('nat-stations'); map.getPane('nat-stations').style.zIndex='430';
+  map.createPane('nat-selected'); map.getPane('nat-selected').style.zIndex='440';
   const stationRenderer=L.canvas({pane:'nat-stations',padding:.2});
+  const selectedRenderer=L.svg({pane:'nat-selected',padding:.5});
   const stationLayer=L.layerGroup().addTo(map),liveLayer=L.layerGroup().addTo(map),trainClusterLayer=L.layerGroup().addTo(map);
+  let selectedTrack=null, selectedTrackFeature=null;
   const nationalAnimate=nationalEl('nationalAnimate');
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)nationalAnimate.checked=false;
   const nationalMotion=createLiveMotionLayer({layer:liveLayer,createMarker:nationalVehicleMarker,updateMarker:updateNationalLiveMarker,
@@ -2736,8 +2870,28 @@ async function initializeNationalMap(setupBasemap) {
   };
   map.on('zoomend', maybeLoadNationalInfrastructure);
   nationalEl('nationalInfraExample')?.addEventListener('click',()=>ensureNationalInfrastructure());
+  function nationalSelectedColor() {
+    return document.documentElement.dataset.theme==='dark' ? '#ffe08a' : '#c97832';
+  }
+  function clearSelectedTrack() {
+    if (selectedTrack) { map.removeLayer(selectedTrack); selectedTrack=null; }
+    selectedTrackFeature=null;
+  }
+  function showSelectedTrack(feature) {
+    clearSelectedTrack();
+    if (!feature || !Array.isArray(feature[6]) || feature[6].length<2) return;
+    selectedTrackFeature=feature;
+    selectedTrack=L.polyline(feature[6],{
+      pane:'nat-selected', renderer:selectedRenderer, color:nationalSelectedColor(),
+      weight:6, opacity:1, className:selectedLineClass(), interactive:false, lineCap:'round', lineJoin:'round',
+    }).addTo(map);
+  }
   window.addEventListener('vialab:themechange',()=>{
     for (const key of NATIONAL_ORDER) if (layers[key]) layers[key].setStyle(nationalCurrentStyle(key));
+    if (selectedTrackFeature) showSelectedTrack(selectedTrackFeature);
+  });
+  window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
+    if (selectedTrackFeature) showSelectedTrack(selectedTrackFeature);
   });
   let dataset=null, featureIndex=null, livePayload=null, liveReceivedAt=0, liveBusy=false, lastLiveKey='';
   let lastRequestAt=0,liveTimer=null;
@@ -2757,6 +2911,7 @@ async function initializeNationalMap(setupBasemap) {
     input.addEventListener('change',()=>{
       const layer=layers[input.dataset.nationalLayer]; if (!layer) return;
       if (input.checked) layer.addTo(map); else map.removeLayer(layer);
+      if (!input.checked && selectedTrackFeature?.[1]===input.dataset.nationalLayer) clearSelectedTrack();
     });
   }
   const legend=nationalEl('nationalLegend'), legendToggle=nationalEl('nationalLegendToggle'), legendBody=nationalEl('nationalLegendBody');
@@ -2852,7 +3007,10 @@ async function initializeNationalMap(setupBasemap) {
   map.on('click',event=>{
     if (event.infrastructureHandled || !featureIndex) return;
     const selected=nationalNearestFeature(map,featureIndex,event.latlng,isVisible);
-    if (selected) L.popup().setLatLng(event.latlng).setContent(nationalTrackPopup(selected)).openOn(map);
+    if (selected) {
+      showSelectedTrack(selected);
+      L.popup().setLatLng(event.latlng).setContent(nationalTrackPopup(selected)).openOn(map);
+    } else clearSelectedTrack();
   });
 
   function liveUnavailable(message) {
@@ -3633,6 +3791,7 @@ function liveIdForJourney(matches,journeyKey) {
 
 
 
+
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
   timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
@@ -3658,13 +3817,16 @@ function timetableStopEvent(journey,index,kind) {
   return journey.serviceStart+(kind==='arrivals'?stop.arrival:stop.departure)*1000;
 }
 
-/** An independent itinerary view: the map draws station-to-station chords,
- * not train positions or recorded GPS tracks. */
+/** An independent itinerary view: dashed chords join scheduled stops.
+ * OSM tracks, when available, show the railway under a detected GPS point. */
 async function initializeTimetableView(setupBasemap) {
   const map=L.map('timetableMap',{zoomControl:false,preferCanvas:true,zoomSnap:.5,maxZoom:18}).setView([40,-4],6);
   L.control.zoom({position:'topright'}).addTo(map);
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
-  const drawing=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
+  map.createPane('timetable-route'); map.getPane('timetable-route').style.zIndex='430';
+  const routeRenderer=L.svg({pane:'timetable-route',padding:.5});
+  const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
+  let spainNetwork=window.RAIL_SPAIN_SAMPLE||null;
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
@@ -3744,7 +3906,7 @@ async function initializeTimetableView(setupBasemap) {
     timetableElement('timetableMore').textContent=`Mostrar más (${Math.max(0,state.results.length-state.limit)} restantes)`;
   }
   function resetSelection() {
-    state.selectionVersion++;stopAuto();state.selected=null;state.current.selectedId=null;state.current.selectedKey=null;state.current.selectedSignature='';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=false;state.markers.clear();drawing.clearLayers();
+    state.selectionVersion++;stopAuto();state.selected=null;state.current.selectedId=null;state.current.selectedKey=null;state.current.selectedSignature='';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=false;state.markers.clear();clearRouteDrawing();
     timetableElement('timetableJourneyHeading').textContent='Selecciona un viaje';
     timetableElement('timetableJourneyMeta').textContent='Se mostrarán las paradas y sus horas publicadas.';
     timetableElement('timetableMapNotice').textContent='Selecciona un viaje para ver sus estaciones.';
@@ -3783,20 +3945,53 @@ async function initializeTimetableView(setupBasemap) {
     if(state.line.board)scheduleLineExpiry();
     updateLineRefreshButton();
   }
-  function drawLineOverview() {
+  function clearRouteDrawing() {
+    drawing.clearLayers();
+    trackLayer.clearLayers();
+  }
+  function routeStroke() {
+    return document.documentElement.dataset.theme==='dark' ? '#7ddec0' : '#1f7a68';
+  }
+  function drawCorridor(points,kind='') {
+    if(!spainNetwork?.features || points.length<2)return false;
+    const groups=preferCorridorGroups(points,kind);
+    if(!groups.length)return false;
+    const maxMeters=kind==='commuter'?8000:10000;
+    let features=corridorFeatures(spainNetwork.features,points,{groups:groups[0]==='highspeed'?['highspeed']:groups,maxMeters});
+    if(features.length<4)features=corridorFeatures(spainNetwork.features,points,{groups,maxMeters});
+    const latlngs=corridorLatLngs(features);
+    if(!latlngs.length)return false;
+    L.polyline(latlngs,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:4.5,opacity:.95,
+      className:selectedLineClass(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(trackLayer);
+    return true;
+  }
+  function drawScheduleLine(points,style) {
+    if(points.length<2)return;
+    L.polyline(points,{pane:'timetable-route',renderer:routeRenderer,dashArray:'6 8',interactive:false,
+      className:selectedLineClass(),lineCap:'round',...style}).addTo(drawing);
+  }
+  function redrawSelectedRoute({fit=false}={}) {
+    if(state.selected)drawJourney(state.selected,{fit});
+    else if(state.current.selectedId)drawUnmatchedCurrent(state.current.vehicles.find(v=>v.id===state.current.selectedId)||null,{focus:fit});
+    else if(state.line.selectedId)drawLineOverview({fit});
+  }
+  function drawLineOverview({fit=true}={}) {
     const line=selectedLine();
     if(!line || state.selected || state.current.selectedId)return;
-    drawing.clearLayers();
+    clearRouteDrawing();
     const visits=line.spine?.visits || [];
     const points=visits.map(visit=>[visit.station.latitude,visit.station.longitude]).filter(point=>point.every(Number.isFinite));
-    if(points.length>1)L.polyline(points,{color:'#1f7a68',weight:3,opacity:.85,dashArray:'6 8',interactive:false}).addTo(drawing);
+    const tracked=drawCorridor(points,line.kind);
+    if(points.length>1)drawScheduleLine(points,{color:'#1f7a68',weight:3,opacity:tracked ? .7 : .85});
     for(const visit of visits) {
       if(!Number.isFinite(visit.station.latitude) || !Number.isFinite(visit.station.longitude))continue;
       L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:4,color:'#fff',weight:1,fillColor:'#1f7a68',fillOpacity:1})
         .bindTooltip(visit.station.name).addTo(drawing);
     }
-    timetableElement('timetableMapNotice').textContent=`${line.label}: recorrido publicado más largo. La línea discontinua une estaciones y no es la vía. Algunos trenes hacen un recorrido más corto.`;
-    scheduleTimetableMapRefresh(()=>{
+    timetableElement('timetableMapNotice').textContent=tracked
+      ? `${line.label}: recorrido publicado más largo. La línea discontinua une estaciones; el trazo continuo es la vía OSM. Algunos trenes hacen un recorrido más corto.`
+      : `${line.label}: recorrido publicado más largo. La línea discontinua une estaciones y no es la vía. Algunos trenes hacen un recorrido más corto.`;
+    if(fit)scheduleTimetableMapRefresh(()=>{
       if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
     });
   }
@@ -3976,14 +4171,18 @@ async function initializeTimetableView(setupBasemap) {
     renderList();
   }
   function updateJourneyMapNotice() {
+    const tracked=trackLayer.getLayers().length>0;
     timetableElement('timetableMapNotice').textContent=state.current.selectedId
-      ? 'Línea entre paradas programadas · el círculo amarillo es el tren detectado; los demás puntos son la instantánea actual. No es un recorrido GPS histórico.'
+      ? (tracked
+        ? 'Línea discontinua entre paradas programadas · el trazo continuo es la vía OSM · el círculo amarillo es el tren detectado en su posición publicada. No es un recorrido GPS histórico.'
+        : 'Línea entre paradas programadas · el círculo amarillo es el tren detectado; los demás puntos son la instantánea actual. No es un recorrido GPS histórico.')
       : 'Línea entre paradas programadas · puntos de la instantánea actual; no son un recorrido GPS histórico.';
   }
-  function drawJourney(journey) {
-    drawing.clearLayers();state.markers.clear();
+  function drawJourney(journey,{fit=true}={}) {
+    clearRouteDrawing();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
-    L.polyline(coordinates,{color:'#32a893',weight:3,opacity:.55,dashArray:'6 8',interactive:false}).addTo(drawing);
+    const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'');
+    drawScheduleLine(coordinates,{color:'#32a893',weight:3,opacity:tracked ? .45 : .55});
     journey.pattern.visits.forEach((visit,index)=>{
       const terminal=index===0||index===journey.pattern.visits.length-1;
       const marker=L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:terminal?6:4,weight:2,color:'#fff',
@@ -3993,7 +4192,7 @@ async function initializeTimetableView(setupBasemap) {
       state.markers.set(index,marker);
     });
     const bounds=L.latLngBounds(coordinates);
-    if(bounds.isValid())requestAnimationFrame(()=>{map.invalidateSize({animate:false});map.fitBounds(bounds,{padding:[35,35],maxZoom:12,animate:false});});
+    if(fit && bounds.isValid())requestAnimationFrame(()=>{map.invalidateSize({animate:false});map.fitBounds(bounds,{padding:[35,35],maxZoom:12,animate:false});});
     updateJourneyMapNotice();
   }
   function timetableTimeCell(journey,index,kind) {
@@ -4206,7 +4405,7 @@ async function initializeTimetableView(setupBasemap) {
   // Keep a selected, unmatched train truthful across loss and recovery. The
   // schematic is restored on reappearance without moving the user's map.
   function drawUnmatchedCurrent(vehicle,{focus=false}={}) {
-    drawing.clearLayers();
+    clearRouteDrawing();
     if(!vehicle) {
       timetableElement('timetableJourneyMeta').textContent=currentSelectionUnavailable();
       timetableElement('timetableMapNotice').textContent='Sin posición actual confirmada; no se dibuja un recorrido observado.';
@@ -4227,11 +4426,15 @@ async function initializeTimetableView(setupBasemap) {
     const end=!vehicle.route_ambiguous && destination ? stops.find(s=>timetableBoardCode(s[0])===destination) : null;
     const points=[[vehicle.latitude,vehicle.longitude]];
     if(start && end && [start[2],start[3],end[2],end[3]].every(Number.isFinite)) {
-      const endpoints=[[start[2],start[3]],[end[2],end[3]]];L.polyline(endpoints,{color:'#32a893',weight:3,opacity:.8,dashArray:'6 8',interactive:false}).addTo(drawing);
+      const endpoints=[[start[2],start[3]],[end[2],end[3]]];
+      const tracked=drawCorridor(endpoints);
+      drawScheduleLine(endpoints,{color:'#32a893',weight:3,opacity:tracked ? .55 : .8});
       for(const point of endpoints)L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:'#f4efe4',fillOpacity:1}).addTo(drawing);
       points.push(...endpoints);
     }
-    timetableElement('timetableMapNotice').textContent='Punto de la instantánea actual; si hay línea, solo une origen y destino, no representa el trazado real.';
+    timetableElement('timetableMapNotice').textContent=trackLayer.getLayers().length
+      ? 'Punto de la instantánea actual · el trazo continuo es la vía OSM; la línea discontinua solo une origen y destino, no representa el trazado real.'
+      : 'Punto de la instantánea actual; si hay línea, solo une origen y destino, no representa el trazado real.';
     if(focus) {
       scheduleTimetableMapRefresh(()=>{
         const bounds=L.latLngBounds(points);if(points.length>1)map.fitBounds(bounds,{padding:[35,35],maxZoom:10,animate:false});else map.setView(points[0],9,{animate:false});
@@ -4383,7 +4586,7 @@ async function initializeTimetableView(setupBasemap) {
     if(journey) {
       selectJourney(journey,{liveId:id});
     } else {
-      state.selectionVersion++;stopAuto();state.selected=null;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.markers.clear();drawing.clearLayers();
+      state.selectionVersion++;stopAuto();state.selected=null;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.markers.clear();clearRouteDrawing();
       timetableElement('timetableJourneyHeading').textContent=currentName(vehicle);
       timetableElement('timetableBoardRefresh').disabled=true;
       drawUnmatchedCurrent(vehicle,{focus:true});
@@ -4459,6 +4662,16 @@ async function initializeTimetableView(setupBasemap) {
     } finally {clearTimeout(timeout);}
   }
   loadTimetable();
+  loadSpainNetwork().then(payload=>{
+    spainNetwork=payload;
+    if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
+  }).catch(()=>{});
+  window.addEventListener('vialab:themechange',()=>{
+    if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
+  });
+  window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
+    if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
+  });
   return {
     show(){
       state.active=true;
