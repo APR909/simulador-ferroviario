@@ -6,6 +6,8 @@ Vía Lab es un mapa ferroviario web y un simulador didáctico. La vista inicial 
 
 En GitHub Pages la aplicación es estática: las posiciones se consultan a través de RadarDeTrenes, las LTV usan la instantánea publicada y las cancelaciones AV en directo solo están disponibles con `servidor.py`. No es un sistema de control ferroviario ni debe usarse para operar trenes.
 
+Si encuentras un fallo en la alpha, usa **Informar de un fallo** en la cabecera o abre una incidencia en [GitHub](https://github.com/APR909/simulador-ferroviario/issues/new).
+
 Las notas detalladas de datos, límites y generación siguen a continuación.
 
 > **Límite importante:** las LTV son una instantánea publicada, no un feed de averías o cortes en tiempo real. Las cancelaciones son avisos de viajes de Renfe, no causas ni ubicaciones de cortes. Ninguna capa es un diagnóstico completo de la red; consulta el [estado de la red de Adif](https://www.adif.es/viajeros/estado-de-la-red) para los avisos de tráfico.

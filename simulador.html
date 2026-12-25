@@ -4,6 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111d1a">
+  <meta name="description" content="Vía Lab es un mapa ferroviario didáctico de España y Sevilla: vías OSM, posiciones recientes de Renfe, limitaciones de Adif e itinerarios programados. No sirve para operar trenes.">
+  <meta name="author" content="Vía Lab">
+  <link rel="canonical" href="https://apr909.github.io/simulador-ferroviario/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:site_name" content="Vía Lab">
+  <meta property="og:title" content="Vía Lab · Red ferroviaria de España y Sevilla">
+  <meta property="og:description" content="Mapa ferroviario didáctico de España y Sevilla, con vías OSM, observaciones recientes de Renfe e itinerarios programados. No es un sistema de control ferroviario.">
+  <meta property="og:url" content="https://apr909.github.io/simulador-ferroviario/">
+  <meta property="og:image" content="https://apr909.github.io/simulador-ferroviario/og-preview.png">
+  <meta property="og:image:alt" content="Vía Lab: mapa ferroviario de España y Sevilla">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Vía Lab · Red ferroviaria de España y Sevilla">
+  <meta name="twitter:description" content="Mapa ferroviario didáctico de España y Sevilla, con vías OSM, observaciones recientes de Renfe e itinerarios programados. No es un sistema de control ferroviario.">
+  <meta name="twitter:image" content="https://apr909.github.io/simulador-ferroviario/og-preview.png">
+  <meta name="twitter:image:alt" content="Vía Lab: mapa ferroviario de España y Sevilla">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('vialab-theme') === 'light' ? 'light' : 'dark'; } catch (_) { document.documentElement.dataset.theme = 'dark'; }</script>
   <title>Vía Lab · Red ferroviaria de España y Sevilla</title>
   <style>
@@ -676,7 +694,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   <style>
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1d302d;background:#f3f5f0;font-synthesis:none;text-rendering:optimizeLegibility;--ink:#213632;--muted:#788b84;--green:#175d54;--line:#e6ebe5;--orange:#c97832}
 *{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #58b5a5;outline-offset:3px}button:disabled{opacity:.45;cursor:not-allowed}
-.topbar{height:68px;background:#fff;border-bottom:1px solid #e5eae4;display:flex;align-items:center;justify-content:space-between;padding:0 31px;gap:16px}.brand,.topbar-right{display:flex;align-items:center}.brand{gap:10px;min-width:0}.brand-mark{width:32px;height:32px;display:grid;place-items:center;background:#205d52;color:#fff;border-radius:9px}.brand-mark svg{width:25px;height:25px}.brand-name{font-size:16px;letter-spacing:-.07em;font-weight:850;color:#183d36}.brand-name span{font-weight:450;margin-left:2px}.brand-divider{height:21px;width:1px;background:#e3e9e3;margin:0 8px}.brand-caption{font-size:10px;letter-spacing:.13em;font-weight:700;color:#8b9b91;white-space:nowrap}.topbar-right{gap:16px}.demo-badge{font-size:9px;letter-spacing:.1em;font-weight:800;color:#62847a;background:#f1f6f1;padding:8px 10px;border-radius:4px;white-space:nowrap}.status-dot,.map-overline-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#59a88e;margin-right:5px;vertical-align:1px}.version{font-size:10px;color:#a3b1a8;font-weight:700;white-space:nowrap}
+.topbar{height:68px;background:#fff;border-bottom:1px solid #e5eae4;display:flex;align-items:center;justify-content:space-between;padding:0 31px;gap:16px}.brand,.topbar-right{display:flex;align-items:center}.brand{gap:10px;min-width:0}.brand-mark{width:32px;height:32px;display:grid;place-items:center;background:#205d52;color:#fff;border-radius:9px}.brand-mark svg{width:25px;height:25px}.brand-name{font-size:16px;letter-spacing:-.07em;font-weight:850;color:#183d36}.brand-name span{font-weight:450;margin-left:2px}.brand-divider{height:21px;width:1px;background:#e3e9e3;margin:0 8px}.brand-caption{font-size:10px;letter-spacing:.13em;font-weight:700;color:#8b9b91;white-space:nowrap}.topbar-right{gap:16px}.demo-badge{font-size:9px;letter-spacing:.1em;font-weight:800;color:#62847a;background:#f1f6f1;padding:8px 10px;border-radius:4px;white-space:nowrap}.feedback-link{font-size:11px;font-weight:700;color:#6d8578;text-decoration:none;white-space:nowrap}.feedback-link:hover{color:#205c50;text-decoration:underline;text-underline-offset:2px}.feedback-short{display:none}.status-dot,.map-overline-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#59a88e;margin-right:5px;vertical-align:1px}.version{font-size:10px;color:#a3b1a8;font-weight:700;white-space:nowrap}
 .app-layout{display:grid;grid-template-columns:364px minmax(0,1fr);height:calc(100vh - 68px);min-height:0}.sidebar{background:#fff;border-right:1px solid #e1e8e0;overflow-y:auto;padding:27px 29px 20px;scrollbar-width:thin;scrollbar-color:#d8e1d9 transparent}.side-intro{padding-bottom:25px}.eyebrow{display:flex;align-items:center;gap:9px}.index-tag{font-size:9px;color:#668d80;font-weight:800;letter-spacing:.13em}.mini-line{width:24px;height:1px;background:#cbdad1}.side-intro h1{margin:13px 0 9px;font-size:28px;line-height:1.08;letter-spacing:-.055em;font-weight:750;color:#1b3430}.heading-dot{color:#d48648}.side-intro p{margin:0;color:#87958d;font-size:12px;line-height:1.55;max-width:255px}
 .panel-section{padding:20px 0;border-top:1px solid var(--line)}.section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.section-title h2{font-size:10px;letter-spacing:.12em;margin:0;color:#425b53;font-weight:800}.section-number{color:#bdc8bf;font-size:10px;font-weight:700}.clock-row{display:flex;justify-content:space-between;align-items:end;margin-bottom:15px}.field-label{display:block;color:#98a89d;letter-spacing:.105em;font-size:9px;font-weight:800}.clock-row strong{font-size:24px;letter-spacing:.01em;font-variant-numeric:tabular-nums;font-weight:650;display:block;margin-top:3px}.state-pill{border-radius:4px;padding:6px 8px;background:#f1f4f0;color:#7e8e84;font-weight:800;font-size:9px;letter-spacing:.045em;white-space:nowrap}.state-pill.running{background:#e6f3ea;color:#3b8568}.pill-dot{display:inline-block;background:currentColor;width:5px;height:5px;border-radius:50%;vertical-align:2px;margin-right:3px}.action-row{display:flex;gap:8px}.primary-button{height:43px;border:1px solid #205c50;border-radius:5px;background:#205c50;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;flex:1;transition:background .15s}.primary-button:hover{background:#17483f}.primary-button svg{width:17px;height:17px}.icon-button{width:43px;height:43px;border:1px solid #e0e8df;background:#fff;color:#60786d;border-radius:5px;display:grid;place-items:center}.icon-button:hover,.map-button:hover{background:#f5f9f5}.icon-button svg{width:19px;height:19px}.speed-row{display:flex;align-items:center;justify-content:space-between;margin-top:17px;gap:6px}.segmented{display:flex;gap:2px;background:#f1f4ef;border-radius:5px;padding:3px}.segmented button{border:0;background:transparent;border-radius:3px;color:#93a299;min-width:34px;padding:5px 6px;font-weight:700;font-size:10px}.segmented button.active{background:#fff;color:#245f53;box-shadow:0 1px 3px #213d2514}.incident-button{width:100%;background:#fbfaf6;color:#9b704c;border:1px solid #eee9dc;border-radius:5px;min-height:37px;display:flex;align-items:center;gap:8px;text-align:left;padding:0 10px;margin-top:14px;font-size:10px;font-weight:700}.incident-button:hover,.incident-button.active{background:#fff3e5;border-color:#eecda9;color:#a35d20}.incident-symbol{font-size:17px;line-height:1}.incident-label{flex:1}.incident-arrow{font-size:13px}
 .count-pill{background:#eef4ee;color:#779188;font-size:9px;font-weight:800;padding:4px 6px;border-radius:4px}.train-cards{display:grid;gap:8px}.train-card{border:1px solid #e7ece6;border-radius:6px;padding:11px 12px;background:#fff;display:grid;grid-template-columns:30px 1fr auto;column-gap:9px;align-items:center}.train-icon{height:29px;width:29px;display:grid;place-items:center;border-radius:6px;background:#e9f3ed;color:#326d5e}.train-icon.follower{background:#fbf0e3;color:#bc7636}.train-icon svg{width:16px;height:16px}.train-name{font-weight:750;font-size:11px;color:#293f38}.train-role{font-size:9px;color:#a1ada4;margin-left:5px;font-weight:600}.train-status{font-size:10px;color:#91a096;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}.train-speed{text-align:right;font-weight:750;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}.train-speed span{font-size:9px;color:#a5b2a9;font-weight:600}.services-section{padding-bottom:19px}.empty-small{font-size:11px;color:#9ba9a0;margin:0;line-height:1.4}
@@ -687,7 +705,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .block-dock{background:#fff;border:1px solid #e4eae2;border-radius:7px;padding:16px 18px 13px}.dock-heading{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}.dock-title{font-size:9px;letter-spacing:.105em;color:#496259;font-weight:850;display:flex;align-items:center;gap:7px}.dock-icon{color:#82a396;font-size:15px;line-height:10px}.virtual-badge{font-size:8px;letter-spacing:.07em;color:#8da499;background:#f3f6f1;border-radius:3px;padding:4px 5px}.dock-heading p{margin:7px 0 0;font-size:10px;color:#9daaa0}.dock-note{font-size:9px;color:#9ba9a0;white-space:nowrap}.small-key{display:inline-block;width:7px;height:7px;border-radius:2px;margin-left:10px;background:#d7833b}.small-key.outlined{background:#dfefe7;border:1px solid #5daa89}.block-strip{display:flex;gap:5px;overflow:auto;margin-top:14px;padding-bottom:3px;scrollbar-width:thin}.block-chip{min-width:62px;flex:1;border:1px solid #e7ece7;background:#f7f9f6;border-radius:4px;padding:8px 7px}.block-chip.reserved{border-color:#cbe3d6;background:#edf7ef}.block-chip.occupied{border-color:#f0d6bc;background:#fff4e9}.block-id{font-size:9px;font-weight:800;letter-spacing:.04em;color:#859a8e}.block-chip.reserved .block-id{color:#4f8b72}.block-chip.occupied .block-id{color:#b97136}.block-owner{display:block;margin-top:4px;font-size:9px;color:#a7b4aa;white-space:nowrap}.block-chip.reserved .block-owner{color:#78a38a}.block-chip.occupied .block-owner{color:#c98c56}.dock-footer{display:flex;justify-content:space-between;gap:10px;margin-top:11px;color:#afbab1;font-size:8px;font-weight:700;letter-spacing:.04em;flex-wrap:wrap}.dock-footer a{color:#8ea398;text-decoration:none}.dock-footer a:hover{text-decoration:underline}
 @media(max-height:820px) and (min-width:901px){.sidebar{padding-top:19px}.side-intro{padding-bottom:17px}.side-intro h1{font-size:25px;margin:9px 0 7px}.panel-section{padding-top:15px;padding-bottom:15px}.section-title{margin-bottom:12px}.map-panel{padding-top:17px;gap:12px}.block-dock{padding:13px 16px 10px}.block-strip{margin-top:10px}.block-chip{padding:6px 7px}}
 @media(max-width:900px){.app-layout{grid-template-columns:300px minmax(0,1fr)}.sidebar{padding-left:21px;padding-right:21px}.map-panel{padding-left:15px;padding-right:15px}.map-card{top:57px}.map-notice{max-width:calc(100% - 60px)}.map-button{padding:8px}.map-button span{display:none}.map-heading #mapArea{max-width:130px}}
-@media(max-width:650px){.topbar{height:57px;padding:0 16px}.brand-divider,.brand-caption,.version{display:none}.demo-badge{font-size:8px}.app-layout{display:flex;height:auto;flex-direction:column}.sidebar{border-right:0;overflow:visible;padding:20px 18px 0}.side-intro{padding-bottom:16px}.side-intro h1{font-size:25px}.side-intro h1 br{display:none}.panel-section{padding:16px 0}.train-cards{grid-template-columns:1fr 1fr}.train-card{grid-template-columns:25px 1fr;gap:7px}.train-icon{width:25px;height:25px}.train-speed{grid-column:2;text-align:left}.train-status{max-width:110px}.sidebar-foot{padding-bottom:15px}.map-panel{padding:18px 13px 14px;gap:12px}.map-wrap{height:56vh;min-height:340px;flex:none}.map-header{align-items:end}.map-heading h2{font-size:17px}.map-heading #mapArea{max-width:115px}.map-card{left:10px;top:58px;padding:9px 10px;min-width:145px}.map-legend{left:10px;bottom:23px;gap:9px;padding:8px}.map-legend div{font-size:8px}.map-notice{font-size:9px;max-width:calc(100% - 50px);top:10px}.dock-note{display:none}}
+@media(max-width:650px){.topbar{height:57px;padding:0 16px}.brand-divider,.brand-caption,.version,.demo-badge,.feedback-full{display:none}.feedback-short{display:inline}.feedback-link{font-size:10px}.app-layout{display:flex;height:auto;flex-direction:column}.sidebar{border-right:0;overflow:visible;padding:20px 18px 0}.side-intro{padding-bottom:16px}.side-intro h1{font-size:25px}.side-intro h1 br{display:none}.panel-section{padding:16px 0}.train-cards{grid-template-columns:1fr 1fr}.train-card{grid-template-columns:25px 1fr;gap:7px}.train-icon{width:25px;height:25px}.train-speed{grid-column:2;text-align:left}.train-status{max-width:110px}.sidebar-foot{padding-bottom:15px}.map-panel{padding:18px 13px 14px;gap:12px}.map-wrap{height:56vh;min-height:340px;flex:none}.map-header{align-items:end}.map-heading h2{font-size:17px}.map-heading #mapArea{max-width:115px}.map-card{left:10px;top:58px;padding:9px 10px;min-width:145px}.map-legend{left:10px;bottom:23px;gap:9px;padding:8px}.map-legend div{font-size:8px}.map-notice{font-size:9px;max-width:calc(100% - 50px);top:10px}.dock-note{display:none}}
 /* A basemap is optional; the railway overlay remains available offline. */
 .base-status{border-top:1px solid #edf1ea;margin-top:8px;padding-top:7px;display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:9px;color:#8ca299;white-space:nowrap}.base-status.unavailable{color:#a17f59}.base-status button{border:0;background:none;padding:0;color:#95653e;text-decoration:underline;font-size:9px;font-weight:750}.base-status button[hidden]{display:none}
 
@@ -803,9 +821,11 @@ select:focus-visible,input:focus-visible{outline:3px solid #58b5a5;outline-offse
 .national-marker{border:0;background:transparent}.national-marker-dot{display:grid;place-items:center;width:22px;height:22px;border:3px solid #fff;border-radius:50%;background:#286faa;color:#fff;box-shadow:0 2px 5px #193e5966;font:800 9px/1 system-ui,sans-serif}.national-marker-dot.commuter{background:#4b9b89}
 .national-popup small,.national-popup strong{display:block}.national-popup small{font-size:9px;font-weight:800;letter-spacing:.045em;color:#698b7c}.national-popup strong{margin-top:5px;font-size:13px;color:#243e36}.national-popup p{margin:5px 0 0;font-size:10px;line-height:1.4;color:#70887b}
 .national-bottom{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:1px 2px;color:#9bac9f;font-size:9px;font-weight:700;letter-spacing:.02em}.national-bottom a{color:#799688;text-decoration:none}.national-bottom a:hover{text-decoration:underline}
-@media(max-width:1000px){.view-switch button span{display:none}.national-map-header{align-items:flex-start;flex-direction:column;gap:10px}.region-actions{justify-content:flex-start}}
+@media(max-width:1180px){.demo-badge{display:none}}
+@media(max-width:1000px){.view-switch button span{display:none}.national-map-header{align-items:flex-start;flex-direction:column;gap:10px}.region-actions{justify-content:flex-start}.brand-caption,.brand-divider{display:none}}
+@media(max-width:820px){.version{display:none}.feedback-full{display:none}.feedback-short{display:inline}}
 @media(max-width:650px){
-  .topbar{gap:7px}.view-switch{margin-left:auto}.view-switch button{padding:7px 9px}.topbar-right{display:none}
+  .topbar{gap:7px}.view-switch{margin-left:auto}.view-switch button{padding:7px 9px}.topbar-right{display:flex;gap:8px}.demo-badge,.version{display:none}
   .national-view .national-sidebar{display:contents}
   .national-sidebar>.national-intro{order:0;background:#fff;padding:20px 18px 16px}
   .national-view>.national-map-panel{order:1}
@@ -848,7 +868,8 @@ html[data-theme="dark"] .topbar,html[data-theme="dark"] .sidebar,html[data-theme
 html[data-theme="dark"] .map-panel{background:#0d1715}
 html[data-theme="dark"] .brand-name,html[data-theme="dark"] .side-intro h1,html[data-theme="dark"] .map-heading h2,html[data-theme="dark"] .clock-row strong{color:#ecf5ef}
 html[data-theme="dark"] .brand-mark{background:#6cba98;color:#10251d}html[data-theme="dark"] .brand-divider,html[data-theme="dark"] .mini-line{background:#385046}
-html[data-theme="dark"] .brand-caption,html[data-theme="dark"] .version,html[data-theme="dark"] .index-tag,html[data-theme="dark"] .map-overline,html[data-theme="dark"] .field-label{color:#8ea99b}
+html[data-theme="dark"] .brand-caption,html[data-theme="dark"] .version,html[data-theme="dark"] .index-tag,html[data-theme="dark"] .map-overline,html[data-theme="dark"] .field-label,html[data-theme="dark"] .feedback-link{color:#8ea99b}
+html[data-theme="dark"] .feedback-link:hover{color:#d5efe3}
 html[data-theme="dark"] .side-intro p,html[data-theme="dark"] .sidebar-foot,html[data-theme="dark"] .national-hint,html[data-theme="dark"] .national-disclaimer,html[data-theme="dark"] .infra-status{color:#a4b8ad}
 html[data-theme="dark"] .section-title h2,html[data-theme="dark"] .dock-title,html[data-theme="dark"] .national-layer b,html[data-theme="dark"] .national-feed-title b,html[data-theme="dark"] .infra-option,html[data-theme="dark"] .national-train-option,html[data-theme="dark"] .feed-row span{color:#c4d8ce}
 html[data-theme="dark"] .national-layer,html[data-theme="dark"] .panel-section,html[data-theme="dark"] .feed-row,html[data-theme="dark"] .plan-row,html[data-theme="dark"] .plan-details{border-color:#2b3e37}
@@ -1041,7 +1062,7 @@ html[data-theme="dark"] .timetable-time-same{color:#b7d3c1}
 @media(max-width:650px){
   .topbar{padding-left:9px;padding-right:9px;gap:4px}.view-switch{gap:1px;padding:2px}.view-switch button{padding:7px 5px;font-size:9px}.theme-toggle span{display:none}
   .timetable-sidebar{order:1}.timetable-main{order:2}.timetable-intro h1 br{display:none}
-  .timetable-results{max-height:235px}.timetable-map-header{align-items:flex-start;flex-direction:column;gap:6px}
+  .timetable-results{max-height:235px}.timetable-line-board{max-height:38vh}#timetableLineTrains.timetable-results{max-height:46vh}.timetable-map-header{align-items:flex-start;flex-direction:column;gap:6px}
   .timetable-map-label{text-align:left}.timetable-map-wrap{height:42vh;min-height:250px}
   .timetable-detail{max-height:none;min-height:220px}.timetable-table-wrap{max-height:300px}.timetable-detail-heading{align-items:flex-start}
   .timetable-board-button{max-width:145px;padding:8px;font-size:9px}.timetable-table td,.timetable-table th{padding-left:6px;padding-right:6px}
@@ -1102,8 +1123,9 @@ html[data-theme="dark"] .timetable-current-result .timetable-current-badge,html[
 #timetablePanelLine{display:none}
 .timetable-line .field-label{display:block;margin:10px 0 6px}
 .timetable-line .timetable-results-heading{margin-top:14px;align-items:flex-start}
-.timetable-line .timetable-results-heading strong{text-align:right;line-height:1.3}
-.timetable-line-board{max-height:240px}
+.timetable-line .timetable-results-heading strong{text-align:right;line-height:1.3;max-width:58%}
+.timetable-line-board{max-height:min(34vh,360px)}
+#timetableLineTrains.timetable-results{max-height:min(52vh,620px)}
 .timetable-line-refresh{margin:8px 0 4px;max-width:none;width:100%;min-height:40px}
 #timetableLineBoardStatus{margin:0 0 8px}
 .timetable-line-pass{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid #e0eae0;border-radius:5px;background:#fff;color:#426356}
@@ -1175,7 +1197,7 @@ html[data-theme="dark"] .skip-link{background:#3d7a62}
       <svg class="theme-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2m12.4 0h2M4.2 4.2l1.4 1.4m8.8 8.8 1.4 1.4m0-11.6-1.4 1.4m-8.8 8.8-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       <span id="themeLabel">Oscuro</span>
     </button>
-    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> VÍAS REALES · SIMULACIÓN DIDÁCTICA</span><span class="version">v 0.15.1</span></div>
+    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> VÍAS REALES · SIMULACIÓN DIDÁCTICA</span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full">Informar de un fallo</span><span class="feedback-short">Fallos</span></a><span class="version">v 0.15.2</span></div>
   </header>
 
   <div class="app-layout view" id="sevillaView" hidden>
@@ -1460,7 +1482,7 @@ html[data-theme="dark"] .skip-link{background:#3d7a62}
         <p id="timetableLineBoardStatus" class="timetable-board-status" role="status">Elige una línea para consultar el tablón.</p>
         <div id="timetableLineBoard" class="timetable-results timetable-line-board" aria-label="Horas estimadas de la línea en la estación"></div>
         <div class="timetable-results-heading"><span>TRENES DE LA LÍNEA</span><strong id="timetableLineTrainCount">—</strong></div>
-        <p class="timetable-results-explainer">Detectado es una posición publicada. Programado es solo el horario. Pulsa un tren para ver su itinerario.</p>
+        <p class="timetable-results-explainer">Detectado es una posición publicada. Según horario es solo el plan. Si coinciden, el tren aparece una sola vez. Pulsa un tren para ver su itinerario.</p>
         <div id="timetableLineTrains" class="timetable-results" aria-label="Trenes de la línea seleccionada"></div>
       </section>
       <section class="panel-section timetable-controls" id="timetablePanelTimeline" aria-labelledby="timetable-heading">
@@ -4220,6 +4242,50 @@ function lineBoardPasses(board, line, stationCode, now = Date.now()) {
   return { status: 'ok', rows: rows.slice(0, 16) };
 }
 
+function circulationCode(value) {
+  const raw = String(value || '').trim();
+  return raw ? raw.replace(/^0+(?=\d)/, '') : '';
+}
+
+/** One row per train on the line board. A detected vehicle keeps that
+ * status when it matches a scheduled journey; the schedule is not listed again. */
+function mergeLineCirculations(live, scheduled, matches = new Map()) {
+  const vehicles = Array.isArray(live) ? live.filter(Boolean) : [];
+  const journeys = Array.isArray(scheduled) ? scheduled.filter(journey => journey?.key) : [];
+  const matchMap = matches instanceof Map ? matches : new Map();
+  const usedLive = new Set(), usedJourneys = new Set(), rows = [];
+
+  for (const vehicle of vehicles) {
+    const matched = matchMap.get(vehicle.id);
+    const journey = matched?.key ? journeys.find(item => item.key === matched.key) : null;
+    if (!journey || usedJourneys.has(journey.key)) continue;
+    usedLive.add(vehicle.id);
+    usedJourneys.add(journey.key);
+    rows.push({ status: 'detected', vehicle, journey });
+  }
+
+  const remainingLive = vehicles.filter(vehicle => !usedLive.has(vehicle.id));
+  const remainingJourneys = journeys.filter(journey => !usedJourneys.has(journey.key));
+  for (const vehicle of remainingLive) {
+    const code = circulationCode(vehicle.label);
+    const liveSame = code ? remainingLive.filter(item => circulationCode(item.label) === code) : [];
+    const journeySame = code ? remainingJourneys.filter(item => circulationCode(item.pattern?.code) === code && !usedJourneys.has(item.key)) : [];
+    if (code && liveSame.length === 1 && journeySame.length === 1) {
+      usedLive.add(vehicle.id);
+      usedJourneys.add(journeySame[0].key);
+      rows.push({ status: 'detected', vehicle, journey: journeySame[0] });
+    }
+  }
+
+  for (const vehicle of vehicles) {
+    if (!usedLive.has(vehicle.id)) rows.push({ status: 'detected', vehicle, journey: matchMap.get(vehicle.id) || null });
+  }
+  for (const journey of journeys) {
+    if (!usedJourneys.has(journey.key)) rows.push({ status: 'scheduled', vehicle: null, journey });
+  }
+  return rows;
+}
+
 // --- live-journeys.js ---
 // Match current, attributed fleet observations to scheduled Renfe journeys.
 // A match enriches the live card with planned stops; it does not prove the
@@ -4351,6 +4417,24 @@ async function initializeTimetableView(setupBasemap) {
   setupBasemap(map,timetableElement('timetableBaseStatus'),timetableElement('timetableBaseRetry'));
   timetableElement('timetableBaseRetry').addEventListener('click',()=>setupBasemap(map,timetableElement('timetableBaseStatus'),timetableElement('timetableBaseRetry')));
   const timetableLayout=document.getElementById('timetableView');
+  function timetableMapHasSize() {
+    const wrap=document.querySelector('.timetable-map-wrap');
+    return Boolean(wrap && wrap.clientWidth>2 && wrap.clientHeight>2 && !timetableElement('timetableView')?.hidden);
+  }
+  function refreshTimetableMapSize() {
+    if(!timetableMapHasSize())return;
+    map.invalidateSize({animate:false});
+  }
+  function scheduleTimetableMapRefresh(after) {
+    requestAnimationFrame(()=>{
+      refreshTimetableMapSize();
+      if(typeof after==='function')after();
+    });
+  }
+  const timetableMapWrap=document.querySelector('.timetable-map-wrap');
+  if(timetableMapWrap && typeof ResizeObserver==='function') {
+    new ResizeObserver(()=>refreshTimetableMapSize()).observe(timetableMapWrap);
+  }
   function setTimetableTab(tab) {
     if (!['current','line','timeline','map'].includes(tab)) tab='current';
     timetableLayout?.setAttribute('data-tab', tab);
@@ -4359,8 +4443,8 @@ async function initializeTimetableView(setupBasemap) {
       button.setAttribute('aria-selected', String(selected));
       button.tabIndex=selected ? 0 : -1;
     }
-    if (tab==='map') requestAnimationFrame(()=>map.invalidateSize({animate:false}));
     if (tab==='line') renderLinePanel();
+    scheduleTimetableMapRefresh();
   }
   for (const button of document.querySelectorAll('[data-timetable-tab]')) {
     button.addEventListener('click',()=>setTimetableTab(button.dataset.timetableTab));
@@ -4409,6 +4493,7 @@ async function initializeTimetableView(setupBasemap) {
     const row=timetableNode('tr');row.append(cell);timetableElement('timetableStops').replaceChildren(row);
     renderCurrentList();renderCurrentMap();
     if(state.line.selectedId)drawLineOverview();
+    else scheduleTimetableMapRefresh();
   }
   function selectedLine() {
     return lineById(state.line.groups, state.line.selectedId);
@@ -4450,7 +4535,9 @@ async function initializeTimetableView(setupBasemap) {
         .bindTooltip(visit.station.name).addTo(drawing);
     }
     timetableElement('timetableMapNotice').textContent=`${line.label}: recorrido publicado más largo. La línea discontinua une estaciones y no es la vía. Algunos trenes hacen un recorrido más corto.`;
-    if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
+    scheduleTimetableMapRefresh(()=>{
+      if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
+    });
   }
   function fillLineSelect() {
     const select=timetableElement('timetableLineSelect'),query=timetableSearchText(state.line.query);
@@ -4528,22 +4615,25 @@ async function initializeTimetableView(setupBasemap) {
     if(!line){count.textContent='—';box.append(timetableNode('p','Elige una línea para ver sus trenes.','timetable-empty'));return;}
     const live=state.current.status==='ready'?state.current.vehicles.filter(vehicle=>vehicleOnTimetableLine(vehicle,line,state.current.matches.get(vehicle.id))):[];
     const scheduled=state.index?findTimetableJourneys(state.index,Date.now(),{av:line.feed===0,commuter:line.feed===1}).filter(journey=>line.patternIds.has(journey.pattern.id)):[];
-    count.textContent=`${live.length} detectados · ${scheduled.length} según horario`;
+    const rows=mergeLineCirculations(live,scheduled,state.current.matches);
+    const detected=rows.filter(row=>row.status==='detected').length,planned=rows.filter(row=>row.status==='scheduled').length;
+    count.textContent=`${detected} detectados · ${planned} según horario`;
     if(state.current.status!=='ready')box.append(timetableNode('p',state.current.status==='paused'?'La flota se consulta al abrir esta vista.':'Sin instantánea reciente no se listan trenes detectados.','timetable-empty'));
-    for(const vehicle of live.slice(0,12)) {
+    for(const row of rows.slice(0,24)) {
       const button=timetableNode('button',undefined,'timetable-line-train');button.type='button';
-      button.append(timetableNode('strong',currentName(vehicle)),timetableNode('span',currentRoute(vehicle)),timetableNode('small','DETECTADO'));
-      button.addEventListener('click',()=>selectCurrent(vehicle.id));
+      if(row.status==='detected') {
+        button.append(timetableNode('strong',currentName(row.vehicle)),timetableNode('span',currentRoute(row.vehicle)));
+        if(row.journey && Number.isFinite(row.journey.departure) && Number.isFinite(row.journey.arrival))button.append(timetableNode('span',`${formatTimetableTime(row.journey.departure)} → ${formatTimetableTime(row.journey.arrival)}`));
+        button.append(timetableNode('small','DETECTADO'));
+        button.addEventListener('click',()=>selectCurrent(row.vehicle.id));
+      } else {
+        button.append(timetableNode('strong',timetablePatternName(row.journey)),timetableNode('span',currentDescription(row.journey)),
+          timetableNode('span',`${formatTimetableTime(row.journey.departure)} → ${formatTimetableTime(row.journey.arrival)}`),timetableNode('small','SEGÚN HORARIO'));
+        button.addEventListener('click',()=>selectJourney(row.journey));
+      }
       box.append(button);
     }
-    for(const journey of scheduled.slice(0,12)) {
-      const button=timetableNode('button',undefined,'timetable-line-train');button.type='button';
-      button.append(timetableNode('strong',timetablePatternName(journey)),timetableNode('span',currentDescription(journey)),
-        timetableNode('span',`${formatTimetableTime(journey.departure)} → ${formatTimetableTime(journey.arrival)}`),timetableNode('small','SEGÚN HORARIO'));
-      button.addEventListener('click',()=>selectJourney(journey));
-      box.append(button);
-    }
-    if(!live.length && !scheduled.length)box.append(timetableNode('p','Ahora no hay trenes detectados ni servicios programados de esta línea.','timetable-empty'));
+    if(!rows.length)box.append(timetableNode('p','Ahora no hay trenes detectados ni servicios programados de esta línea.','timetable-empty'));
   }
   function renderLinePanel() {
     const status=timetableElement('timetableLineStatus');
@@ -4590,6 +4680,9 @@ async function initializeTimetableView(setupBasemap) {
     renderLinePanel();
     if(!state.selected && !state.current.selectedId)drawLineOverview();
     if(lineCanPoll())refreshLineBoard();
+    scheduleTimetableMapRefresh(()=>{
+      if(!state.selected && !state.current.selectedId)drawLineOverview();
+    });
   }
   function updateResults({preserveSelection=false}={}) {
     const instant=updateClock();
@@ -4879,8 +4972,10 @@ async function initializeTimetableView(setupBasemap) {
     }
     timetableElement('timetableMapNotice').textContent='Punto de la instantánea actual; si hay línea, solo une origen y destino, no representa el trazado real.';
     if(focus) {
-      const bounds=L.latLngBounds(points);if(points.length>1)map.fitBounds(bounds,{padding:[35,35],maxZoom:10,animate:false});else map.setView(points[0],9,{animate:false});
-    }
+      scheduleTimetableMapRefresh(()=>{
+        const bounds=L.latLngBounds(points);if(points.length>1)map.fitBounds(bounds,{padding:[35,35],maxZoom:10,animate:false});else map.setView(points[0],9,{animate:false});
+      });
+    } else scheduleTimetableMapRefresh();
   }
   function renderCurrentList() {
     const live=state.current,container=timetableElement('timetableCurrentResults'),count=timetableElement('timetableCurrentCount');
@@ -5042,7 +5137,7 @@ async function initializeTimetableView(setupBasemap) {
   timetableElement('timetableCurrentType').addEventListener('change',()=>{state.current.limit=8;renderCurrentList();renderCurrentMap();updateCurrentStatus();});
   timetableElement('timetableCurrentMap').addEventListener('change',renderCurrentMap);
   timetableElement('timetableCurrentMore').addEventListener('click',()=>{state.current.limit+=8;renderCurrentList();});
-  timetableElement('timetableLineKind').addEventListener('change',()=>{state.line.kind=timetableElement('timetableLineKind').value;state.line.selectedId='';state.line.stationCode='';state.line.board=null;state.line.status='idle';state.line.checkedAt=null;stopLinePolling();if(state.selected||state.current.selectedId)resetSelection();renderLinePanel();});
+  timetableElement('timetableLineKind').addEventListener('change',()=>{state.line.kind=timetableElement('timetableLineKind').value;state.line.selectedId='';state.line.stationCode='';state.line.board=null;state.line.status='idle';state.line.checkedAt=null;stopLinePolling();if(state.selected||state.current.selectedId)resetSelection();renderLinePanel();scheduleTimetableMapRefresh();});
   timetableElement('timetableLineSearch').addEventListener('input',()=>{state.line.query=timetableElement('timetableLineSearch').value;renderLinePanel();});
   timetableElement('timetableLineSelect').addEventListener('change',()=>chooseLine(timetableElement('timetableLineSelect').value));
   timetableElement('timetableLineStation').addEventListener('change',()=>{state.line.stationCode=timetableElement('timetableLineStation').value;state.line.board=null;state.line.status='idle';state.line.checkedAt=null;stopLinePolling();renderLineBoard();if(lineCanPoll())refreshLineBoard();});
@@ -5106,7 +5201,7 @@ async function initializeTimetableView(setupBasemap) {
   return {
     show(){
       state.active=true;
-      requestAnimationFrame(()=>map.invalidateSize({animate:false}));
+      scheduleTimetableMapRefresh();
       advanceWindow();
       if(!document.hidden)refreshCurrentFleet();
       if(state.selected && !document.hidden)refreshBoards();else updateBoardStatus();
