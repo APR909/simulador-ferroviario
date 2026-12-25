@@ -27,9 +27,8 @@ try {
   await page.route('**/data/itinerarios-renfe.json',route=>route.fulfill({json:data}));
   await page.route('**/api/trenes**',async route=>{
     const seconds=(await page.evaluate(()=>Date.now()))/1000;
-    const scope=new URL(route.request().url()).searchParams.get('ambito')==='espana'?'espana':'sevilla';
     const empty={status:'fresh',header_timestamp:seconds,count:0,vehicles:[]};
-    return route.fulfill({json:{scope,generated_at:seconds,fresh_seconds:90,feeds:{cercanias:empty,larga_distancia:empty}}});
+    return route.fulfill({json:{scope:'espana',generated_at:seconds,fresh_seconds:90,feeds:{cercanias:empty,larga_distancia:empty}}});
   });
   await page.route('https://radardetrenes.com/api/v1/fleet?type=all',async route=>{
     calls++;

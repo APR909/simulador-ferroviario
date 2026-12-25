@@ -9,7 +9,6 @@ const RADAR_BROWSER_MAX_TRAINS=20000;
 const RADAR_BROWSER_MAX_BYTES=4_000_000;
 const RADAR_BROWSER_FRESH_SECONDS=90;
 const RADAR_BROWSER_BOXES={
-  sevilla:[{south:37.14,north:37.60,west:-6.28,east:-5.68}],
   espana:[{south:35.0,north:44.4,west:-9.8,east:4.6}, {south:27.4,north:29.8,west:-18.5,east:-13.0}],
 };
 
@@ -154,7 +153,7 @@ export function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args)
     if(!RADAR_BROWSER_BOXES[scope])throw new Error('Ámbito no válido.');
     if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
     if(!forceRadar && shouldUseLocalApi({protocol:protocol()})) {
-      const url=scope==='espana'?'./api/trenes?ambito=espana':'./api/trenes';
+      const url='./api/trenes?ambito=espana';
       try {
         const response=await fetchImpl(url,{cache:'no-store',signal});
         if(response.status===404){markLocalApiMissing();throw new Error('API local HTTP 404');}

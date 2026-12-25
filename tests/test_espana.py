@@ -37,22 +37,23 @@ def catalog_zip():
 
 
 class NationalScopeTests(unittest.TestCase):
-    def test_spain_and_sevilla_share_fetches_but_filter_by_scope(self):
+    def test_spain_scope_filters_national_boxes_and_shares_fetches(self):
         calls = []
         fixtures = feed(entity('s',37.39,-5.98), entity('m',40.42,-3.70),
                         entity('b',41.39,2.17), entity('i',39.57,2.65),
                         entity('c',28.47,-16.25), entity('outside',52.3,4.9))
         cache = server.RenfeCache(fetcher=lambda u: calls.append(u) or fixtures,
                                   monotonic=lambda: 5, clock=lambda: NOW)
-        local, national = cache.get(), cache.get('espana')
-        self.assertEqual(len(calls),2, 'ambos ámbitos deben compartir las dos consultas')
-        self.assertEqual(local['feeds']['cercanias']['count'],1)
+        national = cache.get('espana')
+        cache.get()
+        self.assertEqual(len(calls),2, 'el ámbito nacional debe compartir las dos consultas')
         self.assertEqual(national['feeds']['cercanias']['count'],5)
         self.assertEqual({v['id'] for v in national['feeds']['cercanias']['vehicles']}, {'s','m','b','i','c'})
         self.assertEqual(national['scope'],'espana')
         self.assertEqual(len(national['boxes']),2)
         self.assertIn('fuera de España', national['coverage'])
         with self.assertRaises(ValueError): cache.get('arbitrario')
+        with self.assertRaises(ValueError): cache.get('sevilla')
 
     def test_equal_time_conflicting_coordinates_are_excluded_not_guessed(self):
         payload = feed(entity('1',40.4,-3.7), entity('1',40.5,-3.8), entity('2',41.39,2.17))
@@ -89,7 +90,7 @@ class NationalScopeTests(unittest.TestCase):
         self.assertIsNone(by_id['2']['service_name'])
         self.assertIsNone(by_id['3']['service_name'])
         self.assertEqual(result['service_catalog']['matched'],1)
-        # Annotation must not leak into the shared cache or the Seville view.
+        # Annotation must not leak into the shared cache.
         self.assertNotIn('service_name', cached.cached['larga_distancia']['parsed']['all_vehicles'][0])
 
     def test_static_cache_limit_and_failure_are_isolated(self):

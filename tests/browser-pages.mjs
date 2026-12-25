@@ -25,7 +25,7 @@ try {
   await p.goto(base+'/',{waitUntil:'domcontentloaded'});await ready(p);
   await p.waitForFunction(()=>document.querySelector('#nationalAVCount')?.textContent==='2');
   await p.waitForFunction(()=>document.querySelector('#nationalCCCount')?.textContent==='1');
-  assert.equal(radarCalls,1,'Sevilla y España deben compartir una sola consulta a Radar');
+  assert.equal(radarCalls,1,'la vista España debe hacer una sola consulta a Radar al iniciarse');
   assert.match(await p.locator('#nationalAVStatus').innerText(),/RadarDeTrenes.*consulta directa desde el navegador/);
   assert.match(await p.locator('#nationalCCStatus').innerText(),/sin hora GPS individual verificada/);
   assert.equal(await p.locator('#nationalLiveBadge').innerText(),'COBERTURA PARCIAL');
@@ -38,11 +38,10 @@ try {
   // requestAnimationFrame and performance.now must share a time base.
   await p.waitForFunction(()=>document.querySelector('.national-marker.is-interpolating'),null,{timeout:45000});
   await p.waitForTimeout(1000);const lat=await markerLat(p,'SINTETICO');assert.ok(lat>37.39&&lat<37.40);
-  assert.equal(radarCalls,2);await p.locator('#showSevilla').click();
-  await p.waitForFunction(()=>document.querySelector('#liveTotal')?.textContent==='2');
-  assert.match(await p.locator('#liveProvider').innerText(),/RadarDeTrenes.*navegador/);
-  await p.waitForFunction(()=>document.querySelectorAll('.train-card').length===10,null,{timeout:45000});
-  assert.equal(await p.locator('.train-card').count(),10);await p.close();
+  assert.equal(radarCalls,2);await p.locator('#showTimetable').click();
+  await p.locator('#timetableView').waitFor({state:'visible'});
+  await p.waitForFunction(()=>document.querySelector('#timetableCurrentCount')?.textContent && document.querySelector('#timetableCurrentCount').textContent!=='—',null,{timeout:45000});
+  await p.close();
   console.log('GitHub Pages simulado: 404 de API propia, fallback, caché, filtros y animación OK');
 
   const bad=await makePage();await bad.route(url=>url.origin==='https://radardetrenes.com'&&url.pathname==='/api/v1/fleet',route=>route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':'*'},body:'offline'}));

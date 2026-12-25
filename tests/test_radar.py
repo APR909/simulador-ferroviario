@@ -106,7 +106,7 @@ class RadarHttpTests(unittest.TestCase):
  def test_direct_feed_takes_precedence_without_network_fallback(self):
   direct=server.RenfeCache(fetcher=lambda _: {'header':{'timestamp':NOW},'entity':[]},clock=lambda:NOW,monotonic=lambda:0)
   calls=[];alternate=radar.RadarCache(fetcher=lambda:calls.append(1) or feed(item()),clock=lambda:NOW,monotonic=lambda:0)
-  result=self.serve_once(direct,alternate,scope='sevilla')
+  result=self.serve_once(direct,alternate,scope='espana')
   self.assertEqual(result['feeds']['larga_distancia']['status'],'fresh');self.assertEqual(calls,[])
 
  def test_fallback_when_all_direct_positions_are_expired(self):
@@ -131,13 +131,13 @@ class RadarHttpTests(unittest.TestCase):
   self.assertEqual(calls,[]);self.assertEqual(data['status'],'partial')
   self.assertEqual([v['id'] for v in data['vehicles']],['fresh']);self.assertEqual(data['vehicles'][0]['service_name'],'AVE')
 
- def test_direct_ave_label_is_identified_in_sevilla_too(self):
+ def test_direct_ave_label_is_identified_in_spain(self):
   row={'id':'sev','vehicle':{'position':{'latitude':37.39,'longitude':-5.98},
        'vehicle':{'id':'sev'},'timestamp':NOW,'trip':{'tripId':'trip'}}}
   direct=server.RenfeCache(fetcher=lambda _: {'header':{'timestamp':NOW},'entity':[row]},clock=lambda:NOW,monotonic=lambda:0)
   alternate=radar.RadarCache(fetcher=lambda:feed(item()),clock=lambda:NOW,monotonic=lambda:0)
   catalog=SimpleNamespace(get=lambda:{'status':'available','lookup':{'trip':'AVE'},'fetched_at':NOW})
-  with patch.object(server,'STATIC_CACHE',catalog):result=self.serve_once(direct,alternate,scope='sevilla')
+  with patch.object(server,'STATIC_CACHE',catalog):result=self.serve_once(direct,alternate,scope='espana')
   self.assertEqual(result['feeds']['larga_distancia']['vehicles'][0]['service_name'],'AVE')
   self.assertEqual(result['service_catalog']['matched'],1)
 

@@ -25,8 +25,6 @@ import time
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-# Same documented rectangle as data/sevilla-osm.json (west, south, east, north).
-BBOX = {'west': -6.28, 'south': 37.14, 'east': -5.68, 'north': 37.60}
 # Approximate rectangles, NOT the Spanish national border. The first also
 # includes parts of Portugal, France and Morocco; the second covers Canarias.
 NATIONAL_BOXES = (
@@ -89,8 +87,6 @@ def in_boxes(latitude, longitude, boxes):
 
 
 def boxes_for_scope(scope):
-    if scope == 'sevilla':
-        return (BBOX,)
     if scope == 'espana':
         return NATIONAL_BOXES
     raise ValueError('Ámbito no válido')
@@ -98,7 +94,7 @@ def boxes_for_scope(scope):
 
 def get_json(url):
     """Fetch only URLs selected by FEEDS, never a URL supplied by the client."""
-    request = Request(url, headers={'Accept': 'application/json', 'User-Agent': 'ViaLab-Sevilla/0.2 (educational GTFS-RT viewer)'})
+    request = Request(url, headers={'Accept': 'application/json', 'User-Agent': 'ViaLab-Espana/0.5 (educational GTFS-RT viewer)'})
     with urlopen(request, timeout=8) as response:
         body = response.read(MAX_RESPONSE_BYTES + 1)
     if len(body) > MAX_RESPONSE_BYTES:
@@ -179,12 +175,11 @@ def parse_feed(payload):
             continue
         candidate = {k: v for k, v in value.items() if k != '_positions'}
         valid.append(candidate)
-    inside = [v for v in valid if in_boxes(v['latitude'], v['longitude'], (BBOX,))]
-    return {'header_timestamp': header_time, 'vehicles_in_area': inside,
+    return {'header_timestamp': header_time,
             'all_vehicles': valid, 'ambiguous_vehicles': ambiguous}
 
 
-def feed_snapshot(cached, now, scope='sevilla'):
+def feed_snapshot(cached, now, scope='espana'):
     """Filter and age the shared cache independently for each fixed scope."""
     boxes = boxes_for_scope(scope)
     result = {'label': cached['label'], 'dataset': cached['dataset'], 'fetched_at': cached['fetched_at']}
@@ -225,7 +220,7 @@ class RenfeCache:
             logging.warning('Fuente Renfe %s no disponible: %s', feed['label'], exc)
             return {'error': 'No se pudo consultar o interpretar la fuente.', 'fetched_at': int(self.clock())}
 
-    def get(self, scope='sevilla'):
+    def get(self, scope='espana'):
         # Fixed scopes share one cache; clients cannot request arbitrary URLs.
         boxes = boxes_for_scope(scope)
         # The lock also coalesces simultaneous browser requests. External calls
@@ -241,7 +236,7 @@ class RenfeCache:
             return {
                 'generated_at': now,
                 'scope': scope,
-                'bbox': deepcopy(BBOX) if scope == 'sevilla' else None,
+                'bbox': None,
                 'boxes': deepcopy(boxes),
                 'cache_seconds': CACHE_SECONDS,
                 'fresh_seconds': FRESH_SECONDS,
@@ -375,8 +370,8 @@ class Handler(SimpleHTTPRequestHandler):
                 pass
         elif parsed_url.path == '/api/trenes':
             try:
-                scope = parse_qs(parsed_url.query).get('ambito', ['sevilla'])[-1]
-                if scope not in ('sevilla', 'espana'):
+                scope = parse_qs(parsed_url.query).get('ambito', ['espana'])[-1]
+                if scope not in ('espana',):
                     self.send_error(400, 'Ámbito no válido')
                     return
                 snapshot = CACHE.get(scope)

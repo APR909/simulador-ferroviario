@@ -27,12 +27,7 @@ try {
     }
   };
   await page.route('**/api/trenes**',async route=>{
-    const scope=new URL(route.request().url()).searchParams.get('ambito');
-    if(scope==='espana')return route.fulfill({status:404,body:'static host'});
-    const ms=await pageNow();
-    if(ms==null)return route.abort();
-    const now=ms/1000,empty={status:'fresh',header_timestamp:now,count:0,vehicles:[]};
-    return route.fulfill({json:{scope:'sevilla',generated_at:now,fresh_seconds:90,feeds:{cercanias:empty,larga_distancia:empty}}});
+    return route.fulfill({status:404,body:'static host'});
   });
   await page.route('https://radardetrenes.com/api/v1/fleet?type=all',async route=>{
     const ms=await pageNow();
@@ -67,16 +62,15 @@ try {
   await waitForRenderedCount(3);
   assert.equal(calls,3,'reanuda al mostrar la pestaña');
 
-  await page.locator('#showSevilla').click();
-  await page.locator('#sevillaView').waitFor({state:'visible'});
-  // On the static test server a 404 marks the local API missing, so Sevilla
-  // may also read Radar. Spain's own count must stay frozen while that view
-  // is hidden; a new national snapshot would change #nationalAVCount.
+  await page.locator('#showTimetable').click();
+  await page.locator('#timetableView').waitFor({state:'visible'});
+  // Itinerarios may also read Radar. Spain's own count must stay frozen while
+  // that view is hidden; a new national snapshot would change #nationalAVCount.
   const spainCount=await page.locator('#nationalAVCount').textContent();
   await page.clock.fastForward(62000);
-  assert.equal(await page.locator('#nationalAVCount').textContent(),spainCount,'España no actualiza su flota mientras se muestra Sevilla');
+  assert.equal(await page.locator('#nationalAVCount').textContent(),spainCount,'España no actualiza su flota mientras se muestra Itinerarios');
   await page.locator('#showNational').click();
-  // Returning may reuse a Radar snapshot that Sevilla fetched, so the proof
+  // Returning may reuse a Radar snapshot that Itinerarios fetched, so the proof
   // is that Spain renders a newer count, not that the shared request counter moved.
   await page.waitForFunction(previous=>document.querySelector('#nationalAVCount')?.textContent!==previous,spainCount,{timeout:15000});
   assert.notEqual(await page.locator('#nationalAVCount').textContent(),spainCount,'España reanuda su consulta al volver');

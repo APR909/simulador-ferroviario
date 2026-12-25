@@ -72,12 +72,14 @@ test('los vehículos AV/LD caducados nunca se ofrecen como observaciones recient
   assert.deepEqual(selectNationalVehicles(summary,{longDistance:true,commuter:true,expressOnly:false}),[]);
 });
 
-test('el HTML autocontenido incorpora España y conserva la simulación de Sevilla', async () => {
+test('el HTML autocontenido incorpora España e Itinerarios, sin el simulador de Sevilla', async () => {
   const html=await readFile(new URL('../simulador.html',import.meta.url),'utf8');
   assert.match(html,/window\.RAIL_SPAIN_SAMPLE/);
-  assert.match(html,/window\.RAIL_SAMPLE/);
+  assert.doesNotMatch(html,/window\.RAIL_SAMPLE/);
   assert.match(html,/id="nationalView"/);
-  assert.match(html,/id="sevillaView"/);
+  assert.match(html,/id="timetableView"/);
+  assert.doesNotMatch(html,/id="sevillaView"/);
+  assert.doesNotMatch(html,/id="showSevilla"/);
   const commuterInput = html.match(/<input[^>]+id="nationalCommuter"[^>]*>/)?.[0];
   assert.ok(commuterInput);
   assert.doesNotMatch(commuterInput,/\bchecked\b/, 'Cercanías no debe saturar el mapa por defecto');

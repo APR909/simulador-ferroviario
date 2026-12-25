@@ -37,7 +37,6 @@ try {
   // National view: source attribution, filter, interpolation, conflict and ageing.
   const p=await page();let calls=0,mode='motion';const initial=now();
   await p.route('**/api/trenes**',route=>{
-    const national=route.request().url().includes('ambito=espana');if(!national)return route.fulfill({json:response('sevilla',[])});
     calls++;let ld;
     if(mode==='age')ld=[vehicle('AGE-AV',40.4,-3.7,now()-89)];
     else ld=[vehicle('SINTETICO-AV',calls===1?40.4:calls===2?40.41:40.42,-3.7,calls===1?initial-30:initial),
@@ -68,39 +67,27 @@ try {
   assert.equal(await p.locator('.national-marker').count(),0,'expired individual position must disappear');
   await p.close();console.log('España: animación, filtro, atribución, conflicto y caducidad OK');
 
-  // Sevilla: independent layer and switch to the latest fix when disabled.
-  const local=await page();let localCalls=0;const t=now();
-  await local.route('**/api/trenes**',route=>{
-    if(route.request().url().includes('ambito=espana'))return route.fulfill({json:response('espana',[])});
-    localCalls++;const ld=[vehicle('SEVILLA-AV',localCalls===1?37.39:37.40,-5.98,localCalls===1?t-30:t)];
-    const cc=[{id:'local-c',label:'LOCAL-C',latitude:37.37,longitude:-5.99,observed_at:t,time_basis:'vehicle'}];
-    return route.fulfill({json:response('sevilla',ld,cc)});
-  });
-  await local.goto(baseUrl+'/#sevilla',{waitUntil:'domcontentloaded'});await local.waitForFunction(()=>document.querySelector('#liveTotal')?.textContent==='2');
-  assert.equal(await local.locator('.real-train-marker').count(),2);assert.equal(await local.locator('.real-train-pin.express').count(),1);
-  await local.waitForFunction(()=>document.querySelectorAll('.train-card').length===10,null,{timeout:45000});
-  assert.equal(await local.locator('.train-card').count(),10);
-  await local.locator('#liveRefresh').click();await local.waitForFunction(()=>document.querySelector('.real-train-marker.is-interpolating'));
-  await local.waitForTimeout(1000);const between=await getLat(local,'map','SEVILLA-AV');assert.ok(between>37.39&&between<37.40);
-  await local.locator('#liveAnimate').uncheck();assert.ok(Math.abs((await getLat(local,'map','SEVILLA-AV'))-37.40)<1e-9);
-  await local.close();console.log('Sevilla: observaciones independientes y simulación OK');
-
-  const reduced=await page({reducedMotion:'reduce'});await reduced.route('**/api/trenes**',route=>route.fulfill({json:response(route.request().url().includes('espana')?'espana':'sevilla',[])}));
+  const reduced=await page({reducedMotion:'reduce'});await reduced.route('**/api/trenes**',route=>route.fulfill({json:response('espana',[])}));
   await reduced.goto(baseUrl+'/',{waitUntil:'domcontentloaded'});await nationalReady(reduced);assert.equal(await reduced.locator('#nationalAnimate').isChecked(),false);
-  await reduced.locator('#showSevilla').click();assert.equal(await reduced.locator('#liveAnimate').isChecked(),false);await reduced.close();
+  await reduced.close();
 
-  const mobile=await page({viewport:{width:390,height:844}});await mobile.route('**/api/trenes**',route=>route.fulfill({json:response(route.request().url().includes('espana')?'espana':'sevilla',[])}));
+  const mobile=await page({viewport:{width:390,height:844}});await mobile.route('**/api/trenes**',route=>route.fulfill({json:response('espana',[])}));
   await mobile.goto(baseUrl+'/',{waitUntil:'domcontentloaded'});await nationalReady(mobile);
-  const widths=await mobile.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);assert.ok(widths[1]<=widths[0]+1);await mobile.close();
+  const widths=await mobile.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);assert.ok(widths[1]<=widths[0]+1);
+  assert.equal(await mobile.locator('#showSevilla').count(),0);
+  await mobile.locator('#showTimetable').click();
+  await mobile.locator('#timetableView').waitFor({state:'visible'});
+  const mobileItineraries=await mobile.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);assert.ok(mobileItineraries[1]<=mobileItineraries[0]+1);
+  await mobile.close();
   console.log('Movimiento reducido y móvil OK');
 
   const standalone=await page({viewport:{width:1280,height:820}});await standalone.context().setOffline(true);
   await standalone.goto(pathToFileURL(resolve('simulador.html')).href,{waitUntil:'domcontentloaded'});await nationalReady(standalone);
   await standalone.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS');
   assert.equal(await standalone.locator('.national-marker').count(),0);assert.match(await standalone.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
-  await standalone.locator('#showSevilla').click();
-  await standalone.waitForFunction(()=>document.querySelectorAll('.train-card').length===10,null,{timeout:45000});
-  assert.equal(await standalone.locator('.train-card').count(),10);await standalone.close();
+  await standalone.locator('#showTimetable').click();
+  await standalone.locator('#timetableView').waitFor({state:'visible'});
+  await standalone.close();
   console.log('HTML autocontenido sin red OK');
 
   const isolated=await page({viewport:{width:1200,height:800}});
@@ -109,9 +96,9 @@ try {
   const frame=await (await isolated.$('iframe')).contentFrame();await nationalReady(frame);
   await frame.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS',null,{timeout:30000});
   assert.match(await frame.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
-  await frame.locator('#showSevilla').click();
-  await frame.waitForFunction(()=>document.querySelectorAll('.train-card').length===10,null,{timeout:45000});
-  assert.equal(await frame.locator('.train-card').count(),10);await isolated.close();
-  console.log('Visor aislado: datos estáticos y simulación OK');
+  await frame.locator('#showTimetable').click();
+  await frame.locator('#timetableView').waitFor({state:'visible'});
+  await isolated.close();
+  console.log('Visor aislado: datos estáticos e itinerarios OK');
   assert.deepEqual(errors,[],`Errores JavaScript: ${errors.join('; ')}`);
 } finally {await browser.close();}

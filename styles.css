@@ -15,7 +15,7 @@
 /* A basemap is optional; the railway overlay remains available offline. */
 .base-status{border-top:1px solid #edf1ea;margin-top:8px;padding-top:7px;display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:9px;color:#8ca299;white-space:nowrap}.base-status.unavailable{color:#a17f59}.base-status button{border:0;background:none;padding:0;color:#95653e;text-decoration:underline;font-size:9px;font-weight:750}.base-status button[hidden]{display:none}
 
-/* Real observations stay visually separate from the fictitious simulator. */
+/* Live Renfe observations on the national map. */
 .live-section{padding-top:19px;padding-bottom:20px}
 .live-section .section-title{margin-bottom:12px}
 .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4d9d87;margin-right:5px;vertical-align:1px}
@@ -82,8 +82,6 @@
   .map-button{padding:7px}
 }
 
-/* Multi-line dispatcher. Route colours distinguish fictitious services from
-   blue Renfe observations; shared-resource chips are virtual, not signals. */
 select{font:inherit}
 select:focus-visible,input:focus-visible{outline:3px solid #58b5a5;outline-offset:2px}
 .speed-row{flex-wrap:wrap}.segmented button{min-width:28px;padding:5px 5px}
