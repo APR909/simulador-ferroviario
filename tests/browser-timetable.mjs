@@ -234,6 +234,14 @@ try {
   await linePage.locator('#timetableLineSelect').selectOption({label:sevilla});
   await linePage.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
   assert.ok(await linePage.locator('#timetableMap .vialab-line-selected').count()>0,'la línea elegida debe destacarse en el mapa');
+  await linePage.clock.fastForward(3000);
+  assert.equal(await linePage.locator('#timetableMap .vialab-line-pulse').count(),0,'tras 3 s la línea debe dejar de parpadear');
+  assert.ok(await linePage.locator('#timetableMap .vialab-line-selected').count()>0,'tras el parpadeo la línea debe quedar iluminada');
+  const other=lineValues.find(label=>label.startsWith('C1 · ') && label!==sevilla);
+  await linePage.locator('#timetableLineSelect').selectOption({label:other});
+  await linePage.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
+  await linePage.locator('#timetableLineSelect').selectOption({label:sevilla});
+  await linePage.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
   await linePage.locator('#timetableLineStation').selectOption('51003');
   await linePage.locator('#timetableLineBoard .timetable-line-pass small.estimada').waitFor({timeout:15000});
   assert.match(await linePage.locator('#timetableLineBoard').innerText(),/23502/);

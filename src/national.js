@@ -5,7 +5,7 @@ import { initializeInfrastructure, infrastructureTrackPopup } from './infrastruc
 import { initializeLimitations } from './limitations.js?v=12';
 import { initializeCancellations } from './cancellations.js?v=12';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
-import { selectedLineClass } from './route-track.js?v=24';
+import { armSelectedLinePulse, selectedLineClass } from './route-track.js?v=25';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
@@ -203,6 +203,7 @@ export async function initializeNationalMap(setupBasemap) {
   function showSelectedTrack(feature) {
     clearSelectedTrack();
     if (!feature || !Array.isArray(feature[6]) || feature[6].length<2) return;
+    armSelectedLinePulse(`track:${feature[0]}`);
     selectedTrackFeature=feature;
     selectedTrack=L.polyline(feature[6],{
       pane:'nat-selected', renderer:selectedRenderer, color:nationalSelectedColor(),
@@ -234,7 +235,7 @@ export async function initializeNationalMap(setupBasemap) {
     input.addEventListener('change',()=>{
       const layer=layers[input.dataset.nationalLayer]; if (!layer) return;
       if (input.checked) layer.addTo(map); else map.removeLayer(layer);
-      if (!input.checked && selectedTrackFeature?.[1]===input.dataset.nationalLayer) clearSelectedTrack();
+      if (!input.checked && selectedTrackFeature?.[1]===input.dataset.nationalLayer) { clearSelectedTrack(); armSelectedLinePulse(''); }
     });
   }
   const legend=nationalEl('nationalLegend'), legendToggle=nationalEl('nationalLegendToggle'), legendBody=nationalEl('nationalLegendBody');
@@ -333,7 +334,7 @@ export async function initializeNationalMap(setupBasemap) {
     if (selected) {
       showSelectedTrack(selected);
       L.popup().setLatLng(event.latlng).setContent(nationalTrackPopup(selected)).openOn(map);
-    } else clearSelectedTrack();
+    } else { clearSelectedTrack(); armSelectedLinePulse(''); }
   });
 
   function liveUnavailable(message) {

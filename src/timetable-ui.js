@@ -4,7 +4,7 @@ import { fetchRadarPositions } from './live-source.js?v=17';
 import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, liveTimeDiffers } from './timetable-follow.js';
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations } from './timetable-lines.js?v=20';
-import { corridorFeatures, corridorLatLngs, loadSpainNetwork, preferCorridorGroups, selectedLineClass } from './route-track.js?v=24';
+import { corridorFeatures, corridorLatLngs, loadSpainNetwork, preferCorridorGroups, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=25';
 
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
@@ -29,6 +29,15 @@ function timetablePatternName(journey) {
 function timetableStopEvent(journey,index,kind) {
   const stop=journey.pattern.visits[index];
   return journey.serviceStart+(kind==='arrivals'?stop.arrival:stop.departure)*1000;
+}
+const SELECTED_TRAIN_SVG='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7.1 2.6h9.8A3.1 3.1 0 0 1 20 5.7v9.1a2.8 2.8 0 0 1-2.8 2.8H6.8A2.8 2.8 0 0 1 4 14.8V5.7A3.1 3.1 0 0 1 7.1 2.6z"/><rect x="6.3" y="5.1" width="11.4" height="5.3" rx="1.1" fill="#fff6e8"/><circle cx="8.3" cy="13.5" r="1.15" fill="#fff6e8"/><circle cx="15.7" cy="13.5" r="1.15" fill="#fff6e8"/><path d="M7.4 18.1 5.5 21.4M16.6 18.1l1.9 3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function selectedTrainIcon() {
+  return L.divIcon({
+    className:'timetable-selected-train-marker',
+    html:`<span class="timetable-selected-train">${SELECTED_TRAIN_SVG}</span>`,
+    iconSize:[32,32],
+    iconAnchor:[16,16],
+  });
 }
 
 /** An independent itinerary view: dashed chords join scheduled stops.
@@ -130,7 +139,7 @@ export async function initializeTimetableView(setupBasemap) {
     const row=timetableNode('tr');row.append(cell);timetableElement('timetableStops').replaceChildren(row);
     renderCurrentList();renderCurrentMap();
     if(state.line.selectedId)drawLineOverview();
-    else scheduleTimetableMapRefresh();
+    else {armSelectedLinePulse('');scheduleTimetableMapRefresh();}
   }
   function selectedLine() {
     return lineById(state.line.groups, state.line.selectedId);
@@ -191,7 +200,9 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function drawLineOverview({fit=true}={}) {
     const line=selectedLine();
-    if(!line || state.selected || state.current.selectedId)return;
+    if(!line){armSelectedLinePulse('');return;}
+    if(state.selected || state.current.selectedId)return;
+    armSelectedLinePulse(`line:${line.id}`);
     clearRouteDrawing();
     const visits=line.spine?.visits || [];
     const points=visits.map(visit=>[visit.station.latitude,visit.station.longitude]).filter(point=>point.every(Number.isFinite));
@@ -388,11 +399,12 @@ export async function initializeTimetableView(setupBasemap) {
     const tracked=trackLayer.getLayers().length>0;
     timetableElement('timetableMapNotice').textContent=state.current.selectedId
       ? (tracked
-        ? 'Línea discontinua entre paradas programadas · el trazo continuo es la vía OSM · el círculo amarillo es el tren detectado en su posición publicada. No es un recorrido GPS histórico.'
-        : 'Línea entre paradas programadas · el círculo amarillo es el tren detectado; los demás puntos son la instantánea actual. No es un recorrido GPS histórico.')
+        ? 'Línea discontinua entre paradas programadas · el trazo continuo es la vía OSM · el icono de tren ámbar es el tren detectado en su posición publicada. No es un recorrido GPS histórico.'
+        : 'Línea entre paradas programadas · el icono de tren ámbar es el tren detectado; los demás puntos son la instantánea actual. No es un recorrido GPS histórico.')
       : 'Línea entre paradas programadas · puntos de la instantánea actual; no son un recorrido GPS histórico.';
   }
   function drawJourney(journey,{fit=true}={}) {
+    armSelectedLinePulse(`journey:${journey.key}`);
     clearRouteDrawing();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
     const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'');
@@ -619,6 +631,7 @@ export async function initializeTimetableView(setupBasemap) {
   // Keep a selected, unmatched train truthful across loss and recovery. The
   // schematic is restored on reappearance without moving the user's map.
   function drawUnmatchedCurrent(vehicle,{focus=false}={}) {
+    armSelectedLinePulse(vehicle ? `current:${vehicle.id}` : '');
     clearRouteDrawing();
     if(!vehicle) {
       timetableElement('timetableJourneyMeta').textContent=currentSelectionUnavailable();
@@ -691,14 +704,20 @@ export async function initializeTimetableView(setupBasemap) {
     for(const vehicle of vehicles) {
       const selected=vehicle.id===live.selectedId,commuter=vehicle.time_basis==='feed';
       const following=Boolean(live.selectedId);
-      const marker=L.circleMarker([vehicle.latitude,vehicle.longitude],{
-        radius:selected?10:following?3:4,weight:selected?3:1,
-        color:selected?'#fff7ea':'#d7e4ea',
-        fillColor:selected?'#ef9f43':commuter?'#338d82':'#367eb7',
-        fillOpacity:selected?1:following?0.28:0.9,
-        opacity:selected?1:following?0.35:0.9,
-      }).addTo(currentLayer);
-      if(selected)marker.bringToFront();
+      const marker=selected
+        ? L.marker([vehicle.latitude,vehicle.longitude],{
+            icon:selectedTrainIcon(),keyboard:true,zIndexOffset:900,
+            title:`${currentName(vehicle)} · tren detectado seleccionado`,
+            alt:'Tren detectado seleccionado',
+          }).addTo(currentLayer)
+        : L.circleMarker([vehicle.latitude,vehicle.longitude],{
+            radius:following?3:4,weight:1,
+            color:'#d7e4ea',
+            fillColor:commuter?'#338d82':'#367eb7',
+            fillOpacity:following?0.28:0.9,
+            opacity:following?0.35:0.9,
+          }).addTo(currentLayer);
+      if(selected){marker.__vialabSelectedTrain=true;marker.setZIndexOffset?.(900);}
       const tooltip=timetableNode('div');
       tooltip.append(timetableNode('strong',currentName(vehicle)),timetableNode('span',` · ${currentRoute(vehicle)}`));
       tooltip.append(timetableNode('small',commuter?' · hora GPS individual no verificada':' · posición con hora individual publicada'));
