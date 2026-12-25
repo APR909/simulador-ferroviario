@@ -481,9 +481,16 @@ html[data-theme="dark"] .timetable-tabs button{background:#223c31;border-color:#
 html[data-theme="dark"] .timetable-tabs button[aria-selected="true"]{background:#3d7a62;border-color:#3d7a62;color:#f3fff8}
 html[data-theme="dark"] .skip-link{background:#3d7a62}
 
-/* Selected route / track: pulse so the choice is obvious; stay still if motion is reduced. */
-.leaflet-pane .vialab-line-selected{filter:drop-shadow(0 0 3px #7ddec0cc)}
-.leaflet-pane .vialab-line-pulse{animation:vialab-line-pulse 1.15s ease-in-out infinite}
+/* Selected detected train: amber train icon centered on the published GPS point. */
+.timetable-selected-train-marker{background:transparent;border:0}
+.timetable-selected-train{display:grid;place-items:center;width:32px;height:32px;color:#ef9f43;filter:drop-shadow(0 0 1.2px #fff6e8) drop-shadow(0 0 1.4px #5a2e0c) drop-shadow(0 1px 2px #0007)}
+.timetable-selected-train svg{width:26px;height:26px;display:block}
+html[data-theme="dark"] .timetable-selected-train{color:#f0b15a;filter:drop-shadow(0 0 1.3px #fff3d4) drop-shadow(0 0 1.6px #2a1608) drop-shadow(0 1px 3px #000a)}
+html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-shadow(0 0 1.2px #fffaf0) drop-shadow(0 0 1.5px #6a3810) drop-shadow(0 1px 2px #0005)}
+
+/* Selected route / track: pulse for 3 s, then stay lit. No animation if motion is reduced. */
+.leaflet-pane .vialab-line-selected{filter:drop-shadow(0 0 3px #7ddec0cc);stroke-opacity:1}
+.leaflet-pane .vialab-line-pulse{animation:vialab-line-pulse 1s ease-in-out 3}
 @keyframes vialab-line-pulse{0%,100%{stroke-opacity:1}50%{stroke-opacity:.22}}
 @media (prefers-reduced-motion:reduce){
   .leaflet-pane .vialab-line-pulse{animation:none!important;stroke-opacity:1}

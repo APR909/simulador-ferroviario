@@ -26,7 +26,7 @@
   <title>Vía Lab · Red ferroviaria de España</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap">Saltar al mapa</a>
@@ -187,7 +187,7 @@
         <label class="field-label" for="timetableCurrentSearch">BUSCAR TREN, LÍNEA O ESTACIÓN</label>
         <input id="timetableCurrentSearch" class="timetable-search" type="search" autocomplete="off" placeholder="Ej. 13073, C1 o Sevilla">
         <div class="timetable-current-tools"><label for="timetableCurrentType">Tipo</label><select id="timetableCurrentType"><option value="all">Todos</option><option value="long_distance">AV / LD / MD</option><option value="commuter">Cercanías</option></select><label class="timetable-current-map-toggle"><input id="timetableCurrentMap" type="checkbox" checked> Ver puntos en mapa</label></div>
-        <p class="timetable-current-legend">Puntos: azul AV / LD / MD · verde Cercanías · ámbar seleccionado.</p>
+        <p class="timetable-current-legend">Puntos: azul AV / LD / MD · verde Cercanías · icono de tren ámbar seleccionado.</p>
         <p id="timetableCurrentStatus" class="timetable-current-status" role="status">Conectando con la flota actual…</p>
         <div id="timetableCurrentResults" class="timetable-results timetable-current-results" aria-label="Trenes detectados actualmente"></div>
         <button type="button" id="timetableCurrentMore" class="timetable-more" hidden>Mostrar más recorridos</button>
@@ -249,6 +249,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=24"></script>
+  <script type="module" src="src/app.js?v=25"></script>
 </body>
 </html>

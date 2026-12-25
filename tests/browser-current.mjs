@@ -67,43 +67,43 @@ try {
   await page.locator('#timetableTabTimeline').click();
   await page.locator('.timetable-result').filter({hasText:'01307'}).first().click();
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/detectado en la última instantánea/);
-  assert.match(await page.locator('#timetableMapNotice').innerText(),/círculo amarillo es el tren detectado/);
+  assert.match(await page.locator('#timetableMapNotice').innerText(),/icono de tren ámbar es el tren detectado/);
   await page.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
+  await page.locator('#timetableMap .timetable-selected-train').first().waitFor({timeout:15000});
   const markerAlign=await page.evaluate(()=>{
     const map=(window.__vialabMaps||[]).find(item=>item.getContainer()?.id==='timetableMap');
     let selected=null;
     map.eachLayer(layer=>{
       if(!layer.eachLayer)return;
-      layer.eachLayer(child=>{if(child.options?.fillColor==='#ef9f43' && child.getLatLng)selected=child;});
+      layer.eachLayer(child=>{if(child.__vialabSelectedTrain && child.getLatLng)selected=child;});
     });
     const gps=selected.getLatLng(), projected=map.latLngToContainerPoint(gps);
-    const canvas=[...map.getContainer().querySelectorAll('canvas')].find(c=>{try{return Boolean(c.getContext('2d'));}catch{return false;}});
-    const rect=canvas.getBoundingClientRect(), mapRect=map.getContainer().getBoundingClientRect();
-    const ctx=canvas.getContext('2d'), dprX=canvas.width/canvas.clientWidth, dprY=canvas.height/canvas.clientHeight;
-    const cx=(projected.x+mapRect.left-rect.left)*dprX, cy=(projected.y+mapRect.top-rect.top)*dprY;
-    const r=28, x0=Math.max(0,Math.floor(cx-r)), y0=Math.max(0,Math.floor(cy-r));
-    const w=Math.min(canvas.width-x0,r*2), h=Math.min(canvas.height-y0,r*2), img=ctx.getImageData(x0,y0,w,h);
-    let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9,n=0;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const i=(y*w+x)*4,R=img.data[i],G=img.data[i+1],B=img.data[i+2],A=img.data[i+3];
-      if(A>160 && R>200 && G>110 && G<200 && B<120){const px=x0+x,py=y0+y;n++;if(px<minx)minx=px;if(py<miny)miny=py;if(px>maxx)maxx=px;if(py>maxy)maxy=py;}
-    }
-    return {n, dx:n?((minx+maxx)/2-cx):null, dy:n?((miny+maxy)/2-cy):null};
+    const icon=selected.getElement()?.querySelector('.timetable-selected-train') || selected.getElement();
+    const rect=icon.getBoundingClientRect(), mapRect=map.getContainer().getBoundingClientRect();
+    return {
+      n:rect.width,
+      dx:(rect.left+rect.width/2-mapRect.left)-projected.x,
+      dy:(rect.top+rect.height/2-mapRect.top)-projected.y,
+      hasTrain:Boolean(icon?.querySelector('svg')),
+    };
   });
-  assert.ok(markerAlign.n>20,'debe verse el círculo ámbar del tren seleccionado');
-  assert.ok(Math.abs(markerAlign.dx)<=1.5 && Math.abs(markerAlign.dy)<=1.5,`el círculo debe quedar centrado en el GPS (${markerAlign.dx}, ${markerAlign.dy})`);
+  assert.ok(markerAlign.n>20 && markerAlign.hasTrain,'debe verse el icono de tren ámbar del tren seleccionado');
+  assert.ok(Math.abs(markerAlign.dx)<=1.5 && Math.abs(markerAlign.dy)<=1.5,`el icono de tren debe quedar centrado en el GPS (${markerAlign.dx}, ${markerAlign.dy})`);
   const selectedPoint=async()=>page.evaluate(()=>{
     const map=(window.__vialabMaps||[]).find(item=>item.getContainer()?.id==='timetableMap');
     let found=null;
     map.eachLayer(layer=>{
       if(!layer.eachLayer)return;
       layer.eachLayer(child=>{
-        if(child.options?.fillColor==='#ef9f43' && child.getLatLng)found=child.getLatLng();
+        if(child.__vialabSelectedTrain && child.getLatLng)found=child.getLatLng();
       });
     });
     return found;
   });
   assert.deepEqual(await selectedPoint(),{lat:37.39,lng:-5.98});
+  await page.clock.fastForward(3000);
+  assert.equal(await page.locator('#timetableMap .vialab-line-pulse').count(),0,'tras 3 s el trazo debe dejar de parpadear');
+  assert.ok(await page.locator('#timetableMap .vialab-line-selected').count()>0,'tras el parpadeo el trazo debe quedar iluminado');
   latitude=37.41;
   await page.locator('#timetableBoardRefresh:not([disabled])').waitFor({timeout:15000});
   await page.locator('#timetableBoardRefresh').click();
@@ -112,7 +112,7 @@ try {
     let lat=null;
     map?.eachLayer(layer=>{
       if(!layer.eachLayer)return;
-      layer.eachLayer(child=>{if(child.options?.fillColor==='#ef9f43' && child.getLatLng)lat=child.getLatLng().lat;});
+      layer.eachLayer(child=>{if(child.__vialabSelectedTrain && child.getLatLng)lat=child.getLatLng().lat;});
     });
     return lat===37.41;
   },null,{timeout:15000});

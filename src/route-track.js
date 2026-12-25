@@ -114,6 +114,45 @@ export function prefersReducedMotion() {
   return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }
 
+/** Blink once for this long, then keep the selected stroke fully lit. */
+export const SELECTED_LINE_PULSE_MS=3000;
+
+let pulseKey='';
+let pulseUntil=0;
+let pulseTimer=0;
+
+function settleSelectedLinePulse() {
+  if(typeof document==='undefined')return;
+  for(const node of document.querySelectorAll('.vialab-line-pulse'))node.classList.remove('vialab-line-pulse');
+}
+
+/** Start a 3 s blink for a new line, journey or track. The same key keeps its state. */
+export function armSelectedLinePulse(key) {
+  const next=key ? String(key) : '';
+  if(!next) {
+    pulseKey='';
+    pulseUntil=0;
+    if(pulseTimer){clearTimeout(pulseTimer);pulseTimer=0;}
+    settleSelectedLinePulse();
+    return;
+  }
+  if(next===pulseKey)return;
+  settleSelectedLinePulse();
+  pulseKey=next;
+  if(pulseTimer){clearTimeout(pulseTimer);pulseTimer=0;}
+  if(prefersReducedMotion()) {
+    pulseUntil=0;
+    return;
+  }
+  pulseUntil=Date.now()+SELECTED_LINE_PULSE_MS;
+  pulseTimer=setTimeout(()=>{
+    pulseTimer=0;
+    pulseUntil=0;
+    settleSelectedLinePulse();
+  },SELECTED_LINE_PULSE_MS);
+}
+
 export function selectedLineClass() {
-  return prefersReducedMotion() ? 'vialab-line-selected' : 'vialab-line-selected vialab-line-pulse';
+  if(prefersReducedMotion() || !pulseUntil || Date.now()>=pulseUntil)return 'vialab-line-selected';
+  return 'vialab-line-selected vialab-line-pulse';
 }

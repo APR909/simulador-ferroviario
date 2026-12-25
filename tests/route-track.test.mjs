@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { corridorFeatures, inSpainExtract } from '../src/route-track.js';
+import { armSelectedLinePulse, corridorFeatures, inSpainExtract, selectedLineClass, SELECTED_LINE_PULSE_MS } from '../src/route-track.js';
 
 function meters(lat,lon,a,b) {
   const lat0=(lat+a[0]+b[0])/3, kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
@@ -42,4 +42,32 @@ test('la LAV Madrid–Barcelona OSM pasa junto a un GPS real de Sigüenza', asyn
   }
   assert.ok(best<250,`el GPS debe quedar sobre la vía OSM, no a ${best.toFixed(0)} m`);
   assert.ok(meters(gps[0],gps[1],chord[0],chord[1])>3000);
+});
+
+test('el trazo seleccionado parpadea 3 s, queda fijo y se rearma al cambiar de selección', t => {
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  const node={classList:{names:new Set(['vialab-line-selected','vialab-line-pulse']),remove(name){this.names.delete(name);}}};
+  globalThis.window={matchMedia:()=>({matches:false})};
+  globalThis.document={querySelectorAll:()=>[node]};
+  armSelectedLinePulse('');
+  armSelectedLinePulse('line:a');
+  assert.equal(selectedLineClass(),'vialab-line-selected vialab-line-pulse');
+  armSelectedLinePulse('line:a');
+  t.mock.timers.tick(SELECTED_LINE_PULSE_MS-1);
+  assert.equal(selectedLineClass(),'vialab-line-selected vialab-line-pulse');
+  t.mock.timers.tick(1);
+  assert.equal(selectedLineClass(),'vialab-line-selected');
+  assert.equal(node.classList.names.has('vialab-line-pulse'),false);
+  armSelectedLinePulse('line:b');
+  assert.equal(selectedLineClass(),'vialab-line-selected vialab-line-pulse');
+  armSelectedLinePulse('');
+});
+
+test('con movimiento reducido el trazo queda iluminado sin parpadeo', () => {
+  globalThis.window={matchMedia:()=>({matches:true})};
+  globalThis.document={querySelectorAll:()=>[]};
+  armSelectedLinePulse('');
+  armSelectedLinePulse('track:9');
+  assert.equal(selectedLineClass(),'vialab-line-selected');
+  armSelectedLinePulse('');
 });
