@@ -1,13 +1,15 @@
 /** Keep Leaflet popups readable above the custom map overlay cards. */
 
-const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base';
+const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base, .leaflet-control-zoom';
 
 function overlayBoxes(map) {
   const wrap = map.getContainer()?.closest('.map-wrap');
   if (!wrap) return [];
   return [...wrap.querySelectorAll(OVERLAY_SELECTOR)].filter(element => {
     const style = getComputedStyle(element);
-    return style.display !== 'none' && style.visibility !== 'hidden' && style.position !== 'static';
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    // On mobile the OSM card is static, but the zoom control still covers the popup close button.
+    return element.classList.contains('leaflet-control-zoom') || style.position !== 'static';
   }).map(element => element.getBoundingClientRect());
 }
 

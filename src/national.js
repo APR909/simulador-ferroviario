@@ -6,7 +6,7 @@ import { initializeLimitations } from './limitations.js?v=12';
 import { initializeCancellations } from './cancellations.js?v=26';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
 import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=27';
-import { bindPopupOverlayGuard } from './map-popup.js?v=26';
+import { bindPopupOverlayGuard } from './map-popup.js?v=28';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {

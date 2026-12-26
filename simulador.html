@@ -1131,6 +1131,9 @@ html[data-theme="dark"] .cancel-static-note{color:#d7c2b8}
 .map-wrap .leaflet-container{z-index:1}
 .map-wrap.has-map-popup .leaflet-container{z-index:620}
 .leaflet-popup-pane{z-index:700}
+.map-wrap.has-map-popup .leaflet-map-pane{z-index:1100}
+.map-wrap.has-map-popup .leaflet-popup-pane{z-index:1100}
+.map-wrap.has-map-popup .leaflet-popup-close-button{z-index:1101}
 .timetable-tabs{display:flex;gap:6px;margin:0 0 12px}
 .timetable-tabs button{flex:1;border:1px solid #d5e4d8;border-radius:6px;background:#f4f8f4;color:#3d6758;font-size:13px;font-weight:800;padding:8px 10px}
 .timetable-tabs button[aria-selected="true"]{background:#205c50;border-color:#205c50;color:#fff}
@@ -2790,14 +2793,16 @@ function selectedLineClass() {
 // --- map-popup.js ---
 /** Keep Leaflet popups readable above the custom map overlay cards. */
 
-const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base';
+const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base, .leaflet-control-zoom';
 
 function overlayBoxes(map) {
   const wrap = map.getContainer()?.closest('.map-wrap');
   if (!wrap) return [];
   return [...wrap.querySelectorAll(OVERLAY_SELECTOR)].filter(element => {
     const style = getComputedStyle(element);
-    return style.display !== 'none' && style.visibility !== 'hidden' && style.position !== 'static';
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    // On mobile the OSM card is static, but the zoom control still covers the popup close button.
+    return element.classList.contains('leaflet-control-zoom') || style.position !== 'static';
   }).map(element => element.getBoundingClientRect());
 }
 

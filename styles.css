@@ -433,6 +433,9 @@ html[data-theme="dark"] .cancel-static-note{color:#d7c2b8}
 .map-wrap .leaflet-container{z-index:1}
 .map-wrap.has-map-popup .leaflet-container{z-index:620}
 .leaflet-popup-pane{z-index:700}
+.map-wrap.has-map-popup .leaflet-map-pane{z-index:1100}
+.map-wrap.has-map-popup .leaflet-popup-pane{z-index:1100}
+.map-wrap.has-map-popup .leaflet-popup-close-button{z-index:1101}
 .timetable-tabs{display:flex;gap:6px;margin:0 0 12px}
 .timetable-tabs button{flex:1;border:1px solid #d5e4d8;border-radius:6px;background:#f4f8f4;color:#3d6758;font-size:13px;font-weight:800;padding:8px 10px}
 .timetable-tabs button[aria-selected="true"]{background:#205c50;border-color:#205c50;color:#fff}
