@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 const THEME_STORAGE_KEY='vialab-theme';
 
 /** Dark by default; a user-selected light/dark theme persists when possible. */
@@ -8,8 +10,9 @@ export function initializeTheme() {
     const selected=theme==='light' ? 'light' : 'dark';
     document.documentElement.dataset.theme=selected;
     button.setAttribute('aria-pressed',String(selected==='dark'));
-    button.title=selected==='dark' ? 'Cambiar al modo claro' : 'Cambiar al modo oscuro';
-    label.textContent=selected==='dark' ? 'Oscuro' : 'Claro';
+    button.setAttribute('aria-label', t('theme.toggle'));
+    button.title=selected==='dark' ? t('theme.toLight') : t('theme.toDark');
+    label.textContent=selected==='dark' ? t('theme.dark') : t('theme.light');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content',selected==='dark' ? '#111d1a' : '#f5f6f1');
   };
   update(document.documentElement.dataset.theme);
@@ -19,4 +22,5 @@ export function initializeTheme() {
     try { localStorage.setItem(THEME_STORAGE_KEY,next); } catch (_) { /* private contexts can block storage */ }
     window.dispatchEvent(new CustomEvent('vialab:themechange',{detail:{theme:next}}));
   });
+  window.addEventListener('vialab:langchange',()=>update(document.documentElement.dataset.theme));
 }

@@ -75,7 +75,7 @@ try {
   });
   await page.clock.install({ time: new Date(now) });
   await mockNetwork(page);
-  await page.goto(`${url}/#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.goto(`${url}/?lang=es#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await page.locator('#timetableRange:not([disabled])').waitFor({ timeout: 45000 });
   assert.equal(await page.locator('#timetableMapFocus').isDisabled(), true);
 
@@ -138,7 +138,7 @@ try {
   mobile.on('pageerror', error => mobileErrors.push(error.message));
   await mobile.clock.install({ time: new Date(now) });
   await mockNetwork(mobile);
-  await mobile.goto(`${url}/#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await mobile.goto(`${url}/?lang=es#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await mobile.locator('#timetableTabLine').click();
   await mobile.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
   const mobileLines = await mobile.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));

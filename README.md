@@ -24,6 +24,8 @@ Además, al seleccionar un itinerario el navegador consulta automáticamente los
 
 Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif. Las atribuciones de OpenStreetMap, Renfe (CC BY 4.0), Adif y RadarDeTrenes se mantienen en la interfaz.
 
+La interfaz está en español e inglés. El selector **ES / EN** de la cabecera cambia el idioma sin recargar. También se puede abrir un enlace directo con `?lang=en` o `?lang=es`. Si no hay parámetro ni elección guardada, se usa el idioma del navegador (`en` si empieza por `en`; en caso contrario, `es`). Los nombres de estaciones, ciudades y códigos oficiales como `AVE`, `C-1` o `MD` no se traducen.
+
 ### Itinerarios y línea de tiempo de 24 horas
 
 1. Abre **Itinerarios · 24 horas** en la barra superior. La sección **Recorridos en curso · Ahora** muestra trenes detectados en la instantánea actual de RadarDeTrenes, con búsqueda, filtro por tipo y puntos opcionales en el mapa. La leyenda distingue puntos azules de AV / LD / MD, puntos verdes de Cercanías y el icono de tren ámbar del tren seleccionado. Su contador representa únicamente los registros recientes que publica la fuente, no todos los trenes existentes. La consulta se actualiza aproximadamente cada 30 s mientras la vista está abierta; si no hay una fuente reciente se muestra `—`, no un cero ficticio. Los trenes pueden aparecer mientras se cargan los horarios o si estos fallan; las paradas solo se añaden al disponer de un cruce válido.
@@ -220,6 +222,7 @@ src/limitations.js                 capa y ficha LTV, validación y estado de fre
 src/cancellations.js               capa Renfe de cancelaciones, consulta y fichas
 src/infrastructure.js              filtros, selección y fichas de elementos OSM
 src/theme.js                       selector claro/oscuro y persistencia
+src/i18n.js                        idioma ES/EN, detección y textos de interfaz
 src/app.js                         cambio de vista, tema y mapa de fondo
 data/espana-osm.json               fragmentos y atributos OSM nacionales, paradas
 data/infraestructura-osm.json      señales, agujas, cruces e hitos OSM

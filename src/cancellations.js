@@ -1,17 +1,20 @@
 // GTFS-RT reported trip cancellations, located at the scheduled ORIGIN only.
 // These are not incident causes or coordinates of an infrastructure failure.
 import { shouldUseLocalApi, markLocalApiMissing } from './host.js?v=26';
+import { t, localeTag, formatLocaleNumber } from './i18n.js';
 
 export const CANCELLATION_POLL_MS=30000;
 const CANCELLATION_WINDOW=24*60*60;
-const CANCELLATION_CLOCK=new Intl.DateTimeFormat('es-ES',{
-  timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',
-});
+function cancellationClock() {
+  return new Intl.DateTimeFormat(localeTag(),{
+    timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',
+  });
+}
 const cancellationEl=id=>document.getElementById(id);
 function cancellationTime(value) {
-  if (!Number.isFinite(value) || value<=0) return 'fecha no indicada';
+  if (!Number.isFinite(value) || value<=0) return t('date.unspecified');
   const date=new Date(value*1000);
-  return Number.isFinite(date.getTime()) ? `${CANCELLATION_CLOCK.format(date)} (Madrid)` : 'fecha no indicada';
+  return Number.isFinite(date.getTime()) ? t('ltv.madrid',{time:cancellationClock().format(date)}) : t('date.unspecified');
 }
 function cancellationNode(tag,text,className='') {
   const node=document.createElement(tag);if(className)node.className=className;node.textContent=text;return node;
@@ -56,15 +59,15 @@ export function cancellationRecordRecent(record,now) {
 }
 export function cancellationPopup(record,payload) {
   const popup=cancellationNode('div','','national-popup infra-popup cancel-popup');
-  popup.append(cancellationNode('small','RENFE · CANCELACIÓN DE UN VIAJE'));
-  popup.append(cancellationNode('strong',`${record.service_name} · salida cancelada`));
-  cancellationRow(popup,'Trayecto previsto',`${record.origin} → ${record.destination}`);
-  cancellationRow(popup,'Salida prevista',cancellationTime(record.planned_departure));
-  cancellationRow(popup,'ID del viaje',record.trip_id);
-  cancellationRow(popup,'Hora del feed Renfe',cancellationTime(payload.header_timestamp));
-  cancellationRow(popup,'Fecha individual del aviso',cancellationTime(record.individual_timestamp));
-  popup.append(cancellationNode('p','El marcador corresponde a la estación de salida del horario, no al punto de una avería o corte. La causa no se proporciona. Un feed reciente no garantiza la fecha de cada aviso.', 'infra-caution'));
-  popup.append(cancellationExternal('Datos de Renfe · GTFS-RT ↗','https://data.renfe.com/dataset/horarios-viaje-alta-velocidad-larga-media-distancia'));
+  popup.append(cancellationNode('small',t('cancel.popupKicker')));
+  popup.append(cancellationNode('strong',t('cancel.departed',{service:record.service_name})));
+  cancellationRow(popup,t('cancel.plannedRoute'),`${record.origin} → ${record.destination}`);
+  cancellationRow(popup,t('cancel.plannedDep'),cancellationTime(record.planned_departure));
+  cancellationRow(popup,t('cancel.tripId'),record.trip_id);
+  cancellationRow(popup,t('cancel.feedTime'),cancellationTime(payload.header_timestamp));
+  cancellationRow(popup,t('cancel.individual'),cancellationTime(record.individual_timestamp));
+  popup.append(cancellationNode('p',t('cancel.popupCaution'), 'infra-caution'));
+  popup.append(cancellationExternal(t('cancel.osmLink'),'https://data.renfe.com/dataset/horarios-viaje-alta-velocidad-larga-media-distancia'));
   return popup;
 }
 
@@ -91,38 +94,36 @@ export function initializeCancellations(map) {
     const list=el('cancelList');list.replaceChildren();
     if (!payload || !['fresh','partial'].includes(freshness)) {
       const staticHost=mode==='static';
-      const status=mode==='loading' ? 'CARGANDO' : staticHost ? 'NO DISPONIBLE AQUÍ' : mode==='offline' ? 'SIN SERVIDOR' : freshness==='stale' ? 'FEED ANTIGUO' : 'SIN DATOS';
+      const status=mode==='loading' ? t('status.loading') : staticHost ? t('cancel.badgeStatic') : mode==='offline' ? t('cancel.badgeOffline') : freshness==='stale' ? t('cancel.badgeStale') : t('cancel.badgeNone');
       el('cancelBadge').textContent=status;el('cancelBadge').className='live-badge offline';el('cancelCount').textContent='—';
-      el('cancelSourceDate').textContent=payload?.header_timestamp ? `Feed Renfe: ${cancellationTime(payload.header_timestamp)}` : 'No hay fecha de feed disponible.';
+      el('cancelSourceDate').textContent=payload?.header_timestamp ? t('cancel.feedDate',{time:cancellationTime(payload.header_timestamp)}) : t('cancel.noFeedDate');
       el('cancelCoverage').textContent=staticHost
-        ? 'Esta publicación estática no consulta el feed de cancelaciones. Arranca servidor.py en local para ver avisos recientes de Renfe.'
-        : mode==='offline' ? 'Las cancelaciones requieren servidor.py; este alojamiento no ejecuta ese servidor.' :
-        freshness==='stale' ? 'El feed está atrasado; no se muestran marcadores.' : 'Fuente no disponible: no se puede conocer el número de cancelaciones.';
-      el('cancelListSummary').textContent='Sin datos disponibles';
-      list.append(cancellationNode('p', staticHost
-        ? 'No se muestra un panel vacío como si no hubiera cancelaciones. Consulta la información oficial de Renfe.'
-        : 'No se puede concluir que no haya cancelaciones. Consulta la información oficial de los operadores.','cancel-list-empty'));
+        ? t('cancel.staticCoverage')
+        : mode==='offline' ? t('cancel.offlineCoverage') :
+        freshness==='stale' ? t('cancel.staleCoverage') : t('cancel.errorCoverage');
+      el('cancelListSummary').textContent=t('cancel.noData');
+      list.append(cancellationNode('p', staticHost ? t('cancel.staticEmpty') : t('cancel.errorEmpty'),'cancel-list-empty'));
       setStaticNotice(staticHost);
       el('cancelRefresh').hidden=staticHost;
       return;
     }
     setStaticNotice(false);
     el('cancelRefresh').hidden=false;
-    el('cancelBadge').textContent=freshness==='partial' ? 'DATOS PARCIALES' : 'FEED RECIENTE';
+    el('cancelBadge').textContent=freshness==='partial' ? t('cancel.badgePartial') : t('cancel.badgeFresh');
     el('cancelBadge').className=`live-badge ${freshness==='partial'?'partial':'fresh'}`;
-    el('cancelCount').textContent=active.length.toLocaleString('es-ES');
-    el('cancelSourceDate').textContent=`Feed Renfe: ${cancellationTime(payload.header_timestamp)} · fecha individual puede no estar disponible`;
+    el('cancelCount').textContent=formatLocaleNumber(active.length);
+    el('cancelSourceDate').textContent=t('cancel.feedPartial',{time:cancellationTime(payload.header_timestamp)});
     const unmatched=Math.max(0,Number(payload.unmatched_trips)||0),ambiguous=Math.max(0,Number(payload.ambiguous_trips)||0);
     const old=Math.max(0,Number(payload.stale_individual_updates)||0)+newlyOld;
     el('cancelCoverage').textContent=freshCoverage(unmatched,ambiguous,freshness,old,missingDates);
-    el('cancelListSummary').textContent=`Ver ${active.length} cancelaciones identificadas`;
-    if(!active.length) list.append(cancellationNode('p','Ninguna cancelación identificable en las próximas 24 h. Esto no significa que no haya incidencias o cancelaciones.','cancel-list-empty'));
+    el('cancelListSummary').textContent=t('cancel.listCount',{n:active.length});
+    if(!active.length) list.append(cancellationNode('p',t('cancel.none'),'cancel-list-empty'));
     for(const record of active) {
       if(record.location) {
         const icon=L.divIcon({className:'cancel-marker',html:'<span class="cancel-pin">×</span>',iconSize:[28,28],iconAnchor:[14,14]});
         const marker=L.marker([record.location.latitude,record.location.longitude],{
-          icon,zIndexOffset:1500,title:`Cancelación Renfe · salida prevista en ${record.origin}`,
-          alt:`Cancelación Renfe en la estación de salida prevista ${record.origin}`,
+          icon,zIndexOffset:1500,title:t('cancel.markerTitle',{origin:record.origin}),
+          alt:t('cancel.markerAlt',{origin:record.origin}),
         }).bindPopup(cancellationPopup(record,payload));
         markerById.set(record.id,marker);if(enabled())marker.addTo(layer);
         const button=cancellationNode('button',`${record.service_name} · ${record.origin} → ${record.destination} · ${cancellationTime(record.planned_departure)}`,'ltv-list-button');button.type='button';
@@ -133,7 +134,7 @@ export function initializeCancellations(map) {
           if(window.matchMedia('(max-width:650px)').matches)el('nationalMap').scrollIntoView({behavior:'smooth',block:'center'});
         });list.append(button);
       } else {
-        list.append(cancellationNode('p',`${record.service_name} · ${record.origin} → ${record.destination} · ${cancellationTime(record.planned_departure)} · sin coordenadas válidas de origen.`,'cancel-list-empty'));
+        list.append(cancellationNode('p',t('cancel.noCoords',{service:record.service_name,origin:record.origin,destination:record.destination,time:cancellationTime(record.planned_departure)}),'cancel-list-empty'));
       }
     }
   }
@@ -147,7 +148,7 @@ export function initializeCancellations(map) {
       const response=await fetch('./api/cancelaciones-av',{cache:'no-store',signal:controller.signal});
       if(response.status===404){markLocalApiMissing();payload=null;mode='static';return;}
       if(!response.ok)throw new Error(`HTTP ${response.status}`);
-      const data=await response.json();if(!validCancellationPayload(data))throw new Error('Feed no válido');
+      const data=await response.json();if(!validCancellationPayload(data))throw new Error(t('cancel.invalid'));
       // Count the entire request duration against freshness; never extend it
       // by assuming a delayed response was generated at arrival time.
       payload=data;receivedAt=lastAttemptAt;mode='server';
@@ -162,15 +163,16 @@ export function initializeCancellations(map) {
     if(!document.hidden&&!el('nationalView').hidden&&performance.now()-lastAttemptAt>=CANCELLATION_POLL_MS)refresh();
   });
   refresh();
+  window.addEventListener?.('vialab:langchange',()=>{lastKey='';render();});
   return {show(){if(!lastAttemptAt||performance.now()-lastAttemptAt>=CANCELLATION_POLL_MS)refresh();else render();}};
 }
 function freshCoverage(unmatched,ambiguous,status,old,missingDates) {
   const excluded=[];
-  if(ambiguous)excluded.push(`${ambiguous} aviso(s) con fecha o viaje ambiguo`);
-  if(unmatched)excluded.push(`${unmatched} viaje(s) sin identificar en GTFS`);
-  if(old)excluded.push(`${old} aviso(s) con fecha individual antigua o futura`);
-  const omitted=excluded.length ? `${excluded.join(' · ')} no situados. ` : '';
-  const unknown=missingDates ? `${missingDates} mostrado(s) sin fecha individual. ` : '';
-  return omitted+unknown+(!omitted&&!unknown&&status==='partial'?'El feed es parcial. ':'')+
-    'Solo cancelaciones Renfe identificadas; no es un diagnóstico completo de la red.';
+  if(ambiguous)excluded.push(t('cancel.ambiguous',{n:ambiguous}));
+  if(unmatched)excluded.push(t('cancel.unmatched',{n:unmatched}));
+  if(old)excluded.push(t('cancel.old',{n:old}));
+  const omitted=excluded.length ? t('cancel.notLocated',{list:excluded.join(' · ')}) : '';
+  const unknown=missingDates ? t('cancel.missingDates',{n:missingDates}) : '';
+  return omitted+unknown+(!omitted&&!unknown&&status==='partial'?t('cancel.partialFeed'):'')+
+    t('cancel.scope');
 }

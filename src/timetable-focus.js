@@ -5,6 +5,7 @@
 import { isTimetableBoardValueFresh } from './timetable.js?v=16';
 import { stationNamesMatch } from './timetable-follow.js';
 import { corridorFeatures, preferCorridorGroups } from './route-track.js?v=27';
+import { t, basisLabel } from './i18n.js';
 
 const SNAP_STATION_METERS = 2500;
 const SNAP_GPS_METERS = 1800;
@@ -258,10 +259,10 @@ export function focusRouteLatLngs(path) {
 }
 
 export function focusPathSourceLabel(path) {
-  if (path?.source === 'osm') return 'vía OSM';
-  if (path?.source === 'mixed') return 'vía OSM con tramos unidos por la cuerda entre estaciones';
-  if (path?.source === 'chord') return 'cuerda entre estaciones; no hay vía OSM continua';
-  return 'sin trazado';
+  if (path?.source === 'osm') return t('focus.pathOsm');
+  if (path?.source === 'mixed') return t('focus.pathMixed');
+  if (path?.source === 'chord') return t('focus.pathChord');
+  return t('focus.pathNone');
 }
 
 function liveBoardValue(boardValues, index, kind, now) {
@@ -278,7 +279,7 @@ export function focusJourneyStops(journey, boardValues, now = Date.now()) {
     const liveDeparture = liveBoardValue(boardValues, index, 'departures', now);
     return {
       index,
-      name: visit.station?.name || `Parada ${index + 1}`,
+      name: visit.station?.name || t('focus.stopN', { n: index + 1 }),
       code: visit.station?.code || '',
       latitude: visit.station?.latitude,
       longitude: visit.station?.longitude,
@@ -296,7 +297,7 @@ export function focusLineStops(line) {
   const visits = line?.spine?.visits || [];
   return visits.map((visit, index) => ({
     index,
-    name: visit.station?.name || `Parada ${index + 1}`,
+    name: visit.station?.name || t('focus.stopN', { n: index + 1 }),
     code: visit.station?.code || '',
     latitude: visit.station?.latitude,
     longitude: visit.station?.longitude,
@@ -312,7 +313,7 @@ export function focusLineStops(line) {
 
 export function formatFocusMinutes(ms) {
   if (!Number.isFinite(ms)) return '—';
-  if (ms < 0) return 'hora ya pasada';
+  if (ms < 0) return t('focus.past');
   const minutes = Math.round(ms / 60000);
   if (minutes < 1) return '<1 min';
   return `${minutes} min`;
@@ -389,8 +390,8 @@ export function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
       snapped: onTrack,
       snapMeters: snapped.distance,
       sourceLabel: onTrack
-        ? `Posición GPS publicada por RadarDeTrenes, proyectada sobre la ${focusPathSourceLabel(path)}.`
-        : 'Posición GPS publicada por RadarDeTrenes. Queda fuera de la vía dibujada; no se desplaza el punto observado.',
+        ? t('focus.gpsSnapped', { path: focusPathSourceLabel(path) })
+        : t('focus.gpsOff'),
     };
   }
   if (gps) {
@@ -400,11 +401,11 @@ export function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
       basis: 'gps',
       snapped: false,
       snapMeters: Infinity,
-      sourceLabel: 'Posición GPS publicada por RadarDeTrenes.',
+      sourceLabel: t('focus.gps'),
     };
   }
   if (!path?.points?.length || !progress || progress.status === 'unknown') {
-    return { point: null, gps: null, basis: 'none', snapped: false, snapMeters: Infinity, sourceLabel: 'Sin posición observada ni estimación de avance.' };
+    return { point: null, gps: null, basis: 'none', snapped: false, snapMeters: Infinity, sourceLabel: t('focus.noPosition') };
   }
   const fromAlong = path.stopAlong?.[progress.fromIndex] ?? 0;
   const toAlong = path.stopAlong?.[progress.toIndex] ?? path.length;
@@ -418,8 +419,8 @@ export function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
     snapped: true,
     snapMeters: 0,
     sourceLabel: usedBoard
-      ? `Posición estimada según las horas del tablón actual, siguiendo la ${focusPathSourceLabel(path)}. El tablón no es un GPS.`
-      : `Posición estimada según el horario publicado, siguiendo la ${focusPathSourceLabel(path)}. El horario no demuestra que el tren haya pasado.`,
+      ? t('focus.estBoard', { path: focusPathSourceLabel(path) })
+      : t('focus.estPlan', { path: focusPathSourceLabel(path) }),
   };
 }
 
@@ -431,11 +432,11 @@ export function focusNextStopSummary({ stops, progress, vehicle, now = Date.now(
       remainingMs: null,
       basis: 'publicada',
       observed: true,
-      label: `Próxima parada: ${vehicle.next_station} · próxima publicada`,
+      label: t('focus.nextPublished', { station: vehicle.next_station }),
     };
   }
   if (vehicle && !stops?.length) {
-    return { name: '', index: -1, remainingMs: null, basis: '', observed: true, label: 'Tren detectado sin paradas asociadas. No se inventan horarios.' };
+    return { name: '', index: -1, remainingMs: null, basis: '', observed: true, label: t('focus.noStopsTrain') };
   }
   if (vehicle?.next_station && stops?.length) {
     const index = stops.findIndex(stop => stationNamesMatch(stop.name, vehicle.next_station));
@@ -450,10 +451,10 @@ export function focusNextStopSummary({ stops, progress, vehicle, now = Date.now(
         basis,
         observed: true,
         label: Number.isFinite(remaining) && remaining >= 0
-          ? `Próxima parada: ${stop.name} · en ~${formatFocusMinutes(remaining)} · ${basis} · próxima publicada`
+          ? t('focus.nextEta', { station: stop.name, eta: formatFocusMinutes(remaining), basis: basisLabel(basis) })
           : Number.isFinite(remaining)
-            ? `Próxima parada: ${stop.name} · ${basis} ya pasada · próxima publicada`
-            : `Próxima parada: ${stop.name} · próxima publicada`,
+            ? t('focus.nextPast', { station: stop.name, basis: basisLabel(basis) })
+            : t('focus.nextPublished', { station: stop.name }),
       };
     }
     return {
@@ -462,18 +463,18 @@ export function focusNextStopSummary({ stops, progress, vehicle, now = Date.now(
       remainingMs: null,
       basis: 'publicada',
       observed: true,
-      label: `Próxima parada: ${vehicle.next_station} · próxima publicada`,
+      label: t('focus.nextPublished', { station: vehicle.next_station }),
     };
   }
   if (!progress || progress.status === 'unknown' || !stops?.length) {
-    return { name: '', index: -1, remainingMs: null, basis: '', observed: false, label: 'Sin tren seleccionado: se muestran las paradas de la línea y el estimado entre ellas.' };
+    return { name: '', index: -1, remainingMs: null, basis: '', observed: false, label: t('focus.lineOnly') };
   }
   if (progress.status === 'after') {
-    return { name: stops.at(-1).name, index: stops.length - 1, remainingMs: 0, basis: stops.at(-1).arrivalBasis, observed: false, label: `Llegada ${stops.at(-1).arrivalBasis} a ${stops.at(-1).name} ya alcanzada según el horario o el tablón.` };
+    return { name: stops.at(-1).name, index: stops.length - 1, remainingMs: 0, basis: stops.at(-1).arrivalBasis, observed: false, label: t('focus.arrived', { basis: basisLabel(stops.at(-1).arrivalBasis), station: stops.at(-1).name }) };
   }
   const next = stops[progress.nextIndex] || stops[0];
   const remaining = progress.remainingMs;
-  const prefix = progress.status === 'before' ? 'Salida' : progress.status === 'dwell' ? 'Siguiente parada' : 'Próxima parada';
+  const prefix = progress.status === 'before' ? t('focus.prefixDepart') : progress.status === 'dwell' ? t('focus.prefixNext') : t('focus.prefixUpcoming');
   const target = progress.status === 'dwell' ? next : (progress.status === 'before' ? stops[0] : next);
   return {
     name: target.name,
@@ -481,7 +482,7 @@ export function focusNextStopSummary({ stops, progress, vehicle, now = Date.now(
     remainingMs: remaining,
     basis: target.arrivalBasis || 'programada',
     observed: false,
-    label: `${prefix}: ${target.name} · en ~${formatFocusMinutes(remaining)} · ${target.arrivalBasis || 'programada'}`,
+    label: t('focus.progress', { prefix, station: target.name, eta: formatFocusMinutes(remaining), basis: basisLabel(target.arrivalBasis || 'programada') }),
   };
 }
 

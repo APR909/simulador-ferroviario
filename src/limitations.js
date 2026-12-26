@@ -2,31 +2,36 @@
 // disruption alerts, physical railway signals, or simulator instructions.
 import { shouldUseLocalApi, markLocalApiMissing } from './host.js';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
+import { t, localeTag, formatLocaleNumber } from './i18n.js';
 
 export const LTV_POLL_MS = 300000;
 const LTV_PAGE = 'https://www.arcgis.com/home/item.html?id=5e62ef71f0614bb3b007df238607e8bf';
 const LTV_VIEWER = 'https://ltv-adif.hub.arcgis.com/';
 const LTV_ATTRIBUTION = '© Administrador de infraestructuras ferroviarias';
-const LTV_CLOCK = new Intl.DateTimeFormat('es-ES', {
-  timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',
-});
-const LTV_DAY = new Intl.DateTimeFormat('es-ES', {timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit'});
+function ltvClock() {
+  return new Intl.DateTimeFormat(localeTag(), {
+    timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',
+  });
+}
+function ltvDayFormat() {
+  return new Intl.DateTimeFormat(localeTag(), {timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit'});
+}
 
 export function ltvDisplayTime(value) {
-  if (!Number.isFinite(value) || value<=0) return 'fecha desconocida';
+  if (!Number.isFinite(value) || value<=0) return t('date.unknown');
   const date=new Date(value*1000);
-  return Number.isFinite(date.getTime()) ? `${LTV_CLOCK.format(date)} (Madrid)` : 'fecha desconocida';
+  return Number.isFinite(date.getTime()) ? t('ltv.madrid',{time:ltvClock().format(date)}) : t('date.unknown');
 }
 function ltvDay(value) {
-  if (!Number.isFinite(value) || value<=0) return 'fecha desconocida';
+  if (!Number.isFinite(value) || value<=0) return t('date.unknown');
   const date=new Date(value*1000);
-  return Number.isFinite(date.getTime()) ? LTV_DAY.format(date) : 'fecha desconocida';
+  return Number.isFinite(date.getTime()) ? ltvDayFormat().format(date) : t('date.unknown');
 }
 function ltvNumber(value) {
-  return Number.isFinite(value) ? value.toLocaleString('es-ES',{minimumFractionDigits:3,maximumFractionDigits:3}) : 'no indicado';
+  return Number.isFinite(value) ? formatLocaleNumber(value,{minimumFractionDigits:3,maximumFractionDigits:3}) : t('value.unspecified');
 }
 function ltvSpeed(value) {
-  return Number.isFinite(value) ? `${value.toLocaleString('es-ES')} km/h` : 'velocidad no indicada';
+  return Number.isFinite(value) ? `${formatLocaleNumber(value)} km/h` : t('speed.unspecified');
 }
 function ltvValidRecord(record, needsPoint) {
   if (!record || typeof record.id!=='string' || !record.id || typeof record.line_code!=='string') return false;
@@ -70,21 +75,21 @@ function ltvExternalLink(label,url) {
 
 export function ltvPopup(record,payload,mode,freshness) {
   const popup=document.createElement('div'); popup.className='national-popup infra-popup ltv-popup';
-  popup.append(ltvElement('small','LTV · REFERENCIA PUBLICADA POR ADIF'));
-  popup.append(ltvElement('strong',`Línea ${record.line_code || 'sin código'} · ${ltvSpeed(record.speed_kmh)}`));
-  if (record.line_name) ltvRow(popup,'Línea',record.line_name);
-  ltvRow(popup,'PK inicial → final',`${ltvNumber(record.pk_start)} → ${ltvNumber(record.pk_end)}`);
-  if (record.tracks) ltvRow(popup,'Vías según Adif',record.tracks);
-  if (record.from || record.to) ltvRow(popup,'Dependencias',`${record.from || '—'} → ${record.to || '—'}`);
-  if (Number.isFinite(record.ltv_id)) ltvRow(popup,'ID LTV',record.ltv_id);
-  ltvRow(popup,'Última edición de datos Adif',ltvDisplayTime(payload.source_edited_at));
-  ltvRow(popup,'Fecha del archivo de Adif',ltvDisplayTime(payload.file_effective_at));
-  const ageText=mode!=='server' ? 'Instantánea guardada o última consulta fallida. No confirma el estado actual.'
-    : freshness==='stale' ? 'Datos antiguos. La situación actual puede haber cambiado.'
-    : freshness==='unknown' ? 'No se puede comprobar la fecha de la fuente. Vigencia desconocida.'
-    : 'Dato de publicación reciente; no confirma el estado operativo al minuto.';
-  popup.append(ltvElement('p',`${ageText} El punto es una referencia geográfica de Adif, no una señal física ni necesariamente el inicio o fin del tramo. Una LTV no es por sí sola una avería o un corte.`, 'infra-caution'));
-  popup.append(ltvExternalLink('Abrir el visor oficial de Adif ↗',LTV_VIEWER));
+  popup.append(ltvElement('small',t('ltv.popupKicker')));
+  popup.append(ltvElement('strong',t('ltv.lineSpeed',{line:record.line_code || t('ltv.noCode'),speed:ltvSpeed(record.speed_kmh)})));
+  if (record.line_name) ltvRow(popup,t('ltv.line'),record.line_name);
+  ltvRow(popup,t('ltv.pkRange'),`${ltvNumber(record.pk_start)} → ${ltvNumber(record.pk_end)}`);
+  if (record.tracks) ltvRow(popup,t('ltv.tracks'),record.tracks);
+  if (record.from || record.to) ltvRow(popup,t('ltv.deps'),`${record.from || '—'} → ${record.to || '—'}`);
+  if (Number.isFinite(record.ltv_id)) ltvRow(popup,t('ltv.id'),record.ltv_id);
+  ltvRow(popup,t('ltv.lastEdit'),ltvDisplayTime(payload.source_edited_at));
+  ltvRow(popup,t('ltv.fileDate'),ltvDisplayTime(payload.file_effective_at));
+  const ageText=mode!=='server' ? t('ltv.ageBundled')
+    : freshness==='stale' ? t('ltv.ageStale')
+    : freshness==='unknown' ? t('ltv.ageUnknown')
+    : t('ltv.ageRecent');
+  popup.append(ltvElement('p',t('ltv.popupCaution',{age:ageText}), 'infra-caution'));
+  popup.append(ltvExternalLink(t('ltv.openViewer'),LTV_VIEWER));
   popup.append(ltvElement('p',LTV_ATTRIBUTION));
   return popup;
 }
@@ -124,8 +129,8 @@ export function initializeLimitations(map) {
       const marker=L.marker([cluster.lat,cluster.lon],{
         icon:clusterIcon(cluster.count,'ltv'),
         zIndexOffset:1100,
-        title:`${cluster.count} limitaciones Adif agrupadas · amplía para verlas`,
-        alt:`${cluster.count} referencias LTV agrupadas`,
+        title:t('ltv.clusterTitle',{n:cluster.count}),
+        alt:t('ltv.clusterAlt',{n:cluster.count}),
         keyboard:true,
       });
       marker.on('click',()=>map.setView([cluster.lat,cluster.lon], Math.min(map.getZoom()+2, 12), {animate:false}));
@@ -136,11 +141,11 @@ export function initializeLimitations(map) {
   const clockNow=()=>mode==='server' && snapshot ? snapshot.generated_at+Math.max(0,(performance.now()-receivedAt)/1000) : Date.now()/1000;
   const networkCapable=()=>/^https?:$/.test(window.location.protocol);
   const badge=(freshness)=>{
-    if (!snapshot) return ['SIN DATOS','offline'];
-    if (freshness==='stale') return ['DATO ANTIGUO','offline'];
-    if (freshness==='unknown') return ['FECHA DESCONOCIDA','offline'];
-    if (mode!=='server') return ['INSTANTÁNEA','offline'];
-    return ['PUBLICACIÓN RECIENTE','partial'];
+    if (!snapshot) return [t('ltv.badgeNone'),'offline'];
+    if (freshness==='stale') return [t('ltv.badgeStale'),'offline'];
+    if (freshness==='unknown') return [t('ltv.badgeUnknown'),'offline'];
+    if (mode!=='server') return [t('ltv.badgeSnapshot'),'offline'];
+    return [t('ltv.badgeRecent'),'partial'];
   };
 
   function render() {
@@ -152,43 +157,43 @@ export function initializeLimitations(map) {
     const list=el('ltvList'),unlocatedList=el('ltvUnlocatedList');
     list.replaceChildren();unlocatedList.replaceChildren();
     if (!snapshot) {
-      el('ltvBadge').textContent=mode==='loading' ? 'CARGANDO' : 'SIN DATOS';
+      el('ltvBadge').textContent=mode==='loading' ? t('status.loading') : t('ltv.badgeNone');
       el('ltvBadge').className='live-badge offline';
       el('ltvCount').textContent='—';
-      el('ltvSourceDate').textContent='No se ha podido consultar la fuente.';
-      el('ltvFileDate').textContent='No hay fecha de archivo disponible.';
-      el('ltvQueryDate').textContent=mode==='loading' ? 'Cargando…' : 'Sin instantánea; consulta el visor oficial.';
-      el('ltvMapStatus').textContent='LTV ADIF · SIN DATOS';
+      el('ltvSourceDate').textContent=t('ltv.sourceFail');
+      el('ltvFileDate').textContent=t('ltv.noFileDate');
+      el('ltvQueryDate').textContent=mode==='loading' ? t('ltv.loading') : t('ltv.noSnapshot');
+      el('ltvMapStatus').textContent=t('ltv.mapNone');
       el('ltvMapStatus').className='ltv-map-status warning';
-      el('ltvListSummary').textContent='Sin registros disponibles';
-      el('ltvUnlocatedSummary').textContent='Sin registros disponibles';
-      el('ltvCoverage').textContent='No se puede conocer el número de limitaciones.';
+      el('ltvListSummary').textContent=t('ltv.noRecords');
+      el('ltvUnlocatedSummary').textContent=t('ltv.noRecords');
+      el('ltvCoverage').textContent=t('ltv.unknownCount');
       clusterLayer.clearLayers();
       return;
     }
     const freshness=ltvFreshness(snapshot,clockNow());
     const [text,style]=badge(freshness);
     el('ltvBadge').textContent=text;el('ltvBadge').className=`live-badge ${style}`;
-    el('ltvCount').textContent=snapshot.records.length.toLocaleString('es-ES');
-    el('ltvSourceDate').textContent=`Última edición Adif: ${ltvDisplayTime(snapshot.source_edited_at)}`;
-    el('ltvFileDate').textContent=`Archivo Adif: ${ltvDisplayTime(snapshot.file_effective_at)}`;
-    const sourceLabel=mode==='server' ? 'Consulta al servidor' : mode==='bundled' ? 'Instantánea incluida' : 'Última consulta fallida; se conserva la instantánea';
-    el('ltvQueryDate').textContent=`${sourceLabel}: ${ltvDisplayTime(snapshot.fetched_at)}`;
+    el('ltvCount').textContent=formatLocaleNumber(snapshot.records.length);
+    el('ltvSourceDate').textContent=t('ltv.lastEditShort',{time:ltvDisplayTime(snapshot.source_edited_at)});
+    el('ltvFileDate').textContent=t('ltv.fileShort',{time:ltvDisplayTime(snapshot.file_effective_at)});
+    const sourceLabel=mode==='server' ? t('ltv.queryServer') : mode==='bundled' ? t('ltv.queryBundled') : t('ltv.queryFailed');
+    el('ltvQueryDate').textContent=t('ltv.queryLine',{source:sourceLabel,time:ltvDisplayTime(snapshot.fetched_at)});
     el('ltvMapStatus').textContent=enabled()
-      ? `LTV ADIF · ${ltvDay(snapshot.source_edited_at)} · ${freshness==='stale' ? 'DATO ANTIGUO · NO ES EL ESTADO ACTUAL' : mode!=='server' ? 'INSTANTÁNEA' : freshness==='unknown' ? 'FECHA DESCONOCIDA' : 'NO ES AVISO EN DIRECTO'}`
-      : 'LTV ADIF · CAPA OCULTA';
+      ? (freshness==='stale' ? t('ltv.mapStale',{day:ltvDay(snapshot.source_edited_at)}) : mode!=='server' ? t('ltv.mapSnapshot',{day:ltvDay(snapshot.source_edited_at)}) : freshness==='unknown' ? t('ltv.mapUnknown',{day:ltvDay(snapshot.source_edited_at)}) : t('ltv.mapLive',{day:ltvDay(snapshot.source_edited_at)}))
+      : t('ltv.mapHidden');
     el('ltvMapStatus').className='ltv-map-status warning';
     const unknown=Math.max(0,Number(snapshot.unknown_classification)||0);
-    el('ltvCoverage').textContent=`${freshness==='stale' ? 'Instantánea antigua: no describe el estado actual. ' : ''}${snapshot.unlocated.length} sin geometría AV identificada${unknown ? ` · ${unknown} sin PK clasificable` : ''}. Clasificación por código y PK en catálogo Adif (${ltvDisplayTime(snapshot.catalog_edited_at)}).`;
-    el('ltvListSummary').textContent=`Ver ${snapshot.records.length} referencias localizadas`;
-    el('ltvUnlocatedSummary').textContent=`Ver ${snapshot.unlocated.length} sin geometría`;
+    el('ltvCoverage').textContent=t('ltv.coverageLine',{stale:freshness==='stale' ? t('ltv.coverageStale') : '',unlocated:snapshot.unlocated.length,unknown:unknown ? t('ltv.unknownPk',{n:unknown}) : '',catalog:ltvDisplayTime(snapshot.catalog_edited_at)});
+    el('ltvListSummary').textContent=t('ltv.listCount',{n:snapshot.records.length});
+    el('ltvUnlocatedSummary').textContent=t('ltv.unlocatedCount',{n:snapshot.unlocated.length});
     for (const record of snapshot.records) {
       // The icon markup contains only a validated number, never remote text.
       const speed=Number.isFinite(record.speed_kmh) && record.speed_kmh>=0 && record.speed_kmh<=500 ? String(Math.round(record.speed_kmh)) : '?';
       const icon=L.divIcon({className:'ltv-marker',html:`<span class="ltv-pin">${speed}</span>`,iconSize:[28,28],iconAnchor:[14,14]});
       const marker=L.marker([record.location.latitude,record.location.longitude],{
-        icon,zIndexOffset:1000,title:`LTV Adif ${record.line_code} · ${ltvSpeed(record.speed_kmh)} · vigencia no confirmada`,
-        alt:`Referencia LTV Adif en línea ${record.line_code}, vigencia no confirmada`,
+        icon,zIndexOffset:1000,title:t('ltv.markerTitle',{line:record.line_code,speed:ltvSpeed(record.speed_kmh)}),
+        alt:t('ltv.markerAlt',{line:record.line_code}),
       }).bindPopup(ltvPopup(record,snapshot,mode,freshness));
       markerById.set(record.id,marker);
       if (enabled()) marker.addTo(layer);
@@ -197,7 +202,7 @@ export function initializeLimitations(map) {
     for (const record of snapshot.records) {
       const marker=markerById.get(record.id);
       if (!marker) continue;
-      const button=ltvElement('button',`Línea ${record.line_code} · PK ${ltvNumber(record.pk_start)} · ${ltvSpeed(record.speed_kmh)}`,'ltv-list-button');
+      const button=ltvElement('button',t('ltv.listItem',{line:record.line_code,pk:ltvNumber(record.pk_start),speed:ltvSpeed(record.speed_kmh)}),'ltv-list-button');
       button.type='button'; button.addEventListener('click',()=>{
         el('ltvToggle').checked=true;
         // Recreate only if the layer was hidden; preserve correct popup content.
@@ -210,10 +215,10 @@ export function initializeLimitations(map) {
       list.append(button);
     }
     for (const record of snapshot.unlocated) {
-      const item=ltvElement('li',`Línea ${record.line_code || '—'} · PK ${ltvNumber(record.pk_start)} → ${ltvNumber(record.pk_end)} · ${ltvSpeed(record.speed_kmh)}. Sin geometría.`);
+      const item=ltvElement('li',t('ltv.unlocatedItem',{line:record.line_code || '—',start:ltvNumber(record.pk_start),end:ltvNumber(record.pk_end),speed:ltvSpeed(record.speed_kmh)}));
       unlocatedList.append(item);
     }
-    if (!snapshot.unlocated.length) unlocatedList.append(ltvElement('li','No hay registros AV sin geometría en esta consulta; no significa que la red esté libre de incidencias.'));
+    if (!snapshot.unlocated.length) unlocatedList.append(ltvElement('li',t('ltv.unlocatedEmpty')));
   }
 
   async function refresh() {
@@ -228,7 +233,7 @@ export function initializeLimitations(map) {
       if (response.status===404) {markLocalApiMissing();mode=snapshot ? 'bundled' : 'offline';return;}
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload=await response.json();
-      if (!validLtvSnapshot(payload)) throw new Error('Fuente no disponible o respuesta no válida');
+      if (!validLtvSnapshot(payload)) throw new Error(t('ltv.invalid'));
       snapshot=payload;mode='server';receivedAt=lastAttemptAt;
     } catch (_) { mode=snapshot ? (shouldUseLocalApi() ? 'offline' : 'bundled') : 'error'; }
     finally {clearTimeout(timeout);busy=false;el('ltvRefresh').disabled=false;render();}
@@ -246,12 +251,13 @@ export function initializeLimitations(map) {
     try {
       const embedded=window.RAIL_LTV_SAMPLE;
       const response=embedded ? null : await fetch('./data/limitaciones-adif.json');
-      if (response && !response.ok) throw new Error('Instantánea no disponible');
+      if (response && !response.ok) throw new Error(t('ltv.snapshotMissing'));
       const data=embedded || await response.json();
-      if (!validLtvSnapshot(data)) throw new Error('Instantánea no válida');
+      if (!validLtvSnapshot(data)) throw new Error(t('ltv.snapshotInvalid'));
       snapshot=data;mode='bundled';render();
     } catch (_) {mode='error';render();}
     await refresh();
   })();
+  window.addEventListener?.('vialab:langchange',()=>{ lastRenderKey=''; render(); });
   return {show(){ if (mode==='loading') return; if (!lastAttemptAt || performance.now()-lastAttemptAt>=LTV_POLL_MS) refresh(); else render(); }};
 }

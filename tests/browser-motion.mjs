@@ -44,7 +44,7 @@ try {
     const cc=[{id:'cc-fixture',label:'C-FIXTURE',latitude:41,longitude:-4,observed_at:initial,time_basis:'vehicle'}];
     return route.fulfill({json:response('espana',ld,cc)});
   });
-  await p.goto(baseUrl+'/',{waitUntil:'domcontentloaded'});await nationalReady(p);
+  await p.goto(baseUrl+'/?lang=es',{waitUntil:'domcontentloaded'});await nationalReady(p);
   await p.waitForFunction(()=>document.querySelector('#nationalAVCount')?.textContent==='2');
   assert.equal(await p.locator('.national-marker').count(),2);
   assert.match(await p.locator('#nationalAVStatus').innerText(),/RadarDeTrenes/);
@@ -68,11 +68,11 @@ try {
   await p.close();console.log('España: animación, filtro, atribución, conflicto y caducidad OK');
 
   const reduced=await page({reducedMotion:'reduce'});await reduced.route('**/api/trenes**',route=>route.fulfill({json:response('espana',[])}));
-  await reduced.goto(baseUrl+'/',{waitUntil:'domcontentloaded'});await nationalReady(reduced);assert.equal(await reduced.locator('#nationalAnimate').isChecked(),false);
+  await reduced.goto(baseUrl+'/?lang=es',{waitUntil:'domcontentloaded'});await nationalReady(reduced);assert.equal(await reduced.locator('#nationalAnimate').isChecked(),false);
   await reduced.close();
 
   const mobile=await page({viewport:{width:390,height:844}});await mobile.route('**/api/trenes**',route=>route.fulfill({json:response('espana',[])}));
-  await mobile.goto(baseUrl+'/',{waitUntil:'domcontentloaded'});await nationalReady(mobile);
+  await mobile.goto(baseUrl+'/?lang=es',{waitUntil:'domcontentloaded'});await nationalReady(mobile);
   const widths=await mobile.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);assert.ok(widths[1]<=widths[0]+1);
   assert.equal(await mobile.locator('#showSevilla').count(),0);
   await mobile.locator('#showTimetable').click();
@@ -82,7 +82,7 @@ try {
   console.log('Movimiento reducido y móvil OK');
 
   const standalone=await page({viewport:{width:1280,height:820}});await standalone.context().setOffline(true);
-  await standalone.goto(pathToFileURL(resolve('simulador.html')).href,{waitUntil:'domcontentloaded'});await nationalReady(standalone);
+  await standalone.goto(pathToFileURL(resolve('simulador.html')).href+'?lang=es',{waitUntil:'domcontentloaded'});await nationalReady(standalone);
   await standalone.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS');
   assert.equal(await standalone.locator('.national-marker').count(),0);assert.match(await standalone.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
   await standalone.locator('#showTimetable').click();
@@ -92,7 +92,7 @@ try {
 
   const isolated=await page({viewport:{width:1200,height:800}});
   await isolated.route('**/api/**',route=>route.abort());
-  await isolated.setContent(`<iframe title="demo" sandbox="allow-scripts" src="${baseUrl}/simulador.html" style="width:1100px;height:750px"></iframe>`);
+  await isolated.setContent(`<iframe title="demo" sandbox="allow-scripts" src="${baseUrl}/simulador.html?lang=es" style="width:1100px;height:750px"></iframe>`);
   const frame=await (await isolated.$('iframe')).contentFrame();await nationalReady(frame);
   await frame.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS',null,{timeout:30000});
   assert.match(await frame.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);

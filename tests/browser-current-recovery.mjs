@@ -44,7 +44,7 @@ try {
   await page.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',async route=>{
     const current=await page.evaluate(()=>Date.now());return route.fulfill({json:{updatedAt:current,arrivals:[],departures:[]}});
   });
-  await page.goto(base+'/#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
+  await page.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
   await page.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   await page.locator('#timetableCurrentCount').filter({hasText:'2 / 2'}).waitFor({timeout:15000});
   // Freeze after startup so wall/monotonic time cannot race asynchronous route

@@ -7,6 +7,7 @@ import { initializeCancellations } from './cancellations.js?v=26';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
 import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
+import { t, localeTag, formatLocaleNumber } from './i18n.js';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
@@ -22,14 +23,16 @@ function nationalCurrentStyle(key) {
   return {...NATIONAL_STYLE[key], color:document.documentElement.dataset.theme==='dark' ? NATIONAL_DARK_COLORS[key] : NATIONAL_STYLE[key].color};
 }
 const NATIONAL_REGIONS = {
-  peninsula:{label:'Península y Baleares',bounds:[[35.05,-9.80],[44.20,4.60]]},
-  canarias:{label:'Canarias',bounds:[[27.52,-18.35],[29.70,-13.05]]},
-  toda:{label:'Toda España',bounds:[[27.45,-18.50],[44.25,4.65]]},
+  peninsula:{labelKey:'region.peninsulaLabel',bounds:[[35.05,-9.80],[44.20,4.60]]},
+  canarias:{labelKey:'region.canarias',bounds:[[27.52,-18.35],[29.70,-13.05]]},
+  toda:{labelKey:'region.toda',bounds:[[27.45,-18.50],[44.25,4.65]]},
 };
 const nationalEl = id => document.getElementById(id);
-const nationalClock = new Intl.DateTimeFormat('es-ES', {
-  timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',
-});
+function nationalClock() {
+  return new Intl.DateTimeFormat(localeTag(), {
+    timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',
+  });
+}
 
 export function isRecognizedExpress(serviceName) {
   return isExpressService(serviceName);
@@ -45,23 +48,23 @@ export function selectNationalVehicles(summary, options) {
 }
 
 function nationalDisplayTime(value) {
-  if (!Number.isFinite(value) || value<=0) return 'hora desconocida';
+  if (!Number.isFinite(value) || value<=0) return t('time.unknown');
   const d=new Date(value*1000);
-  return Number.isFinite(d.getTime()) ? nationalClock.format(d) : 'hora desconocida';
+  return Number.isFinite(d.getTime()) ? nationalClock().format(d) : t('time.unknown');
 }
 function nationalFeedStatus(feed) {
-  if (feed.status==='stale') return `Dato atrasado · ${nationalDisplayTime(feed.header_timestamp)} · no se muestra`;
-  if (feed.status==='error') return 'Fuente no disponible';
+  if (feed.status==='stale') return t('feed.stale',{time:nationalDisplayTime(feed.header_timestamp)});
+  if (feed.status==='error') return t('feed.unavailable');
   const notes=[];
-  if (feed.excluded_stale) notes.push(`${feed.excluded_stale} antigua(s) excluida(s)`);
-  if (feed.excluded_ambiguous) notes.push(`${feed.excluded_ambiguous} ambigua(s) excluida(s)`);
-  if (feed.excluded_reported_stale) notes.push(`${feed.excluded_reported_stale} marcada(s) como antiguas por RadarDeTrenes`);
-  if (feed.feed_time_fallback) notes.push(`${feed.feed_time_fallback} sin hora GPS individual verificada`);
-  if (feed.excluded_invalid) notes.push(`${feed.excluded_invalid} registro(s) no válido(s)`);
-  const prefix=feed.source_provider==='radar' ? 'RadarDeTrenes · Renfe' : 'Feed';
+  if (feed.excluded_stale) notes.push(t('feed.excludedStale',{n:feed.excluded_stale}));
+  if (feed.excluded_ambiguous) notes.push(t('feed.excludedAmbiguous',{n:feed.excluded_ambiguous}));
+  if (feed.excluded_reported_stale) notes.push(t('feed.excludedReported',{n:feed.excluded_reported_stale}));
+  if (feed.feed_time_fallback) notes.push(t('feed.noGps',{n:feed.feed_time_fallback}));
+  if (feed.excluded_invalid) notes.push(t('feed.excludedInvalid',{n:feed.excluded_invalid}));
+  const prefix=feed.source_provider==='radar' ? t('feed.radarPrefix') : t('feed.prefix');
   if (feed.source_provider==='radar') {
-    if(feed.access_mode==='browser')notes.push('consulta directa desde el navegador');
-    else if(feed.direct_status)notes.push(feed.direct_status==='partial' ? 'GTFS directo sin posiciones válidas' : 'GTFS directo atrasado o no disponible');
+    if(feed.access_mode==='browser')notes.push(t('feed.browser'));
+    else if(feed.direct_status)notes.push(feed.direct_status==='partial' ? t('feed.directPartial') : t('feed.directStale'));
   }
   return `${prefix} ${nationalDisplayTime(feed.header_timestamp)}${notes.length ? ' · '+notes.join(' · ') : ''}`;
 }
@@ -125,33 +128,31 @@ function nationalTextElement(tag,text) {
   const element=document.createElement(tag); element.textContent=text; return element;
 }
 function nationalTrackPopup(feature) {
-  const groups={highspeed:'ALTA VELOCIDAD ETIQUETADA EN OSM',rail:'FERROCARRIL CONVENCIONAL',narrow:'VÍA ESTRECHA',urban:'METRO / TRANVÍA',service:'VÍA DE SERVICIO'};
+  const groups={highspeed:t('track.highspeed'),rail:t('track.rail'),narrow:t('track.narrow'),urban:t('track.urban'),service:t('track.service')};
   const tags={railway:feature[5],name:feature[2],ref:feature[3],maxspeed:feature[4],...(feature[7] || {})};
-  return infrastructureTrackPopup({id:feature[0],tags,name:feature[2],groupLabel:groups[feature[1]] || 'VÍA OPENSTREETMAP'});
+  return infrastructureTrackPopup({id:feature[0],tags,name:feature[2],groupLabel:groups[feature[1]] || t('track.osm')});
 }
 function nationalLivePopup(vehicle) {
   const popup=document.createElement('div'); popup.className='national-popup';
-  const source=vehicle.source_provider==='radar' ? 'RENFE · VÍA RADARDETRENES (INDEPENDIENTE)' :
-    vehicle.source==='cercanias' ? 'RENFE · CERCANÍAS' : 'RENFE · AV / LARGA Y MEDIA DISTANCIA';
+  const source=vehicle.source_provider==='radar' ? t('popup.radar') :
+    vehicle.source==='cercanias' ? t('popup.commuter') : t('popup.long');
   popup.append(nationalTextElement('small',source));
-  popup.append(nationalTextElement('strong',`${vehicle.service_name ? vehicle.service_name+' · ' : ''}${vehicle.label || vehicle.id || 'Vehículo'}`));
-  const basis=vehicle.time_basis==='feed' ? 'Hora del feed; sin hora GPS individual' : 'Última posición GPS';
+  popup.append(nationalTextElement('strong',`${vehicle.service_name ? vehicle.service_name+' · ' : ''}${vehicle.label || vehicle.id || t('popup.vehicle')}`));
+  const basis=vehicle.time_basis==='feed' ? t('popup.feedTime') : t('popup.lastGps');
   popup.append(nationalTextElement('p',`${basis}: ${nationalDisplayTime(vehicle.observed_at)}`));
-  popup.append(nationalTextElement('p',`Último punto observado: ${vehicle.latitude.toFixed(5)}, ${vehicle.longitude.toFixed(5)}`));
-  if (vehicle.origin || vehicle.destination) popup.append(nationalTextElement('p',`Trayecto: ${vehicle.origin || '—'} → ${vehicle.destination || '—'}`));
-  if (vehicle.trip_id) popup.append(nationalTextElement('p',`Viaje: ${vehicle.trip_id}`));
-  if (vehicle.service_name) popup.append(nationalTextElement('p',vehicle.source_provider==='radar'
-    ? 'Tipo de servicio según RadarDeTrenes; no indica el modelo ni la velocidad actual.'
-    : 'Tipo de servicio identificado mediante el GTFS estático de Renfe.'));
-  const caution=nationalTextElement('p','Movimiento entre GPS estimado en línea recta; no necesariamente sigue la vía ni es la posición exacta. Se detiene en el último punto recibido.');
+  popup.append(nationalTextElement('p',t('popup.lastPoint',{lat:vehicle.latitude.toFixed(5),lon:vehicle.longitude.toFixed(5)})));
+  if (vehicle.origin || vehicle.destination) popup.append(nationalTextElement('p',t('popup.route',{origin:vehicle.origin || '—',destination:vehicle.destination || '—'})));
+  if (vehicle.trip_id) popup.append(nationalTextElement('p',t('popup.trip',{id:vehicle.trip_id})));
+  if (vehicle.service_name) popup.append(nationalTextElement('p',vehicle.source_provider==='radar' ? t('popup.radarType') : t('popup.gtfsType')));
+  const caution=nationalTextElement('p',t('popup.motion'));
   caution.className='live-motion-caution';popup.append(caution);return popup;
 }
 function nationalVehicleMarker(vehicle) {
   const commuter=vehicle.source==='cercanias';
   const marker=L.marker([vehicle.latitude,vehicle.longitude],{
     icon:createLiveTrainIcon(vehicle,'national'),zIndexOffset:2000,
-    title:`Renfe ${vehicle.service_name || (commuter ? 'Cercanías' : 'AV / LD / MD')}: ${vehicle.label || vehicle.id}`,
-    alt:`Tren Renfe ${vehicle.label || vehicle.id}; movimiento estimado`,
+    title:t('popup.trainTitle',{service:vehicle.service_name || (commuter ? 'Cercanías' : 'AV / LD / MD'),label:vehicle.label || vehicle.id}),
+    alt:t('popup.trainAlt',{label:vehicle.label || vehicle.id}),
   }).bindPopup(nationalLivePopup(vehicle));
   marker.__liveKind=liveIconKind(vehicle);return marker;
 }
@@ -200,15 +201,15 @@ export async function initializeNationalMap(setupBasemap) {
     exampleButton.addEventListener('click', async()=>{
       const previous=exampleButton.textContent;
       exampleButton.disabled=true;
-      exampleButton.textContent='Cargando señal de ejemplo…';
+      exampleButton.textContent=t('infra.exampleLoading');
       try {
         const infra=await ensureNationalInfrastructure();
-        if (!infra?.locateExample?.()) throw new Error('No hay una señal OSM de ejemplo en el extracto.');
+        if (!infra?.locateExample?.()) throw new Error(t('infra.exampleMissing'));
       } catch (error) {
-        nationalEl('nationalInfraStatus').textContent=error.message || 'No se pudo localizar una señal de ejemplo.';
+        nationalEl('nationalInfraStatus').textContent=error.message || t('infra.exampleError');
       } finally {
         exampleButton.disabled=false;
-        exampleButton.textContent=previous;
+        exampleButton.textContent=t('infra.example');
       }
     });
   }
@@ -242,7 +243,7 @@ export async function initializeNationalMap(setupBasemap) {
   const setRegion=key=>{
     const region=NATIONAL_REGIONS[key]; if (!region) return;
     map.fitBounds(region.bounds,{padding:[25,25],animate:false});
-    nationalEl('nationalArea').textContent=region.label;
+    nationalEl('nationalArea').textContent=t(region.labelKey);
     for (const button of document.querySelectorAll('[data-national-region]')) {
       button.classList.toggle('active',button.dataset.nationalRegion===key);
       button.setAttribute('aria-pressed',String(button.dataset.nationalRegion===key));
@@ -264,7 +265,7 @@ export async function initializeNationalMap(setupBasemap) {
     legend.classList.toggle('is-collapsed', !open);
     legendBody.hidden=!open;
     legendToggle.setAttribute('aria-expanded', String(open));
-    legendToggle.textContent=open ? 'Ocultar leyenda' : 'Leyenda';
+    legendToggle.textContent=open ? t('legend.hide') : t('legend.show');
   }
   setLegendOpen(!mobileLegend.matches);
   legendToggle?.addEventListener('click',()=>setLegendOpen(legendBody.hidden));
@@ -276,15 +277,18 @@ export async function initializeNationalMap(setupBasemap) {
       node.textContent=text;
       node.dataset.state=state;
     };
-    const osmDate=dataset?.source_date || 'fecha desconocida';
-    set('osm', `OSM · ${osmDate}`, dataset ? 'ok' : 'warn');
-    const liveBadge=nationalEl('nationalLiveBadge')?.textContent || '';
-    set('renfe', `Renfe · ${liveBadge || 'sin datos'}`, /RECIENTES|PARCIAL/.test(liveBadge) ? 'ok' : 'warn');
-    const ltvBadge=nationalEl('ltvBadge')?.textContent || '';
+    const osmDate=dataset?.source_date || t('date.unknown');
+    set('osm', t('source.osmDate',{date:osmDate}), dataset ? 'ok' : 'warn');
+    const liveBadge=nationalEl('nationalLiveBadge');
+    const liveText=liveBadge?.textContent || '';
+    set('renfe', t('source.renfeBadge',{badge:liveText || t('source.noData')}), liveBadge?.classList.contains('fresh') || liveBadge?.classList.contains('partial') ? 'ok' : 'warn');
+    const ltvBadge=nationalEl('ltvBadge');
+    const ltvText=ltvBadge?.textContent || '';
     const ltvDate=nationalEl('ltvMapStatus')?.textContent || '';
-    set('ltv', ltvDate.replace('LTV ADIF · ','LTV · ') || `LTV · ${ltvBadge}`, /ANTIGUO|INSTANTÁNEA|DESCONOCIDA|SIN DATOS/.test(`${ltvBadge} ${ltvDate}`) ? 'warn' : 'ok');
-    const cancelBadge=nationalEl('cancelBadge')?.textContent || '';
-    set('cancel', `Cancelaciones · ${cancelBadge}`, /RECIENTE|PARCIALES/.test(cancelBadge) ? 'ok' : 'warn');
+    set('ltv', ltvDate.replace(/^(LTV ADIF|ADIF TSR) · /,'') ? t('source.ltvBadge',{badge:ltvDate.replace(/^(LTV ADIF|ADIF TSR) · /,'')}) : t('source.ltvBadge',{badge:ltvText}), ltvBadge?.classList.contains('offline') ? 'warn' : 'ok');
+    const cancelBadge=nationalEl('cancelBadge');
+    const cancelText=cancelBadge?.textContent || '';
+    set('cancel', t('source.cancelBadge',{badge:cancelText}), cancelBadge?.classList.contains('fresh') || cancelBadge?.classList.contains('partial') ? 'ok' : 'warn');
   }
   setInterval(()=>{ if (!nationalEl('nationalView').hidden) updateSourceStatus(); }, 4000);
   setRegion('peninsula');
@@ -294,7 +298,7 @@ export async function initializeNationalMap(setupBasemap) {
   function renderStations() {
     if (!dataset) return;
     stationLayer.clearLayers();
-    if (map.getZoom()<9) { nationalEl('nationalStationsStatus').textContent='Acerca el mapa para ver estaciones OSM.'; return; }
+    if (map.getZoom()<9) { nationalEl('nationalStationsStatus').textContent=t('stations.wait'); return; }
     const bounds=map.getBounds(),seen=new Set(); let count=0, limited=false;
     for (const station of dataset.stations || []) {
       const [id,lat,lon,name,kind]=station;
@@ -307,7 +311,7 @@ export async function initializeNationalMap(setupBasemap) {
         .bindTooltip(caption).bindPopup(nationalTextElement('span',`${name} · ${kind} OSM ${id}`)).addTo(stationLayer);
       count++;
     }
-    nationalEl('nationalStationsStatus').textContent=`${count} paradas OSM visibles${limited ? ' · máximo 600, amplía el mapa' : ''}.`;
+    nationalEl('nationalStationsStatus').textContent=t('stations.visible',{n:count,extra:limited ? t('stations.limit') : ''});
   }
   map.on('moveend',renderStations);
   function setTrainMarkerVisible(marker, visible) {
@@ -337,8 +341,8 @@ export async function initializeNationalMap(setupBasemap) {
       const marker=L.marker([cluster.lat,cluster.lon],{
         icon:clusterIcon(cluster.count,'train'),
         zIndexOffset:2100,
-        title:`${cluster.count} trenes observados agrupados · amplía para verlos`,
-        alt:`${cluster.count} trenes Renfe agrupados`,
+        title:t('cluster.trainsTitle',{n:cluster.count}),
+        alt:t('cluster.trainsAlt',{n:cluster.count}),
         keyboard:true,
       });
       marker.on('click',()=>map.setView([cluster.lat,cluster.lon], Math.min(map.getZoom()+2, 11), {animate:false}));
@@ -358,21 +362,21 @@ export async function initializeNationalMap(setupBasemap) {
 
   function liveUnavailable(message) {
     livePayload=null; nationalMotion.clear(); lastLiveKey='';
-    nationalEl('nationalExpressCount').textContent='Alta velocidad identificada: —';
+    nationalEl('nationalExpressCount').textContent=t('live.expressWait');
     nationalEl('nationalAVCount').textContent='—'; nationalEl('nationalCCCount').textContent='—';
-    nationalEl('nationalAVStatus').textContent='Fuente no disponible'; nationalEl('nationalCCStatus').textContent='Fuente no disponible';
+    nationalEl('nationalAVStatus').textContent=t('feed.unavailable'); nationalEl('nationalCCStatus').textContent=t('feed.unavailable');
     nationalEl('nationalAVStatus').className='feed-status-warn'; nationalEl('nationalCCStatus').className='feed-status-warn';
-    nationalEl('nationalLiveBadge').textContent='SIN DATOS'; nationalEl('nationalLiveBadge').className='live-badge offline';
+    nationalEl('nationalLiveBadge').textContent=t('live.noData'); nationalEl('nationalLiveBadge').className='live-badge offline';
     nationalEl('nationalLiveUpdated').textContent=message;
     nationalEl('nationalExpressOnly').disabled=true; nationalEl('nationalExpressOnly').checked=false;
-    nationalEl('nationalServiceInfo').textContent='El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.';
+    nationalEl('nationalServiceInfo').textContent=t('live.serviceInfo');
   }
   function renderLive() {
     if (!livePayload) return;
     const now=livePayload.generated_at+Math.max(0,(performance.now()-liveReceivedAt)/1000);
     const summary=summarizeLive(livePayload,now);
     const partial=summary.usable<2 || [summary.cercanias,summary.larga].some(feed=>feed.status==='partial');
-    nationalEl('nationalLiveBadge').textContent=!summary.usable ? 'SIN DATOS RECIENTES' : partial ? 'COBERTURA PARCIAL' : 'RECIENTES*';
+    nationalEl('nationalLiveBadge').textContent=!summary.usable ? t('live.noRecent') : partial ? t('live.partial') : t('live.recent');
     nationalEl('nationalLiveBadge').className=`live-badge ${!summary.usable ? 'offline' : partial ? 'partial' : 'fresh'}`;
     for (const [feed,countId,statusId] of [[summary.larga,'nationalAVCount','nationalAVStatus'],[summary.cercanias,'nationalCCCount','nationalCCStatus']]) {
       nationalEl(countId).textContent=feed.count===null ? '—' : String(feed.count);
@@ -383,15 +387,15 @@ export async function initializeNationalMap(setupBasemap) {
     const express=summary.larga.vehicles.filter(vehicle=>isRecognizedExpress(vehicle.service_name)).length;
     const catalogStatus=livePayload.service_catalog?.status;
     const canFilter=['available','radar_product'].includes(catalogStatus) && classified>0;
-    nationalEl('nationalExpressCount').textContent=summary.larga.count===null ? 'Alta velocidad identificada: —' :
-      `Alta velocidad identificada: ${express} · solo datos disponibles`;
+    nationalEl('nationalExpressCount').textContent=summary.larga.count===null ? t('live.expressWait') :
+      t('live.expressCount',{n:express});
     nationalEl('nationalExpressOnly').disabled=!canFilter;
     if (!canFilter) nationalEl('nationalExpressOnly').checked=false;
     nationalEl('nationalServiceInfo').textContent=canFilter
-      ? `${classified} de ${summary.larga.vehicles.length} tipos identificados ${catalogStatus==='radar_product'?'por RadarDeTrenes':'con GTFS de Renfe'}. El filtro excluye los no identificados y otros servicios.`
-      : 'El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.';
+      ? t('live.classified',{classified,total:summary.larga.vehicles.length,by:catalogStatus==='radar_product'?t('live.byRadar'):t('live.byGtfs')})
+      : t('live.serviceInfo');
     const lastFetch=Math.max(summary.cercanias.fetched_at||0,summary.larga.fetched_at||0);
-    nationalEl('nationalLiveUpdated').textContent=`Consulta ${nationalDisplayTime(lastFetch)} · máx. cada 30 s`;
+    nationalEl('nationalLiveUpdated').textContent=t('live.queried',{time:nationalDisplayTime(lastFetch)});
     updateSourceStatus();
     const options={longDistance:nationalEl('nationalLongDistance').checked,commuter:nationalEl('nationalCommuter').checked,expressOnly:nationalEl('nationalExpressOnly').checked};
     const selected=selectNationalVehicles(summary,options);
@@ -399,8 +403,8 @@ export async function initializeNationalMap(setupBasemap) {
     if (key!==lastLiveKey) {
       const state=nationalMotion.update(selected);
       nationalEl('nationalMotionStatus').textContent=state.suppressed
-        ? `${state.suppressed} posición(es) con lecturas contradictorias ocultas. Movimiento estimado en línea recta, nunca más allá del último GPS.`
-        : 'Movimiento en línea recta estimado entre dos GPS recibidos; puede no seguir la vía y nunca avanza más allá del último dato.';
+        ? t('live.suppressed',{n:state.suppressed})
+        : t('live.motion');
       lastLiveKey=key;
     }
     refreshTrainClusters();
@@ -421,7 +425,7 @@ export async function initializeNationalMap(setupBasemap) {
       const payload=await fetchLivePositions('espana',{signal:controller.signal});
       // Count the full request duration conservatively as part of the age.
       livePayload=payload; liveReceivedAt=lastRequestAt; renderLive();
-    } catch (_) { liveUnavailable('No se pudo consultar la API local ni RadarDeTrenes; revisa la conexión.'); }
+    } catch (_) { liveUnavailable(t('live.fetchError')); }
     finally { clearTimeout(timeout);liveBusy=false;nationalEl('nationalLiveRefresh').disabled=false;scheduleLiveRefresh(); }
   }
   nationalEl('nationalLiveRefresh').addEventListener('click',refreshLive);
@@ -442,12 +446,12 @@ export async function initializeNationalMap(setupBasemap) {
     return Math.floor((Date.now()-stamp)/86400000);
   }
   function osmDateLabel(dateText) {
-    const date=dateText || 'fecha desconocida';
+    const date=dateText || t('date.unknown');
     const age=osmSnapshotAgeDays(dateText);
-    return age!==null && age>14 ? `Instantánea OSM · ${date} · DATO ANTIGUO` : `Instantánea OSM · ${date}`;
+    return age!==null && age>14 ? t('osm.snapshotOld',{date}) : t('osm.snapshotDate',{date});
   }
   async function applyNationalDataset(next) {
-    if (!Array.isArray(next.features) || !next.counts) throw new Error('Formato nacional no válido');
+    if (!Array.isArray(next.features) || !next.counts) throw new Error(t('network.invalid'));
     dataset=next;
     const grouped=Object.fromEntries(NATIONAL_ORDER.map(key=>[key,[]]));
     for (const feature of dataset.features) if (grouped[feature[1]] && Array.isArray(feature[6])) grouped[feature[1]].push(feature[6]);
@@ -456,15 +460,15 @@ export async function initializeNationalMap(setupBasemap) {
       const style=nationalCurrentStyle(key);
       layers[key]=L.polyline(grouped[key],{...style,renderer:renderers[key],interactive:false,smoothFactor:1.2});
       if (isVisible(key)) layers[key].addTo(map);
-      nationalEl(`count-${key}`).textContent=(dataset.counts[key]||0).toLocaleString('es-ES');
+      nationalEl(`count-${key}`).textContent=formatLocaleNumber(dataset.counts[key]||0);
       // Let the browser paint between large classes of railway ways.
       await new Promise(resolve=>requestAnimationFrame(resolve));
     }
     featureIndex=nationalIndexFeatures(dataset.features);
-    nationalEl('nationalWayCount').textContent=dataset.features.length.toLocaleString('es-ES');
+    nationalEl('nationalWayCount').textContent=formatLocaleNumber(dataset.features.length);
     nationalEl('nationalDataDate').textContent=osmDateLabel(dataset.source_date);
     updateSourceStatus();
-    nationalEl('nationalNotice').textContent='Vías OSM · pulsa un tramo para consultar sus datos.';
+    nationalEl('nationalNotice').textContent=t('osm.ready');
     nationalEl('nationalNotice').parentElement.classList.remove('error');
     renderStations();
     maybeLoadNationalInfrastructure();
@@ -474,7 +478,7 @@ export async function initializeNationalMap(setupBasemap) {
   async function refreshOsmSnapshot() {
     if (!osmRefreshButton) return;
     osmRefreshButton.disabled=true;
-    if (osmRefreshStatus) osmRefreshStatus.textContent='Recargando la instantánea OSM publicada…';
+    if (osmRefreshStatus) osmRefreshStatus.textContent=t('osm.reloading');
     try {
       const next=await loadSpainNetwork({refresh:true});
       await applyNationalDataset(next);
@@ -482,10 +486,10 @@ export async function initializeNationalMap(setupBasemap) {
       if (infra?.reload) await infra.reload();
       const infraDate=infra?.sourceDate?.() || next.source_date;
       if (osmRefreshStatus) {
-        osmRefreshStatus.textContent=`Instantánea OSM recargada · vías ${next.source_date || 'fecha desconocida'} · elementos ${infraDate || 'fecha desconocida'}. Es la copia publicada, no una consulta OSM en directo.`;
+        osmRefreshStatus.textContent=t('osm.reloaded',{ways:next.source_date || t('date.unknown'),infra:infraDate || t('date.unknown')});
       }
     } catch (error) {
-      if (osmRefreshStatus) osmRefreshStatus.textContent=`No se pudo actualizar la instantánea OSM: ${error.message}. Se conserva la copia actual.`;
+      if (osmRefreshStatus) osmRefreshStatus.textContent=t('osm.reloadError',{error:error.message});
     } finally {
       osmRefreshButton.disabled=false;
     }
@@ -494,18 +498,34 @@ export async function initializeNationalMap(setupBasemap) {
 
   try {
     await applyNationalDataset(await loadSpainNetwork());
-    nationalEl('nationalInfraStatus').textContent='Cargando recuentos de elementos OSM…';
+    nationalEl('nationalInfraStatus').textContent=t('infra.loadingCounts');
     ensureNationalInfrastructure().then(()=>{
-      if (map.getZoom()<12) nationalEl('nationalInfraStatus').textContent='Acerca el mapa (zoom 12+) para ver elementos OSM.';
+      if (map.getZoom()<12) nationalEl('nationalInfraStatus').textContent=t('infra.zoom',{zoom:12});
     }).catch(()=>{
-      nationalEl('nationalInfraStatus').textContent='No se pudieron cargar los elementos OSM.';
+      nationalEl('nationalInfraStatus').textContent=t('infra.loadError');
     });
   } catch (error) {
-    nationalEl('nationalNotice').textContent=`No se pudo cargar la red nacional: ${error.message}.`;
+    nationalEl('nationalNotice').textContent=t('network.loadError',{error:error.message});
     nationalEl('nationalNotice').parentElement.classList.add('error');
     console.error(error);
   }
   if (!document.hidden && !nationalEl('nationalView').hidden) refreshLive();
+  window.addEventListener('vialab:langchange',()=>{
+    const active=document.querySelector('[data-national-region].active')?.dataset.nationalRegion || 'peninsula';
+    nationalEl('nationalArea').textContent=t(NATIONAL_REGIONS[active]?.labelKey || 'region.peninsulaLabel');
+    setLegendOpen(!legendBody?.hidden);
+    if (dataset) {
+      for (const key of NATIONAL_ORDER) nationalEl(`count-${key}`).textContent=formatLocaleNumber(dataset.counts[key]||0);
+      nationalEl('nationalWayCount').textContent=formatLocaleNumber(dataset.features.length);
+      nationalEl('nationalDataDate').textContent=osmDateLabel(dataset.source_date);
+      if (!nationalEl('nationalNotice').parentElement.classList.contains('error')) nationalEl('nationalNotice').textContent=t('osm.ready');
+      renderStations();
+    }
+    if (livePayload) { lastLiveKey=''; renderLive(); }
+    else if (nationalEl('nationalLiveUpdated')?.textContent) updateSourceStatus();
+    refreshTrainClusters();
+    map.closePopup();
+  });
   return {
     show() {
       requestAnimationFrame(()=>{map.invalidateSize({animate:false});renderStations();refreshTrainClusters();maybeLoadNationalInfrastructure();});

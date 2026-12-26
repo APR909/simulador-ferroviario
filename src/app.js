@@ -1,7 +1,9 @@
 import { initializeNationalMap } from './national.js?v=28';
 import { initializeTimetableView } from './timetable-ui.js?v=30';
 import { initializeTheme } from './theme.js?v=12';
+import { initializeI18n, t } from './i18n.js';
 
+initializeI18n();
 initializeTheme();
 
 const $ = id => document.getElementById(id);
@@ -13,7 +15,7 @@ const BASE_ATTRIBUTION = '<a href="https://openfreemap.org/" target="_blank" rel
  * instead of displaying blocked raster-tile images.
  */
 async function initializeBasemap(targetMap, status, retry) {
-  status.textContent = 'Conectando mapa de fondo…';
+  status.textContent = t('basemap.connecting');
   status.parentElement.classList.remove('unavailable');
   retry.hidden = true;
   let layer = null;
@@ -40,7 +42,7 @@ async function initializeBasemap(targetMap, status, retry) {
       try { targetMap.removeLayer(layer); } catch (_) { layer.getContainer?.()?.remove(); }
     }
     if (addedAttribution) targetMap.attributionControl.removeAttribution(BASE_ATTRIBUTION);
-    status.textContent = 'Fondo no disponible · vías visibles';
+    status.textContent = t('basemap.unavailable');
     status.parentElement.classList.add('unavailable');
     retry.hidden = false;
   };
@@ -60,7 +62,7 @@ async function initializeBasemap(targetMap, status, retry) {
     maplibre.setWorkerUrl(workerUrl);
     window.maplibregl = maplibre;
     await import(pluginUrl);
-    if (typeof L.maplibreGL !== 'function') throw new Error('No se cargó el adaptador del mapa.');
+    if (typeof L.maplibreGL !== 'function') throw new Error(t('basemap.adapter'));
 
     layer = L.maplibreGL({
       style: activeStyle,
@@ -76,7 +78,7 @@ async function initializeBasemap(targetMap, status, retry) {
       activeStyle = next;
       failures = 0;
       switchingStyle = true;
-      status.textContent = 'Cambiando fondo…';
+      status.textContent = t('basemap.switching');
       clearTimeout(styleTimeout);
       styleTimeout = setTimeout(() => { if (switchingStyle) fallback(); }, 10000);
       try { vectorMap.setStyle(next); } catch (_) { fallback(); }
@@ -94,7 +96,7 @@ async function initializeBasemap(targetMap, status, retry) {
       if (finished) return;
       switchingStyle = false;
       clearTimeout(styleTimeout);
-      if (ready) status.textContent = 'Fondo: OpenFreeMap';
+      if (ready) status.textContent = t('basemap.ready');
       if (activeStyle.endsWith('/dark')) {
         // The upstream dark style uses very dim labels. Lift the place names
         // without changing the source tiles or painting over railway layers.
@@ -113,12 +115,12 @@ async function initializeBasemap(targetMap, status, retry) {
         targetMap.attributionControl.addAttribution(BASE_ATTRIBUTION);
         addedAttribution = true;
       }
-      status.textContent = 'Fondo: OpenFreeMap';
+      status.textContent = t('basemap.ready');
       themeListener(); // Apply a theme change made while the first style loaded.
     });
     vectorMap.on('error', event => {
       failures++;
-      console.warn('No se pudo cargar un recurso del mapa de fondo:', event.error?.message || 'error desconocido');
+      console.warn(t('basemap.resource'), event.error?.message || t('basemap.unknown'));
       // A failed style, or repeated failed tile/glyph loads, means the base
       // is unusable. Keep trains and track overlays instead.
       if (!ready || switchingStyle || failures >= 4) fallback();
@@ -126,7 +128,7 @@ async function initializeBasemap(targetMap, status, retry) {
     vectorMap.on('webglcontextlost', fallback);
     timeout = setTimeout(() => { if (!ready) fallback(); }, 15000);
   } catch (error) {
-    console.warn('No se pudo iniciar el mapa de fondo:', error.message);
+    console.warn(t('basemap.start'), error.message);
     fallback();
   }
 }
@@ -147,14 +149,17 @@ async function changeView(view,updateHash=true) {
     } catch (_) { /* file:// sandbox */ }
   }
   const skip=document.getElementById('skipLink');
-  if (skip) skip.setAttribute('href', view==='itinerarios' ? '#timetableMap' : '#nationalMap');
+  if (skip) {
+    skip.setAttribute('href', view==='itinerarios' ? '#timetableMap' : '#nationalMap');
+    skip.textContent = t(view==='itinerarios' ? 'skip.timetable' : 'skip.national');
+  }
   if (view==='espana') {
     if (!nationalPromise) nationalPromise=initializeNationalMap(initializeBasemap);
     try {
       const controller=await nationalPromise;
       if (activeView==='espana') controller.show();
     } catch (error) {
-      $('nationalNotice').textContent=`No se pudo iniciar el mapa: ${error.message}.`;
+      $('nationalNotice').textContent=t('network.startError',{error:error.message});
       console.error(error);
       nationalPromise=null;
     }
@@ -165,7 +170,7 @@ async function changeView(view,updateHash=true) {
       timetableController=controller;
       if (activeView==='itinerarios') controller.show();else controller.hide();
     } catch (error) {
-      $('timetableDatasetStatus').textContent=`No se pudo iniciar la línea de tiempo: ${error.message}.`;
+      $('timetableDatasetStatus').textContent=t('timeline.startError',{error:error.message});
       console.error(error);
       timetablePromise=null;
     }

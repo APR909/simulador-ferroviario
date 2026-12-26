@@ -31,7 +31,7 @@ try {
     {id:'ld-01307',trainCode:'01307',type:'long_distance',latitude:37.39,longitude:-5.98,timestamp:new Date(now).toISOString(),
       originCode:'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'MD'}]}}));
   await page.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',route=>route.fulfill({json:{updatedAt:now,arrivals:[],departures:[]}}));
-  await page.goto(base+'/#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
+  await page.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
   await requested;
   await page.locator('#timetableCurrentCount').filter({hasText:'1 / 1'}).waitFor({timeout:5000});
   assert.equal(await page.locator('#timetableRange').isDisabled(),true,'el calendario aún no ha terminado de cargar');
@@ -58,7 +58,7 @@ try {
     {id:'ld-01307',trainCode:'01307',type:'long_distance',latitude:37.39,longitude:-5.98,timestamp:new Date(now).toISOString(),
       originCode:'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'MD'}]}}));
   await hidden.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',route=>route.fulfill({json:{updatedAt:now,arrivals:[],departures:[]}}));
-  await hidden.goto(base+'/#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
+  await hidden.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
   await hidden.locator('#timetableCurrentCount').filter({hasText:'1 / 1'}).waitFor({timeout:15000});
   await hidden.locator('.timetable-current-result').first().click();
   await hidden.locator('#showNational').click();releaseHidden();
@@ -76,7 +76,7 @@ try {
   await missing.route('https://radardetrenes.com/api/v1/fleet?type=all',route=>route.fulfill({json:{updatedAt:new Date(now).toISOString(),count:1,trains:[
     {id:'ld-01307',trainCode:'01307',type:'long_distance',latitude:37.39,longitude:-5.98,timestamp:new Date(now).toISOString(),
       originCode:'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'MD'}]}}));
-  await missing.goto(base+'/#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
+  await missing.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
   await missing.locator('#timetableCurrentCount').filter({hasText:'1 / 1'}).waitFor({timeout:15000});
   await missing.locator('#timetableDatasetStatus').filter({hasText:'No se pudieron cargar'}).waitFor({timeout:15000});
   assert.match(await missing.locator('.timetable-current-result').first().innerText(),/Horarios no disponibles/);
