@@ -5,6 +5,7 @@
 // published them: a schedule is not an observation, and an estimate is
 // only shown when the station board marks it as estimated or real.
 import { formatTimetableTime, isTimetableBoardFresh, timetableSearchText } from './timetable.js?v=16';
+import { t } from './i18n.js';
 
 const BOARD_FUTURE_MS = 30 * 1000;
 const BOARD_PAST_MS = 20 * 60 * 1000;
@@ -267,7 +268,7 @@ export function lineBoardPasses(board, line, stationCode, now = Date.now()) {
         trainCode: String(row.trainCode || ''),
         destination: row.destinationName || row.destinationCode || '',
         origin: row.originName || row.originCode || '',
-        label: `${row.trainCode || 'tren'} · ${kind === 'arrivals' ? 'llegada' : 'salida'}`,
+        label: `${row.trainCode || t('line.trainFallback')} · ${kind === 'arrivals' ? t('line.arrival') : t('line.departure')}`,
         when: formatTimetableTime(time),
         planned: formatTimetableTime(row.plannedTime),
       });

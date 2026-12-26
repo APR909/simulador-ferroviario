@@ -36,7 +36,7 @@ try {
     const trains=Array.from({length:calls},(_,index)=>({id:`polling-${index}`,trainCode:`0130${index}`,type:'long_distance',latitude:37.39,longitude:-5.98,timestamp:time,productName:'MD'}));
     return route.fulfill({json:{updatedAt:time,count:trains.length,trains}});
   });
-  await page.goto(base+'/#espana',{waitUntil:'domcontentloaded',timeout:45000});
+  await page.goto(base+'/?lang=es#espana',{waitUntil:'domcontentloaded',timeout:45000});
   await requested;
   // Start the OSM download before the first live request and keep the clock
   // paused, reproducing an interval that would fire too early for the cache.

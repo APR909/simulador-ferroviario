@@ -26,7 +26,7 @@ try {
   await page.route('https://radardetrenes.com/api/v1/fleet?type=all',route=>route.fulfill({json:{updatedAt:new Date(now).toISOString(),count:1,trains:[
     {id:'ld-01307',trainCode:'01307',type:'long_distance',latitude:37.39,longitude:-5.98,timestamp:new Date(now).toISOString(),
       originCode:'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'MD'}]}}));
-  await page.goto(base+'/#espana',{waitUntil:'commit',timeout:45000});
+  await page.goto(base+'/?lang=es#espana',{waitUntil:'commit',timeout:45000});
   await requested;
   await page.locator('#showTimetable').click();
   await page.locator('#timetableView').waitFor({state:'visible',timeout:5000});

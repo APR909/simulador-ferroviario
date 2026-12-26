@@ -22,7 +22,7 @@ try {
       {id:'c-SINTETICO',trainCode:'SINTETICO-C',type:'commuter',latitude:37.38,longitude:-5.99,timestamp:iso(baseTime),productName:'Cercanías'}];
     return route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({count:trains.length,trains,updatedAt:iso(now)})});
   });
-  await p.goto(base+'/',{waitUntil:'domcontentloaded'});await ready(p);
+  await p.goto(base+'/?lang=es',{waitUntil:'domcontentloaded'});await ready(p);
   await p.waitForFunction(()=>document.querySelector('#nationalAVCount')?.textContent==='2');
   await p.waitForFunction(()=>document.querySelector('#nationalCCCount')?.textContent==='1');
   assert.equal(radarCalls,1,'la vista España debe hacer una sola consulta a Radar al iniciarse');
@@ -48,7 +48,7 @@ try {
   console.log('GitHub Pages simulado: 404 de API propia, fallback, caché, filtros y animación OK');
 
   const bad=await makePage();await bad.route(url=>url.origin==='https://radardetrenes.com'&&url.pathname==='/api/v1/fleet',route=>route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':'*'},body:'offline'}));
-  await bad.goto(base+'/',{waitUntil:'domcontentloaded'});await ready(bad);
+  await bad.goto(base+'/?lang=es',{waitUntil:'domcontentloaded'});await ready(bad);
   await bad.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS');
   assert.equal(await bad.locator('#nationalAVCount').innerText(),'—');assert.equal(await bad.locator('.national-marker').count(),0);
   await bad.close();console.log('Sin Radar: no se muestra un cero ficticio OK');

@@ -7,7 +7,7 @@ function withThemeEnvironment(initial, failStorage, run) {
   const attributes={},callbacks={},label={textContent:''},meta={},events=[],storage={};
   const button={title:'',setAttribute:(key,value)=>{attributes[key]=value;},addEventListener:(name,handler)=>{callbacks[name]=handler;}};
   globalThis.document={documentElement:{dataset:{theme:initial}},getElementById:id=>id==='themeToggle'?button:id==='themeLabel'?label:null,querySelector:()=>({setAttribute:(key,value)=>{meta[key]=value;}})};
-  globalThis.window={dispatchEvent:event=>events.push(event)};
+  globalThis.window={dispatchEvent:event=>events.push(event),addEventListener(){}};
   globalThis.localStorage={setItem:(key,value)=>{if(failStorage)throw Error('blocked');storage[key]=value;}};
   globalThis.CustomEvent=class {constructor(type,options){this.type=type;this.detail=options.detail;}};
   try { initializeTheme(); run({attributes,callbacks,label,meta,events,storage,button}); }

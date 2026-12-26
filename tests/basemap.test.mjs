@@ -15,7 +15,10 @@ test('el fondo utiliza OpenFreeMap, no el servidor de teselas bloqueado', async 
 
 test('la interfaz conserva un modo sin fondo y permite reintentar', async () => {
   const [source, html] = await Promise.all([read('../src/app.js'), read('../index.html')]);
-  assert.match(source, /Fondo no disponible · vías visibles/);
+  assert.match(source, /basemap\.unavailable/);
+  const i18n = await read('../src/i18n.js');
+  assert.match(i18n, /Fondo no disponible · vías visibles/);
+  assert.match(i18n, /Basemap unavailable · tracks visible/);
   const national = await read('../src/national.js');
   assert.match(national, /nationalBaseRetry/);
   assert.match(national, /setupBasemap\(map/);

@@ -13,9 +13,13 @@ const timetableMadridParts = new Intl.DateTimeFormat('en-CA', {
 const timetableMadridOffset = new Intl.DateTimeFormat('en-US', {
   timeZone:TIMETABLE_ZONE, timeZoneName:'shortOffset', hour:'numeric', hourCycle:'h23',
 });
-const timetableDisplay = new Intl.DateTimeFormat('es-ES', {
-  timeZone:TIMETABLE_ZONE, day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
-});
+import { localeTag } from './i18n.js';
+
+function timetableDisplay() {
+  return new Intl.DateTimeFormat(localeTag(), {
+    timeZone:TIMETABLE_ZONE, day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+  });
+}
 
 function timetableParseDate(value) {
   if(typeof value!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
@@ -36,7 +40,7 @@ export function madridCalendarDate(timestamp) {
 }
 export function formatTimetableTime(timestamp) {
   if(!Number.isFinite(timestamp))return '—';
-  return timetableDisplay.format(new Date(timestamp)).replace(',', ' ·');
+  return timetableDisplay().format(new Date(timestamp)).replace(',', ' ·');
 }
 /** GTFS service time is measured from local noon minus twelve elapsed hours.
  * This matters on daylight-saving changeovers and for times beyond 24:00. */

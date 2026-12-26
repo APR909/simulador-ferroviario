@@ -49,7 +49,7 @@ try {
   await page.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',async route=>{
     const current=await page.evaluate(()=>Date.now());return route.fulfill({json:{updatedAt:current,arrivals:[],departures:[]}});
   });
-  await page.goto(base+'/#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
+  await page.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
   await page.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   await page.locator('#timetableCurrentCount').filter({hasText:'2 / 2'}).waitFor({timeout:15000});
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
@@ -156,7 +156,7 @@ try {
 
   const mobile=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
   await mobile.route('**/data/itinerarios-renfe.json',route=>route.fulfill({json:data}));
-  await mobile.goto(base+'/#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
+  await mobile.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await mobile.close();console.log('OK · sección actual adaptable a móvil');
 }finally{await browser.close();}

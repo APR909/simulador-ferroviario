@@ -31,7 +31,7 @@ try {
     const arr=code==='51405'?[{...base,plannedTime:last,timeType:'ESTIMATED',delayMinutes:round===1?10:12}]:[];
     return route.fulfill({json:{updatedAt:sourceTime,departures:dep,arrivals:arr}});
   });
-  await page.goto(`${url}/#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
+  await page.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
   await page.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   assert.equal(await page.locator('#timetableTime').innerText(),'31/10 · 00:30');
   assert.equal(await page.locator('#timetableCount').innerText(),'1');
@@ -122,7 +122,7 @@ try {
     const current=await throttle.evaluate(()=>Date.now());
     return route.fulfill({json:{updatedAt:current,arrivals:[],departures:[]}});
   });
-  await throttle.goto(`${url}/#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
+  await throttle.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
   await throttle.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   await throttle.locator('.timetable-result').first().click();
   await throttle.locator('#timetableBoardStatus').filter({hasText:'limita las consultas'}).waitFor({timeout:15000});
@@ -150,7 +150,7 @@ try {
     const dep=code==='51003'?[{...base,plannedTime:first,timeType:'REAL',delayMinutes:slow?5:9}]:[];
     try {await route.fulfill({json:{updatedAt:now,departures:dep,arrivals:[]}});} catch (_) { /* the old request was aborted */ }
   });
-  await race.goto(`${url}/#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
+  await race.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
   await race.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   await race.locator('.timetable-result').first().click();await entered;
   phase='new';await race.locator('.timetable-result').nth(1).click();
@@ -165,7 +165,7 @@ try {
   await mobile.clock.setFixedTime(new Date(now));
   await mobile.route('**/data/itinerarios-renfe.json',route=>route.fulfill({json:fixture}));
   await mobile.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',route=>route.fulfill({json:{updatedAt:now,arrivals:[],departures:[]}}));
-  await mobile.goto(`${url}/#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
+  await mobile.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
   await mobile.locator('#timetableTabTimeline').click();
   await mobile.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no debe haber desbordamiento horizontal');
@@ -178,7 +178,7 @@ try {
 
   const offline=await browser.newContext({offline:true});
   const file=await offline.newPage();const fileErrors=[];file.on('pageerror',e=>fileErrors.push(e.message));
-  await file.goto(pathToFileURL(`${process.cwd()}/simulador.html`).href+'#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
+  await file.goto(pathToFileURL(`${process.cwd()}/simulador.html`).href+'?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
   await file.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
   assert.match(await file.locator('#timetableDatasetStatus').innerText(),/Instantánea/);
   assert.deepEqual(fileErrors,[]);
@@ -225,7 +225,7 @@ try {
     const departures=code==='51003'?[{trainCode:'23502',stationCode:'51003',originCode:'51003',destinationCode:'51100',originName:'Sevilla Santa Justa',destinationName:'San Bernardo',trafficType:'CERCANIAS',line:'C1',plannedTime:now+10*60000,delayMinutes:delay,timeType:'ESTIMATED',timestamp:current}]:[];
     return route.fulfill({json:{updatedAt:current,arrivals:[],departures}});
   });
-  await linePage.goto(`${url}/#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
+  await linePage.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
   await linePage.locator('#timetableTabLine').click();
   await linePage.locator('#timetableLineSelect:not([disabled])').waitFor({timeout:45000});
   const lineValues=await linePage.locator('#timetableLineSelect option').evaluateAll(options=>options.map(option=>option.textContent));
