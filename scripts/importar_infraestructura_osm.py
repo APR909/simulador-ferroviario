@@ -68,7 +68,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ways', nargs='+', required=True, help='PBF filtrados que contienen vías OSM')
     parser.add_argument('--nodes', nargs='+', required=True, help='PBF filtrados que contienen nodos de infraestructura')
-    parser.add_argument('--date', default='2026-10-29', help='Fecha OSM, igual a la red nacional')
+    parser.add_argument('--date', default='2026-12-25', help='Fecha OSM, igual a la red nacional')
     parser.add_argument('--network', type=Path, default=ROOT/'data/espana-osm.json')
     parser.add_argument('--output', type=Path, default=ROOT/'data/infraestructura-osm.json')
     args = parser.parse_args()

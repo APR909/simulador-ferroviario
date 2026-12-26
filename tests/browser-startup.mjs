@@ -34,7 +34,7 @@ try {
   assert.equal(await page.locator('#showSevilla').count(),0);
   release();
   await page.locator('#showNational').click();
-  await page.waitForFunction(()=>document.querySelector('#nationalWayCount')?.textContent==='45.695',null,{timeout:60000});
+  await page.waitForFunction(()=>/^\d{1,3}(\.\d{3})+$/.test(document.querySelector('#nationalWayCount')?.textContent||''),null,{timeout:60000});
   await page.locator('#showTimetable').click();
   await page.locator('#timetableCurrentCount').filter({hasText:'1 / 1'}).waitFor({timeout:15000});
   assert.deepEqual(errors,[]);

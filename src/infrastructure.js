@@ -90,16 +90,30 @@ export function infrastructureNodePopup(feature) {
 }
 
 let infrastructureDataPromise=null;
-export function loadInfrastructureData() {
-  if (!infrastructureDataPromise) {
-    infrastructureDataPromise=(async()=>{
-      const embedded=window.RAIL_INFRASTRUCTURE;
-      const response=embedded ? null : await fetch('./data/infraestructura-osm.json');
-      if (response && !response.ok) throw new Error(`HTTP ${response.status}`);
-      const data=embedded || await response.json();
-      if (!Array.isArray(data.features) || !data.counts) throw new Error('Formato de infraestructura no válido');
+function validInfrastructure(data) {
+  return Boolean(data && Array.isArray(data.features) && data.counts);
+}
+async function fetchInfrastructureData({refresh=false}={}) {
+  if (!refresh && window.RAIL_INFRASTRUCTURE && validInfrastructure(window.RAIL_INFRASTRUCTURE)) {
+    return window.RAIL_INFRASTRUCTURE;
+  }
+  const url=refresh ? `./data/infraestructura-osm.json?t=${Date.now()}` : './data/infraestructura-osm.json';
+  const response=await fetch(url, refresh ? {cache:'no-store'} : undefined);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data=await response.json();
+  if (!validInfrastructure(data)) throw new Error('Formato de infraestructura no válido');
+  window.RAIL_INFRASTRUCTURE=data;
+  return data;
+}
+export function loadInfrastructureData({refresh=false}={}) {
+  if (refresh) {
+    return fetchInfrastructureData({refresh:true}).then(data=>{
+      infrastructureDataPromise=Promise.resolve(data);
       return data;
-    })().catch(error=>{infrastructureDataPromise=null;throw error;});
+    });
+  }
+  if (!infrastructureDataPromise) {
+    infrastructureDataPromise=fetchInfrastructureData().catch(error=>{infrastructureDataPromise=null;throw error;});
   }
   return infrastructureDataPromise;
 }
@@ -110,22 +124,28 @@ export async function initializeInfrastructure(map, prefix, {canOpen=()=>true}={
   const visible=kind=>Boolean(document.getElementById(`${prefix}Infra-${kind}`)?.checked);
   const layer=L.layerGroup().addTo(map);
   map.createPane('infra-osm'); map.getPane('infra-osm').style.zIndex='445';
+  map.createPane('infra-highlight'); map.getPane('infra-highlight').style.zIndex='446';
   // A full-size Canvas must not intercept clicks intended for underlying ways.
   // Hit-test only the visible OSM points from the map's click event instead.
   map.getPane('infra-osm').style.pointerEvents='none';
+  map.getPane('infra-highlight').style.pointerEvents='none';
   const renderer=L.canvas({pane:'infra-osm',padding:.2});
-  let data, renderedNodes=[];
-  try { data=await loadInfrastructureData(); }
-  catch (_) { status.textContent='No se pudieron cargar los elementos OSM.'; return {render:()=>{}}; }
+  let data, renderedNodes=[], highlight=null;
   const groups=Object.fromEntries(INFRA_TYPES.map(type=>[type,[]]));
-  for (const item of data.features) {
-    if (!Array.isArray(item) || item.length<5 || !Number.isFinite(item[1]) || !Number.isFinite(item[2])) continue;
-    const type=infrastructureCategory(item[3]); if (type) groups[type].push(item);
+  function applyInfrastructure(next) {
+    data=next;
+    for (const type of INFRA_TYPES) groups[type]=[];
+    for (const item of data.features) {
+      if (!Array.isArray(item) || item.length<5 || !Number.isFinite(item[1]) || !Number.isFinite(item[2])) continue;
+      const type=infrastructureCategory(item[3]); if (type) groups[type].push(item);
+    }
+    for (const type of INFRA_TYPES) {
+      const total=document.getElementById(`${prefix}InfraCount-${type}`);
+      if (total) total.textContent=groups[type].length.toLocaleString('es-ES');
+    }
   }
-  for (const type of INFRA_TYPES) {
-    const total=document.getElementById(`${prefix}InfraCount-${type}`);
-    if (total) total.textContent=groups[type].length.toLocaleString('es-ES');
-  }
+  try { applyInfrastructure(await loadInfrastructureData()); }
+  catch (_) { status.textContent='No se pudieron cargar los elementos OSM.'; return {render:()=>{}, locateExample:()=>null, reload:async()=>{throw new Error('No se pudieron cargar los elementos OSM.');}}; }
   function render() {
     layer.clearLayers(); renderedNodes=[];
     if (map.getZoom()<INFRA_ZOOM) {status.textContent=`Acerca el mapa (zoom ${INFRA_ZOOM}+) para ver elementos OSM.`;return;}
@@ -153,16 +173,25 @@ export async function initializeInfrastructure(map, prefix, {canOpen=()=>true}={
   for (const type of INFRA_TYPES) document.getElementById(`${prefix}Infra-${type}`)?.addEventListener('change',render);
   map.on('moveend',render);
   const exampleButton=document.getElementById(`${prefix}InfraExample`);
-  const example=groups.signal.find(item=>item[4]?.['railway:signal:main:states']) || groups.signal[0];
-  if (exampleButton && example) {
-    exampleButton.disabled=false;
-    exampleButton.addEventListener('click',()=>{
-      const checkbox=document.getElementById(`${prefix}Infra-signal`);
-      if (checkbox) checkbox.checked=true;
-      map.setView([example[1],example[2]],16,{animate:false});
-      render();
-      L.popup().setLatLng([example[1],example[2]]).setContent(infrastructureNodePopup(example)).openOn(map);
-    });
+  if (exampleButton) exampleButton.disabled=false;
+  function locateExample() {
+    const example=groups.signal.find(item=>item[4]?.['railway:signal:main:states']) || groups.signal[0];
+    if (!example) return null;
+    const checkbox=document.getElementById(`${prefix}Infra-signal`);
+    if (checkbox) checkbox.checked=true;
+    map.setView([example[1],example[2]],16,{animate:false});
+    render();
+    if (highlight) map.removeLayer(highlight);
+    highlight=L.circleMarker([example[1],example[2]],{
+      pane:'infra-highlight',radius:12,weight:3,color:'#ffe08a',fillColor:'#ad8dff',fillOpacity:.35,interactive:false,
+    }).addTo(map);
+    L.popup().setLatLng([example[1],example[2]]).setContent(infrastructureNodePopup(example)).openOn(map);
+    return example;
+  }
+  async function reload() {
+    applyInfrastructure(await loadInfrastructureData({refresh:true}));
+    render();
+    return data;
   }
   map.on('click',event=>{
     if (!canOpen() || !renderedNodes.length) return;
@@ -178,5 +207,5 @@ export async function initializeInfrastructure(map, prefix, {canOpen=()=>true}={
     }
   });
   render();
-  return {render};
+  return {render, locateExample, reload, sourceDate:()=>data?.source_date || null};
 }

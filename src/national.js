@@ -1,12 +1,12 @@
 import { LIVE_POLL_MS, summarizeLive, isExpressService } from './realtime.js?v=12';
 import { fetchLivePositions } from './live-source.js?v=17';
 import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live-motion.js?v=12';
-import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=12';
+import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=27';
 import { initializeLimitations } from './limitations.js?v=12';
 import { initializeCancellations } from './cancellations.js?v=26';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
-import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=26';
-import { bindPopupOverlayGuard } from './map-popup.js?v=26';
+import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=27';
+import { bindPopupOverlayGuard } from './map-popup.js?v=28';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
@@ -194,7 +194,24 @@ export async function initializeNationalMap(setupBasemap) {
     if (map.getZoom()>=12) ensureNationalInfrastructure();
   };
   map.on('zoomend', maybeLoadNationalInfrastructure);
-  nationalEl('nationalInfraExample')?.addEventListener('click',()=>ensureNationalInfrastructure());
+  const exampleButton=nationalEl('nationalInfraExample');
+  if (exampleButton) {
+    exampleButton.disabled=false;
+    exampleButton.addEventListener('click', async()=>{
+      const previous=exampleButton.textContent;
+      exampleButton.disabled=true;
+      exampleButton.textContent='Cargando señal de ejemplo…';
+      try {
+        const infra=await ensureNationalInfrastructure();
+        if (!infra?.locateExample?.()) throw new Error('No hay una señal OSM de ejemplo en el extracto.');
+      } catch (error) {
+        nationalEl('nationalInfraStatus').textContent=error.message || 'No se pudo localizar una señal de ejemplo.';
+      } finally {
+        exampleButton.disabled=false;
+        exampleButton.textContent=previous;
+      }
+    });
+  }
   function nationalSelectedColor() {
     return document.documentElement.dataset.theme==='dark' ? '#ffe08a' : '#c97832';
   }
@@ -418,12 +435,24 @@ export async function initializeNationalMap(setupBasemap) {
     else if (!nationalEl('nationalView').hidden) {renderLive();nationalMotion.resume();refreshLive();}
   });
 
-  try {
-    dataset=await loadSpainNetwork();
-    if (!Array.isArray(dataset.features) || !dataset.counts) throw new Error('Formato nacional no válido');
+  function osmSnapshotAgeDays(dateText) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText || '')) return null;
+    const stamp=Date.parse(`${dateText}T00:00:00Z`);
+    if (!Number.isFinite(stamp)) return null;
+    return Math.floor((Date.now()-stamp)/86400000);
+  }
+  function osmDateLabel(dateText) {
+    const date=dateText || 'fecha desconocida';
+    const age=osmSnapshotAgeDays(dateText);
+    return age!==null && age>14 ? `Instantánea OSM · ${date} · DATO ANTIGUO` : `Instantánea OSM · ${date}`;
+  }
+  async function applyNationalDataset(next) {
+    if (!Array.isArray(next.features) || !next.counts) throw new Error('Formato nacional no válido');
+    dataset=next;
     const grouped=Object.fromEntries(NATIONAL_ORDER.map(key=>[key,[]]));
     for (const feature of dataset.features) if (grouped[feature[1]] && Array.isArray(feature[6])) grouped[feature[1]].push(feature[6]);
     for (const key of NATIONAL_ORDER) {
+      if (layers[key]) map.removeLayer(layers[key]);
       const style=nationalCurrentStyle(key);
       layers[key]=L.polyline(grouped[key],{...style,renderer:renderers[key],interactive:false,smoothFactor:1.2});
       if (isVisible(key)) layers[key].addTo(map);
@@ -433,12 +462,44 @@ export async function initializeNationalMap(setupBasemap) {
     }
     featureIndex=nationalIndexFeatures(dataset.features);
     nationalEl('nationalWayCount').textContent=dataset.features.length.toLocaleString('es-ES');
-    nationalEl('nationalDataDate').textContent=`Instantánea OSM · ${dataset.source_date || 'fecha desconocida'}`;
+    nationalEl('nationalDataDate').textContent=osmDateLabel(dataset.source_date);
     updateSourceStatus();
     nationalEl('nationalNotice').textContent='Vías OSM · pulsa un tramo para consultar sus datos.';
-    nationalEl('nationalInfraStatus').textContent='Acerca el mapa (zoom 12+) para cargar elementos OSM.';
+    nationalEl('nationalNotice').parentElement.classList.remove('error');
     renderStations();
     maybeLoadNationalInfrastructure();
+  }
+  const osmRefreshButton=nationalEl('nationalOsmRefresh');
+  const osmRefreshStatus=nationalEl('nationalOsmRefreshStatus');
+  async function refreshOsmSnapshot() {
+    if (!osmRefreshButton) return;
+    osmRefreshButton.disabled=true;
+    if (osmRefreshStatus) osmRefreshStatus.textContent='Recargando la instantánea OSM publicada…';
+    try {
+      const next=await loadSpainNetwork({refresh:true});
+      await applyNationalDataset(next);
+      const infra=await ensureNationalInfrastructure();
+      if (infra?.reload) await infra.reload();
+      const infraDate=infra?.sourceDate?.() || next.source_date;
+      if (osmRefreshStatus) {
+        osmRefreshStatus.textContent=`Instantánea OSM recargada · vías ${next.source_date || 'fecha desconocida'} · elementos ${infraDate || 'fecha desconocida'}. Es la copia publicada, no una consulta OSM en directo.`;
+      }
+    } catch (error) {
+      if (osmRefreshStatus) osmRefreshStatus.textContent=`No se pudo actualizar la instantánea OSM: ${error.message}. Se conserva la copia actual.`;
+    } finally {
+      osmRefreshButton.disabled=false;
+    }
+  }
+  osmRefreshButton?.addEventListener('click',refreshOsmSnapshot);
+
+  try {
+    await applyNationalDataset(await loadSpainNetwork());
+    nationalEl('nationalInfraStatus').textContent='Cargando recuentos de elementos OSM…';
+    ensureNationalInfrastructure().then(()=>{
+      if (map.getZoom()<12) nationalEl('nationalInfraStatus').textContent='Acerca el mapa (zoom 12+) para ver elementos OSM.';
+    }).catch(()=>{
+      nationalEl('nationalInfraStatus').textContent='No se pudieron cargar los elementos OSM.';
+    });
   } catch (error) {
     nationalEl('nationalNotice').textContent=`No se pudo cargar la red nacional: ${error.message}.`;
     nationalEl('nationalNotice').parentElement.classList.add('error');

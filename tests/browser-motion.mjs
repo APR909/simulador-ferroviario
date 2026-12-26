@@ -24,7 +24,7 @@ async function page(options={}) {
     Lvalue=v;if(v?.map){const old=v.map;v.map=(id,...args)=>{const map=old(id,...args);window.__testMaps[id]=map;return map}}}})});
   return p;
 }
-async function nationalReady(p){await p.waitForFunction(()=>document.querySelector('#nationalWayCount')?.textContent==='45.695',null,{timeout:60000});}
+async function nationalReady(p){await p.waitForFunction(()=>/^\d{1,3}(\.\d{3})+$/.test(document.querySelector('#nationalWayCount')?.textContent||''),null,{timeout:60000});}
 const getLat=(p,map,id)=>p.evaluate(({map,id})=>{
   const m=Object.values(window.__testMaps[map]._layers).find(x=>x.options?.title?.includes(id));
   return m ? m.getLatLng().lat : null;

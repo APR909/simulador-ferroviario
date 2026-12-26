@@ -4,8 +4,8 @@ import { fetchRadarPositions } from './live-source.js?v=17';
 import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, liveTimeDiffers } from './timetable-follow.js';
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
-import { corridorFeatures, corridorLatLngs, loadSpainNetwork, preferCorridorGroups, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=26';
-import { bindPopupOverlayGuard } from './map-popup.js?v=26';
+import { corridorFeatures, corridorLatLngs, loadSpainNetwork, preferCorridorGroups, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
+import { bindPopupOverlayGuard } from './map-popup.js?v=28';
 
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{

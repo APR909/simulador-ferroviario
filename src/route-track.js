@@ -97,18 +97,31 @@ export function preferCorridorGroups(points,kind='') {
 }
 
 let networkPromise=null;
-export function loadSpainNetwork() {
-  if(networkPromise)return networkPromise;
-  networkPromise=(async()=>{
+function validSpainNetwork(payload) {
+  return Boolean(payload && Array.isArray(payload.features) && payload.counts);
+}
+async function fetchSpainNetwork({refresh=false}={}) {
+  if(!refresh) {
     if(window.RAIL_SPAIN_SAMPLE?.features)return window.RAIL_SPAIN_SAMPLE;
     if(window.RAIL_SPAIN_NETWORK?.features)return window.RAIL_SPAIN_NETWORK;
-    const response=await fetch('./data/espana-osm.json');
-    if(!response.ok)throw new Error(`HTTP ${response.status}`);
-    const payload=await response.json();
-    if(!Array.isArray(payload?.features))throw new Error('Formato nacional no válido');
-    window.RAIL_SPAIN_NETWORK=payload;
-    return payload;
-  })().catch(error=>{networkPromise=null;throw error;});
+  }
+  const url=refresh ? `./data/espana-osm.json?t=${Date.now()}` : './data/espana-osm.json';
+  const response=await fetch(url, refresh ? {cache:'no-store'} : undefined);
+  if(!response.ok)throw new Error(`HTTP ${response.status}`);
+  const payload=await response.json();
+  if(!validSpainNetwork(payload))throw new Error('Formato nacional no válido');
+  window.RAIL_SPAIN_NETWORK=payload;
+  return payload;
+}
+export function loadSpainNetwork({refresh=false}={}) {
+  if(refresh) {
+    return fetchSpainNetwork({refresh:true}).then(payload=>{
+      networkPromise=Promise.resolve(payload);
+      return payload;
+    });
+  }
+  if(networkPromise)return networkPromise;
+  networkPromise=fetchSpainNetwork().catch(error=>{networkPromise=null;throw error;});
   return networkPromise;
 }
 
