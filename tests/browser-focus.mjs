@@ -115,6 +115,18 @@ try {
   await page.locator('#timetableFocusNext').filter({ hasText: /Próxima parada|Siguiente parada|Salida/ }).waitFor({ timeout: 15000 });
   assert.match(await page.locator('#timetableFocusBasis').innerText(), /GPS publicada|horario publicado|tablón actual/);
   assert.ok(await page.locator('#timetableMap .timetable-selected-train').count() >= 1, 'el modo foco debe mostrar el icono ámbar');
+  const routePoints = await page.evaluate(() => {
+    const mapEl = document.getElementById('timetableMap');
+    const leaflet = window.__vialabMaps?.find(item => item.getContainer?.() === mapEl);
+    let longest = 0;
+    leaflet?.eachLayer?.(layer => {
+      const latlngs = layer.getLatLngs?.();
+      const flat = Array.isArray(latlngs?.[0]) ? latlngs.flat(Infinity) : latlngs;
+      if (Array.isArray(flat)) longest = Math.max(longest, flat.length);
+    });
+    return longest;
+  });
+  assert.ok(routePoints > 8, 'el modo foco debe dibujar un trazado continuo, no solo la cuerda entre paradas');
   await page.locator('#timetableFocusExit').click();
   await page.locator('#timetableFocus').waitFor({ state: 'hidden', timeout: 5000 });
   assert.deepEqual(errors.filter(message => !/Failed to load resource|net::ERR|openfreemap|WebGL/i.test(message)), []);

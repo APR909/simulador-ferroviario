@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   buildFocusTrackPath,
   estimateFocusProgress,
   focusCanEnter,
   focusJourneyStops,
   focusNextStopSummary,
+  focusRouteLatLngs,
   focusSegmentLabel,
   formatFocusMinutes,
   locateFocusTrain,
@@ -122,4 +124,37 @@ test('la próxima publicada del GPS manda sobre el horario para el rótulo', () 
   assert.equal(focusCanEnter({ lineId: 'cer:C1:1' }), true);
   assert.equal(focusCanEnter({}), false);
   assert.match(focusNextStopSummary({ vehicle: { next_station: 'Miranda de Ebro' } }).label, /Miranda de Ebro/);
+});
+
+test('un hueco corto entre tramos OSM se une en un solo trazado', () => {
+  const split = [
+    [1, 'rail', 'norte', '', '', 'rail', [[37.390, -5.980], [37.200, -5.990]], {}],
+    [2, 'rail', 'sur', '', '', 'rail', [[37.1994, -5.990], [36.530, -6.290]], {}],
+  ];
+  const path = buildFocusTrackPath([[37.390, -5.980], [36.530, -6.290]], split, { kind: '' });
+  assert.equal(path.source, 'osm');
+  assert.equal(focusRouteLatLngs(path).length, 1);
+  assert.ok(path.points.length > 3);
+});
+
+test('si el tramo cae a la cuerda no se devuelven fragmentos OSM sueltos', () => {
+  const stray = [
+    [1, 'rail', 'lejos', '', '', 'rail', [[36.92, -6.08], [36.85, -6.10], [36.78, -6.12]], {}],
+  ];
+  const path = buildFocusTrackPath([[37.3775, -5.9795], [36.529, -6.288]], stray, { kind: '' });
+  assert.equal(path.source, 'chord');
+  assert.deepEqual(focusRouteLatLngs(path), []);
+});
+
+test('San Bernardo–Cádiz sigue la vía OSM continua y no la cuerda diagonal', async () => {
+  const data = JSON.parse(await readFile(new URL('../data/espana-osm.json', import.meta.url), 'utf8'));
+  const stops = [[37.3775, -5.9795], [36.529, -6.288]];
+  const path = buildFocusTrackPath(stops, data.features, { kind: '' });
+  assert.equal(path.source, 'osm');
+  assert.equal(focusRouteLatLngs(path).length, 1);
+  const lebrija = [36.918, -6.078];
+  const onTrack = nearestFocusPointOnPath(path.points, lebrija[0], lebrija[1]);
+  const chordMid = [(stops[0][0] + stops[1][0]) / 2, (stops[0][1] + stops[1][1]) / 2];
+  assert.ok(onTrack.distance < 2500, `el trazado debe pasar cerca de Lebrija, no a ${onTrack.distance.toFixed(0)} m`);
+  assert.ok(nearestFocusPointOnPath(path.points, chordMid[0], chordMid[1]).distance > 2000, 'el trazado no debe ser la cuerda diagonal');
 });

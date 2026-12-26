@@ -4,9 +4,9 @@ import { fetchRadarPositions } from './live-source.js?v=17';
 import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, liveTimeDiffers } from './timetable-follow.js';
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
-import { corridorFeatures, corridorLatLngs, loadSpainNetwork, preferCorridorGroups, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
+import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusSegmentBasis, focusSegmentLabel, locateFocusTrain } from './timetable-focus.js?v=29';
+import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain } from './timetable-focus.js?v=30';
 
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
@@ -181,15 +181,12 @@ export async function initializeTimetableView(setupBasemap) {
   function routeStroke() {
     return document.documentElement.dataset.theme==='dark' ? '#7ddec0' : '#1f7a68';
   }
-  function drawCorridor(points,kind='') {
+  function drawCorridor(points,kind='',pulseKey='') {
     if(!spainNetwork?.features || points.length<2)return false;
-    const groups=preferCorridorGroups(points,kind);
-    if(!groups.length)return false;
-    const maxMeters=kind==='commuter'?8000:10000;
-    let features=corridorFeatures(spainNetwork.features,points,{groups:groups[0]==='highspeed'?['highspeed']:groups,maxMeters});
-    if(features.length<4)features=corridorFeatures(spainNetwork.features,points,{groups,maxMeters});
-    const latlngs=corridorLatLngs(features);
+    const path=buildFocusTrackPath(points,spainNetwork.features,{kind});
+    const latlngs=focusRouteLatLngs(path);
     if(!latlngs.length)return false;
+    if(pulseKey)armSelectedLinePulse(pulseKey);
     L.polyline(latlngs,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:4.5,opacity:.95,
       className:selectedLineClass(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(trackLayer);
     return true;
@@ -208,11 +205,11 @@ export async function initializeTimetableView(setupBasemap) {
     const line=selectedLine();
     if(!line){armSelectedLinePulse('');return;}
     if(state.selected || state.current.selectedId)return;
-    armSelectedLinePulse(`line:${line.id}`);
     clearRouteDrawing();
     const visits=line.spine?.visits || [];
     const points=visits.map(visit=>[visit.station.latitude,visit.station.longitude]).filter(point=>point.every(Number.isFinite));
-    const tracked=drawCorridor(points,line.kind);
+    const tracked=drawCorridor(points,line.kind,`line:${line.id}`);
+    if(!tracked)armSelectedLinePulse(`line:${line.id}`);
     if(points.length>1)drawScheduleLine(points,{color:'#1f7a68',weight:3,opacity:tracked ? .7 : .85});
     for(const visit of visits) {
       if(!Number.isFinite(visit.station.latitude) || !Number.isFinite(visit.station.longitude))continue;
@@ -428,10 +425,10 @@ export async function initializeTimetableView(setupBasemap) {
       : 'Línea entre paradas programadas · puntos de la instantánea actual; no son un recorrido GPS histórico.';
   }
   function drawJourney(journey,{fit=true}={}) {
-    armSelectedLinePulse(`journey:${journey.key}`);
     clearRouteDrawing();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
-    const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'');
+    const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'',`journey:${journey.key}`);
+    if(!tracked)armSelectedLinePulse(`journey:${journey.key}`);
     drawScheduleLine(coordinates,{color:'#32a893',weight:3,opacity:tracked ? .45 : .55});
     journey.pattern.visits.forEach((visit,index)=>{
       const terminal=index===0||index===journey.pattern.visits.length-1;
@@ -658,9 +655,9 @@ export async function initializeTimetableView(setupBasemap) {
   // Keep a selected, unmatched train truthful across loss and recovery. The
   // schematic is restored on reappearance without moving the user's map.
   function drawUnmatchedCurrent(vehicle,{focus=false}={}) {
-    armSelectedLinePulse(vehicle ? `current:${vehicle.id}` : '');
     clearRouteDrawing();
     if(!vehicle) {
+      armSelectedLinePulse('');
       timetableElement('timetableJourneyMeta').textContent=currentSelectionUnavailable();
       timetableElement('timetableMapNotice').textContent='Sin posición actual confirmada; no se dibuja un recorrido observado.';
       timetableElement('timetableBoardStatus').textContent='Sin datos actuales del tren seleccionado; no se inventan horarios.';
@@ -681,7 +678,8 @@ export async function initializeTimetableView(setupBasemap) {
     const points=[[vehicle.latitude,vehicle.longitude]];
     if(start && end && [start[2],start[3],end[2],end[3]].every(Number.isFinite)) {
       const endpoints=[[start[2],start[3]],[end[2],end[3]]];
-      const tracked=drawCorridor(endpoints);
+      const tracked=drawCorridor(endpoints,'',`current:${vehicle.id}`);
+      if(!tracked)armSelectedLinePulse(`current:${vehicle.id}`);
       drawScheduleLine(endpoints,{color:'#32a893',weight:3,opacity:tracked ? .55 : .8});
       for(const point of endpoints)L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:'#f4efe4',fillOpacity:1}).addTo(drawing);
       points.push(...endpoints);
@@ -972,6 +970,7 @@ export async function initializeTimetableView(setupBasemap) {
   function drawFocusLayer({fit=false}={}) {
     focusLayer.clearLayers();
     if(!state.focus.active)return;
+    trackLayer.clearLayers();
     const path=rebuildFocusPath();
     if(path.points.length>1) {
       L.polyline(path.points,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:6,opacity:.95,
