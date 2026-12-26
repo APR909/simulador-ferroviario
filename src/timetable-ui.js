@@ -3,8 +3,9 @@ import { LIVE_POLL_MS, summarizeLive, recentTimestamp } from './realtime.js?v=12
 import { fetchRadarPositions } from './live-source.js?v=17';
 import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, liveTimeDiffers } from './timetable-follow.js';
-import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations } from './timetable-lines.js?v=20';
-import { corridorFeatures, corridorLatLngs, loadSpainNetwork, preferCorridorGroups, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=25';
+import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
+import { corridorFeatures, corridorLatLngs, loadSpainNetwork, preferCorridorGroups, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=26';
+import { bindPopupOverlayGuard } from './map-popup.js?v=26';
 
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
@@ -45,6 +46,7 @@ function selectedTrainIcon() {
 export async function initializeTimetableView(setupBasemap) {
   const map=L.map('timetableMap',{zoomControl:false,preferCanvas:true,zoomSnap:.5,maxZoom:18}).setView([40,-4],6);
   L.control.zoom({position:'topright'}).addTo(map);
+  bindPopupOverlayGuard(map);
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
   map.createPane('timetable-route'); map.getPane('timetable-route').style.zIndex='430';
   const routeRenderer=L.svg({pane:'timetable-route',padding:.5});
@@ -316,9 +318,26 @@ export async function initializeTimetableView(setupBasemap) {
     }
     if(!rows.length)box.append(timetableNode('p','Ahora no hay trenes detectados ni servicios programados de esta línea.','timetable-empty'));
   }
+  function maybeChooseDefaultLine() {
+    if(state.line.selectedId || !state.index || state.line.query)return false;
+    if(timetableLayout?.getAttribute('data-tab')!=='line')return false;
+    const picked=pickDefaultTimetableLine(state.line.groups,{
+      kind:state.line.kind,
+      vehicles:state.current.status==='ready'?state.current.vehicles:[],
+      matches:state.current.matches,
+    });
+    if(!picked)return false;
+    if(state.selected || state.current.selectedId){
+      state.line.selectedId=picked.id;
+      return false;
+    }
+    chooseLine(picked.id);
+    return true;
+  }
   function renderLinePanel() {
     const status=timetableElement('timetableLineStatus');
     if(!status)return;
+    if(maybeChooseDefaultLine())return;
     fillLineSelect();
     const line=selectedLine();
     fillLineStations(line);

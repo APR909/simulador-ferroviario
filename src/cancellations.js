@@ -1,6 +1,6 @@
 // GTFS-RT reported trip cancellations, located at the scheduled ORIGIN only.
 // These are not incident causes or coordinates of an infrastructure failure.
-import { shouldUseLocalApi, markLocalApiMissing } from './host.js';
+import { shouldUseLocalApi, markLocalApiMissing } from './host.js?v=26';
 
 export const CANCELLATION_POLL_MS=30000;
 const CANCELLATION_WINDOW=24*60*60;
@@ -155,6 +155,7 @@ export function initializeCancellations(map) {
     finally {clearTimeout(timer);busy=false;el('cancelRefresh').disabled=false;render();}
   }
   el('cancelToggle').addEventListener('change',render);el('cancelRefresh').addEventListener('click',refresh);
+  if(!localApi()){mode='static';render();}
   setInterval(()=>{if(!document.hidden&&!el('nationalView').hidden)refresh();},CANCELLATION_POLL_MS);
   setInterval(()=>{if(!document.hidden&&!el('nationalView').hidden)render();},5000);
   document.addEventListener('visibilitychange',()=>{

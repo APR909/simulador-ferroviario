@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexTimetable } from '../src/timetable.js';
-import { buildTimetableLines, vehicleOnTimetableLine, lineBoardPasses, mergeLineCirculations } from '../src/timetable-lines.js';
+import { buildTimetableLines, vehicleOnTimetableLine, lineBoardPasses, mergeLineCirculations, pickDefaultTimetableLine, isReplacementBusLine } from '../src/timetable-lines.js';
 
 const when = Date.parse('2026-10-31T10:00:00+01:00');
 
@@ -99,4 +99,19 @@ test('el mismo número con ceros a la izquierda también se unifica si es único
   assert.equal(rows.length, 1);
   assert.equal(rows[0].status, 'detected');
   assert.equal(rows[0].journey.key, journey.key);
+});
+
+test('la línea por defecto evita el BUS y prefiere un servicio ferroviario detectado', () => {
+  const lines = [
+    { id: 'bus', kind: 'commuter', route: 'BUS', label: 'BUS · Feve-León', stations: [{}, {}, {}, {}], patterns: [{}, {}] },
+    { id: 'c1', kind: 'commuter', route: 'C1', label: 'C1 · Madrid', stations: [{}, {}, {}, {}, {}], patterns: [{}, {}, {}], codes: new Set(['100']), feed: 1 },
+    { id: 'r1', kind: 'commuter', route: 'R1', label: 'R1 · Costa', stations: [{}, {}], patterns: [{}], codes: new Set(['200']), feed: 1 },
+  ];
+  assert.equal(isReplacementBusLine(lines[0]), true);
+  assert.equal(pickDefaultTimetableLine(lines, { kind: 'commuter' }).id, 'c1');
+  const detected = pickDefaultTimetableLine(lines, {
+    kind: 'commuter',
+    vehicles: [{ type: 'commuter', line: 'R1', origin_code: '200', destination_code: '200' }],
+  });
+  assert.equal(detected.id, 'r1');
 });

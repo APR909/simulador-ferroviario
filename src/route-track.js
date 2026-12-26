@@ -101,10 +101,12 @@ export function loadSpainNetwork() {
   if(networkPromise)return networkPromise;
   networkPromise=(async()=>{
     if(window.RAIL_SPAIN_SAMPLE?.features)return window.RAIL_SPAIN_SAMPLE;
+    if(window.RAIL_SPAIN_NETWORK?.features)return window.RAIL_SPAIN_NETWORK;
     const response=await fetch('./data/espana-osm.json');
     if(!response.ok)throw new Error(`HTTP ${response.status}`);
     const payload=await response.json();
     if(!Array.isArray(payload?.features))throw new Error('Formato nacional no válido');
+    window.RAIL_SPAIN_NETWORK=payload;
     return payload;
   })().catch(error=>{networkPromise=null;throw error;});
   return networkPromise;

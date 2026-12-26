@@ -151,11 +151,39 @@ function longDistanceLines(patterns) {
   });
 }
 
+/** Replacement bus workings published inside the Cercanías GTFS. */
+export function isReplacementBusLine(line) {
+  const route = String(line?.route || '').trim().toLocaleUpperCase('es-ES');
+  const label = String(line?.label || '').trim().toLocaleUpperCase('es-ES');
+  return route === 'BUS' || route.startsWith('BUS ') || label.startsWith('BUS ');
+}
+
+function defaultLineScore(line, kind) {
+  let score = Math.min(line?.stations?.length || 0, 40) + Math.min(line?.patterns?.length || 0, 40);
+  const route = String(line?.route || '');
+  if (kind === 'commuter' && /^C\d/i.test(route)) score += 100;
+  if (kind === 'long_distance' && /^(AVE|AVLO|AVANT)/i.test(route)) score += 100;
+  return score;
+}
+
+/** Prefer a rail line with detected trains; never default to a BUS working. */
+export function pickDefaultTimetableLine(lines, { kind = 'commuter', vehicles = [], matches = new Map() } = {}) {
+  const ofKind = (lines || []).filter(line => line?.kind === kind);
+  const rail = ofKind.filter(line => !isReplacementBusLine(line));
+  const pool = rail.length ? rail : ofKind;
+  if (!pool.length) return null;
+  const matchMap = matches instanceof Map ? matches : new Map();
+  const detected = pool.filter(line => (vehicles || []).some(vehicle => vehicleOnTimetableLine(vehicle, line, matchMap.get(vehicle.id))));
+  const ranked = (detected.length ? detected : pool).slice().sort((a, b) =>
+    defaultLineScore(b, kind) - defaultLineScore(a, kind) || a.label.localeCompare(b.label, 'es', { numeric: true }));
+  return ranked[0] || null;
+}
+
 /** Lines present in the timetable snapshot. Empty when the index is missing. */
 export function buildTimetableLines(index) {
   const patterns = Array.isArray(index?.patterns) ? index.patterns : [];
   return [...commuterLines(patterns.filter(pattern => pattern.feed === 1)), ...longDistanceLines(patterns.filter(pattern => pattern.feed === 0))]
-    .sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label, 'es', { numeric: true }));
+    .sort((a, b) => Number(isReplacementBusLine(a)) - Number(isReplacementBusLine(b)) || a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label, 'es', { numeric: true }));
 }
 
 export function lineById(lines, id) {

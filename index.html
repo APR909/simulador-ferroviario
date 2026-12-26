@@ -24,9 +24,13 @@
   <meta name="twitter:image:alt" content="Vía Lab: mapa ferroviario de España">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('vialab-theme') === 'light' ? 'light' : 'dark'; } catch (_) { document.documentElement.dataset.theme = 'dark'; }</script>
   <title>Vía Lab · Red ferroviaria de España</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="shortcut icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="styles.css?v=26">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap">Saltar al mapa</a>
@@ -54,10 +58,12 @@
         <div class="eyebrow"><span class="index-tag">01 / RED NACIONAL</span><span class="mini-line"></span></div>
         <h1>España en<br> movimiento<span class="heading-dot">.</span></h1>
         <p>Vías ferroviarias de OpenStreetMap y posiciones observadas de Renfe cuando son recientes.</p>
+        <p class="independent-note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
       </div>
 
       <section class="panel-section national-cancellations" aria-labelledby="cancel-heading">
         <div class="section-title"><h2 id="cancel-heading">CANCELACIONES AV · RENFE</h2><span id="cancelBadge" class="live-badge offline">CARGANDO</span></div>
+        <p class="cancel-static-note">Cancelaciones AV de Renfe: solo con <code>servidor.py</code> en local. Esta publicación estática no consulta el feed de cancelaciones. Arranca servidor.py en local para ver avisos recientes de Renfe.</p>
         <div class="cancel-card" aria-live="polite">
           <div class="ltv-card-head"><span class="cancel-key" aria-hidden="true">×</span><div><b>Próximas salidas identificadas</b><small>AVE · Avlo · Avant · próximas 24 horas</small></div><strong id="cancelCount">—</strong></div>
           <div id="cancelSourceDate" class="ltv-date">Consultando el feed de Renfe…</div>
@@ -174,6 +180,7 @@
         <div class="eyebrow"><span class="index-tag">02 / ITINERARIOS</span><span class="mini-line"></span></div>
         <h1>Viajes en<br> el tiempo<span class="heading-dot">.</span></h1>
         <p>Explora los itinerarios programados de las últimas 24 horas. <b>No son posiciones GPS históricas ni confirman que el tren circulase.</b></p>
+        <p class="independent-note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
       </div>
       <div class="timetable-tabs" role="tablist" aria-label="Secciones de itinerarios">
         <button type="button" role="tab" id="timetableTabCurrent" data-timetable-tab="current" aria-selected="true" aria-controls="timetablePanelCurrent">En curso</button>
@@ -249,6 +256,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=25"></script>
+  <script type="module" src="src/app.js?v=26"></script>
 </body>
 </html>

@@ -24,6 +24,10 @@
   <meta name="twitter:image:alt" content="Vía Lab: mapa ferroviario de España">
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('vialab-theme') === 'light' ? 'light' : 'dark'; } catch (_) { document.documentElement.dataset.theme = 'dark'; }</script>
   <title>Vía Lab · Red ferroviaria de España</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="shortcut icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>
 /* required styles */
 
@@ -1114,7 +1118,17 @@ html[data-theme="dark"] .timetable-current-result .timetable-current-badge,html[
 .source-status span{border:1px solid #d7e4d8;border-radius:999px;padding:5px 9px;background:#fff;color:#4d6b5d;font-weight:700}
 .source-status span[data-state="warn"]{border-color:#e4c9a4;background:#fff7ec;color:#8a5a2b}
 .source-status span[data-state="ok"]{border-color:#c5e0cf;background:#eef8f1;color:#2d6d55}
-.national-cancellations.is-static-unavailable .cancel-option,.national-cancellations.is-static-unavailable .cancel-warning,.national-cancellations.is-static-unavailable .ltv-details,.national-cancellations.is-static-unavailable .ltv-sources{display:none}
+.independent-note{margin:10px 0 0;max-width:270px;color:#5d756b;font-size:12px;line-height:1.45;font-weight:650}
+html[data-theme="dark"] .independent-note{color:#c5ddd0}
+.cancel-static-note{display:none;margin:0;color:#7a6a62;font-size:12px;line-height:1.45}
+.cancel-static-note code{font-size:11px}
+.national-cancellations.is-static-unavailable{padding-top:12px;padding-bottom:12px}
+.national-cancellations.is-static-unavailable .section-title,.national-cancellations.is-static-unavailable .cancel-card,.national-cancellations.is-static-unavailable .cancel-option,.national-cancellations.is-static-unavailable .cancel-warning,.national-cancellations.is-static-unavailable .ltv-details,.national-cancellations.is-static-unavailable .ltv-footer,.national-cancellations.is-static-unavailable .ltv-sources{display:none}
+.national-cancellations.is-static-unavailable .cancel-static-note{display:block}
+html[data-theme="dark"] .cancel-static-note{color:#d7c2b8}
+.map-wrap .leaflet-container{z-index:1}
+.map-wrap.has-map-popup .leaflet-container{z-index:620}
+.leaflet-popup-pane{z-index:700}
 .timetable-tabs{display:flex;gap:6px;margin:0 0 12px}
 .timetable-tabs button{flex:1;border:1px solid #d5e4d8;border-radius:6px;background:#f4f8f4;color:#3d6758;font-size:13px;font-weight:800;padding:8px 10px}
 .timetable-tabs button[aria-selected="true"]{background:#205c50;border-color:#205c50;color:#fff}
@@ -1219,10 +1233,12 @@ html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-sha
         <div class="eyebrow"><span class="index-tag">01 / RED NACIONAL</span><span class="mini-line"></span></div>
         <h1>España en<br> movimiento<span class="heading-dot">.</span></h1>
         <p>Vías ferroviarias de OpenStreetMap y posiciones observadas de Renfe cuando son recientes.</p>
+        <p class="independent-note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
       </div>
 
       <section class="panel-section national-cancellations" aria-labelledby="cancel-heading">
         <div class="section-title"><h2 id="cancel-heading">CANCELACIONES AV · RENFE</h2><span id="cancelBadge" class="live-badge offline">CARGANDO</span></div>
+        <p class="cancel-static-note">Cancelaciones AV de Renfe: solo con <code>servidor.py</code> en local. Esta publicación estática no consulta el feed de cancelaciones. Arranca servidor.py en local para ver avisos recientes de Renfe.</p>
         <div class="cancel-card" aria-live="polite">
           <div class="ltv-card-head"><span class="cancel-key" aria-hidden="true">×</span><div><b>Próximas salidas identificadas</b><small>AVE · Avlo · Avant · próximas 24 horas</small></div><strong id="cancelCount">—</strong></div>
           <div id="cancelSourceDate" class="ltv-date">Consultando el feed de Renfe…</div>
@@ -1339,6 +1355,7 @@ html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-sha
         <div class="eyebrow"><span class="index-tag">02 / ITINERARIOS</span><span class="mini-line"></span></div>
         <h1>Viajes en<br> el tiempo<span class="heading-dot">.</span></h1>
         <p>Explora los itinerarios programados de las últimas 24 horas. <b>No son posiciones GPS históricas ni confirman que el tren circulase.</b></p>
+        <p class="independent-note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
       </div>
       <div class="timetable-tabs" role="tablist" aria-label="Secciones de itinerarios">
         <button type="button" role="tab" id="timetableTabCurrent" data-timetable-tab="current" aria-selected="true" aria-controls="timetablePanelCurrent">En curso</button>
@@ -2542,6 +2559,7 @@ function initializeCancellations(map) {
     finally {clearTimeout(timer);busy=false;el('cancelRefresh').disabled=false;render();}
   }
   el('cancelToggle').addEventListener('change',render);el('cancelRefresh').addEventListener('click',refresh);
+  if(!localApi()){mode='static';render();}
   setInterval(()=>{if(!document.hidden&&!el('nationalView').hidden)refresh();},CANCELLATION_POLL_MS);
   setInterval(()=>{if(!document.hidden&&!el('nationalView').hidden)render();},5000);
   document.addEventListener('visibilitychange',()=>{
@@ -2665,10 +2683,12 @@ function loadSpainNetwork() {
   if(networkPromise)return networkPromise;
   networkPromise=(async()=>{
     if(window.RAIL_SPAIN_SAMPLE?.features)return window.RAIL_SPAIN_SAMPLE;
+    if(window.RAIL_SPAIN_NETWORK?.features)return window.RAIL_SPAIN_NETWORK;
     const response=await fetch('./data/espana-osm.json');
     if(!response.ok)throw new Error(`HTTP ${response.status}`);
     const payload=await response.json();
     if(!Array.isArray(payload?.features))throw new Error('Formato nacional no válido');
+    window.RAIL_SPAIN_NETWORK=payload;
     return payload;
   })().catch(error=>{networkPromise=null;throw error;});
   return networkPromise;
@@ -2721,7 +2741,62 @@ function selectedLineClass() {
   return 'vialab-line-selected vialab-line-pulse';
 }
 
+// --- map-popup.js ---
+/** Keep Leaflet popups readable above the custom map overlay cards. */
+
+const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base';
+
+function overlayBoxes(map) {
+  const wrap = map.getContainer()?.closest('.map-wrap');
+  if (!wrap) return [];
+  return [...wrap.querySelectorAll(OVERLAY_SELECTOR)].filter(element => {
+    const style = getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && style.position !== 'static';
+  }).map(element => element.getBoundingClientRect());
+}
+
+function overlap(a, b) {
+  const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return x > 1 && y > 1 ? { x, y } : null;
+}
+
+function nudgePopupClear(map, popup) {
+  const popupEl = popup?.getElement?.();
+  if (!popupEl) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const popupRect = popupEl.getBoundingClientRect();
+    let panX = 0, panY = 0;
+    for (const box of overlayBoxes(map)) {
+      const hit = overlap(popupRect, box);
+      if (!hit) continue;
+      const overlayMidX = (box.left + box.right) / 2;
+      const overlayMidY = (box.top + box.bottom) / 2;
+      const popupMidX = (popupRect.left + popupRect.right) / 2;
+      const popupMidY = (popupRect.top + popupRect.bottom) / 2;
+      // Leaflet panBy moves the centre in projected pixels: negative y shifts
+      // the visible content, including the popup, downward on screen.
+      if (hit.y <= hit.x) panY += overlayMidY <= popupMidY ? -(hit.y + 14) : (hit.y + 14);
+      else panX += overlayMidX <= popupMidX ? -(hit.x + 14) : (hit.x + 14);
+    }
+    if (!panX && !panY) return;
+    map.panBy([panX, panY], { animate: false });
+  }
+}
+
+function bindPopupOverlayGuard(map) {
+  const wrap = map.getContainer()?.closest('.map-wrap');
+  map.on('popupopen', event => {
+    wrap?.classList.add('has-map-popup');
+    requestAnimationFrame(() => nudgePopupClear(map, event.popup));
+  });
+  map.on('popupclose', () => {
+    wrap?.classList.remove('has-map-popup');
+  });
+}
+
 // --- national.js ---
+
 
 
 
@@ -2886,6 +2961,7 @@ function updateNationalLiveMarker(marker,vehicle) {
 async function initializeNationalMap(setupBasemap) {
   const map=L.map('nationalMap',{zoomControl:false,preferCanvas:true,zoomSnap:.5,maxZoom:19}).setView([40,-4],6);
   L.control.zoom({position:'topright'}).addTo(map);
+  bindPopupOverlayGuard(map);
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
   const layers={},renderers={};
   NATIONAL_ORDER.forEach((key,i)=>{
@@ -3140,9 +3216,7 @@ async function initializeNationalMap(setupBasemap) {
   });
 
   try {
-    const response=window.RAIL_SPAIN_SAMPLE ? null : await fetch('./data/espana-osm.json');
-    if (response && !response.ok) throw new Error(`HTTP ${response.status}`);
-    dataset=window.RAIL_SPAIN_SAMPLE || await response.json();
+    dataset=await loadSpainNetwork();
     if (!Array.isArray(dataset.features) || !dataset.counts) throw new Error('Formato nacional no válido');
     const grouped=Object.fromEntries(NATIONAL_ORDER.map(key=>[key,[]]));
     for (const feature of dataset.features) if (grouped[feature[1]] && Array.isArray(feature[6])) grouped[feature[1]].push(feature[6]);
@@ -3610,11 +3684,39 @@ function longDistanceLines(patterns) {
   });
 }
 
+/** Replacement bus workings published inside the Cercanías GTFS. */
+function isReplacementBusLine(line) {
+  const route = String(line?.route || '').trim().toLocaleUpperCase('es-ES');
+  const label = String(line?.label || '').trim().toLocaleUpperCase('es-ES');
+  return route === 'BUS' || route.startsWith('BUS ') || label.startsWith('BUS ');
+}
+
+function defaultLineScore(line, kind) {
+  let score = Math.min(line?.stations?.length || 0, 40) + Math.min(line?.patterns?.length || 0, 40);
+  const route = String(line?.route || '');
+  if (kind === 'commuter' && /^C\d/i.test(route)) score += 100;
+  if (kind === 'long_distance' && /^(AVE|AVLO|AVANT)/i.test(route)) score += 100;
+  return score;
+}
+
+/** Prefer a rail line with detected trains; never default to a BUS working. */
+function pickDefaultTimetableLine(lines, { kind = 'commuter', vehicles = [], matches = new Map() } = {}) {
+  const ofKind = (lines || []).filter(line => line?.kind === kind);
+  const rail = ofKind.filter(line => !isReplacementBusLine(line));
+  const pool = rail.length ? rail : ofKind;
+  if (!pool.length) return null;
+  const matchMap = matches instanceof Map ? matches : new Map();
+  const detected = pool.filter(line => (vehicles || []).some(vehicle => vehicleOnTimetableLine(vehicle, line, matchMap.get(vehicle.id))));
+  const ranked = (detected.length ? detected : pool).slice().sort((a, b) =>
+    defaultLineScore(b, kind) - defaultLineScore(a, kind) || a.label.localeCompare(b.label, 'es', { numeric: true }));
+  return ranked[0] || null;
+}
+
 /** Lines present in the timetable snapshot. Empty when the index is missing. */
 function buildTimetableLines(index) {
   const patterns = Array.isArray(index?.patterns) ? index.patterns : [];
   return [...commuterLines(patterns.filter(pattern => pattern.feed === 1)), ...longDistanceLines(patterns.filter(pattern => pattern.feed === 0))]
-    .sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label, 'es', { numeric: true }));
+    .sort((a, b) => Number(isReplacementBusLine(a)) - Number(isReplacementBusLine(b)) || a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label, 'es', { numeric: true }));
 }
 
 function lineById(lines, id) {
@@ -3839,6 +3941,7 @@ function liveIdForJourney(matches,journeyKey) {
 
 
 
+
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
   timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
@@ -3878,6 +3981,7 @@ function selectedTrainIcon() {
 async function initializeTimetableView(setupBasemap) {
   const map=L.map('timetableMap',{zoomControl:false,preferCanvas:true,zoomSnap:.5,maxZoom:18}).setView([40,-4],6);
   L.control.zoom({position:'topright'}).addTo(map);
+  bindPopupOverlayGuard(map);
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
   map.createPane('timetable-route'); map.getPane('timetable-route').style.zIndex='430';
   const routeRenderer=L.svg({pane:'timetable-route',padding:.5});
@@ -4149,9 +4253,26 @@ async function initializeTimetableView(setupBasemap) {
     }
     if(!rows.length)box.append(timetableNode('p','Ahora no hay trenes detectados ni servicios programados de esta línea.','timetable-empty'));
   }
+  function maybeChooseDefaultLine() {
+    if(state.line.selectedId || !state.index || state.line.query)return false;
+    if(timetableLayout?.getAttribute('data-tab')!=='line')return false;
+    const picked=pickDefaultTimetableLine(state.line.groups,{
+      kind:state.line.kind,
+      vehicles:state.current.status==='ready'?state.current.vehicles:[],
+      matches:state.current.matches,
+    });
+    if(!picked)return false;
+    if(state.selected || state.current.selectedId){
+      state.line.selectedId=picked.id;
+      return false;
+    }
+    chooseLine(picked.id);
+    return true;
+  }
   function renderLinePanel() {
     const status=timetableElement('timetableLineStatus');
     if(!status)return;
+    if(maybeChooseDefaultLine())return;
     fillLineSelect();
     const line=selectedLine();
     fillLineStations(line);
