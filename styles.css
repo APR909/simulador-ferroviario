@@ -500,6 +500,7 @@ html[data-theme="dark"] .skip-link{background:#3d7a62}
 .timetable-selected-train-marker{background:transparent;border:0}
 .timetable-selected-train{display:grid;place-items:center;width:32px;height:32px;color:#ef9f43;filter:drop-shadow(0 0 1.2px #fff6e8) drop-shadow(0 0 1.4px #5a2e0c) drop-shadow(0 1px 2px #0007)}
 .timetable-selected-train svg{width:26px;height:26px;display:block}
+.timetable-selected-train.is-estimated{outline:2px dashed #f7c66d;outline-offset:2px;border-radius:8px}
 html[data-theme="dark"] .timetable-selected-train{color:#f0b15a;filter:drop-shadow(0 0 1.3px #fff3d4) drop-shadow(0 0 1.6px #2a1608) drop-shadow(0 1px 3px #000a)}
 html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-shadow(0 0 1.2px #fffaf0) drop-shadow(0 0 1.5px #6a3810) drop-shadow(0 1px 2px #0005)}
 
@@ -510,4 +511,61 @@ html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-sha
 @media (prefers-reduced-motion:reduce){
   .leaflet-pane .vialab-line-pulse{animation:none!important;stroke-opacity:1}
   .leaflet-pane .vialab-line-selected{filter:none}
+}
+
+/* Itinerary focus mode: full-viewport map with a compact stop submenu. */
+.timetable-map-header-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.timetable-detail-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.timetable-focus-enter{border:1px solid #badacc;border-radius:5px;background:#eaf7ef;color:#286e58;font-size:11px;font-weight:800;padding:8px 11px;min-height:40px}
+.timetable-focus-enter:hover:not(:disabled){background:#d5efdf}
+.timetable-line .timetable-focus-enter{width:100%;margin:10px 0 4px}
+.timetable-focus-ui[hidden]{display:none}
+.timetable-focus-ui{position:absolute;inset:0;z-index:650;pointer-events:none}
+.timetable-focus-top,.timetable-focus-panel,.timetable-focus-exit,.timetable-focus-panel button{pointer-events:auto}
+.timetable-focus-top{position:absolute;top:12px;left:12px;right:62px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.timetable-focus-exit,.timetable-focus-panel-head button{border:1px solid #d5e4d8;border-radius:6px;background:#fffffff2;color:#215e4d;font-size:12px;font-weight:800;padding:8px 11px;min-height:40px}
+.timetable-focus-next{margin:0;flex:1;min-width:180px;background:#fffffff2;border:1px solid #deebe1;border-radius:6px;padding:8px 10px;color:#215e4d;font-size:13px;font-weight:800;line-height:1.35;box-shadow:0 3px 14px #344e3b1c}
+.timetable-focus-panel{position:absolute;left:12px;top:92px;bottom:48px;width:min(340px,calc(100% - 78px));display:flex;flex-direction:column;background:#fffffff4;border:1px solid #d5e4d8;border-radius:8px;box-shadow:0 8px 28px #1d3a2c33;overflow:hidden}
+.timetable-focus-panel-head{display:flex;gap:8px;padding:8px;border-bottom:1px solid #e4eee6}
+.timetable-focus-panel-head .timetable-board-button{max-width:none;flex:1}
+.timetable-focus-body{min-height:0;overflow:auto;padding:8px 10px 12px}
+.timetable-focus-basis{margin:0 0 8px;color:#6c8072;font-size:11px;line-height:1.4}
+.timetable-focus-stops{display:grid;gap:6px}
+.timetable-focus-stop{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;padding:8px 9px;border:1px solid #e0eae0;border-radius:6px;background:#fff;color:#426356}
+.timetable-focus-stop strong{font-size:12px;color:#215e4d}
+.timetable-focus-stop span,.timetable-focus-stop small{font-size:11px;line-height:1.35}
+.timetable-focus-stop small{grid-column:1 / -1;color:#7a8f80}
+.timetable-focus-stop.is-next{background:#fff6e8;border-color:#e7c48a}
+.timetable-focus-segment{display:flex;align-items:center;gap:8px;padding:0 8px;color:#6d8478;font-size:11px;font-weight:750}
+.timetable-focus-segment i{flex:1;height:4px;border-radius:99px;background:#dce8df;overflow:hidden}
+.timetable-focus-segment b{display:block;height:100%;background:#2c9986}
+.timetable-focus-trains{display:grid;gap:6px;margin-top:10px}
+.timetable-focus-train{width:100%;text-align:left;padding:8px 9px;border:1px solid #e0eae0;border-radius:6px;background:#fff;color:#426356;font-size:11px}
+body.is-timetable-focus{overflow:hidden}
+body.is-timetable-focus .topbar,body.is-timetable-focus .skip-link{visibility:hidden}
+#timetableView.is-focus .timetable-sidebar,#timetableView.is-focus .timetable-detail,#timetableView.is-focus .timetable-map-header{display:none!important}
+#timetableView.is-focus .timetable-main{display:flex!important;padding:0;gap:0}
+#timetableView.is-focus .timetable-map-wrap{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:1400;border:0;border-radius:0;min-height:100vh;min-height:100dvh}
+#timetableView.is-focus .timetable-map-notice{display:none}
+#timetableView.is-focus .timetable-base{left:auto;right:12px;bottom:12px}
+#timetableView.is-focus.is-focus-collapsed .timetable-focus-body{display:none}
+#timetableView.is-focus.is-focus-collapsed .timetable-focus-panel{bottom:auto;height:auto}
+#timetableView.is-focus .leaflet-control-zoom{margin-top:12px!important;margin-right:12px!important}
+html[data-theme="dark"] .timetable-focus-enter{background:#284b3a;border-color:#5a896d;color:#e0f5e7}
+html[data-theme="dark"] .timetable-focus-enter:hover:not(:disabled){background:#38634d}
+html[data-theme="dark"] .timetable-focus-exit,html[data-theme="dark"] .timetable-focus-panel-head button,html[data-theme="dark"] .timetable-focus-next,html[data-theme="dark"] .timetable-focus-panel{background:#1a3028f2;border-color:#446455;color:#d9f5e6}
+html[data-theme="dark"] .timetable-focus-basis,html[data-theme="dark"] .timetable-focus-segment,html[data-theme="dark"] .timetable-focus-stop small{color:#b7d3c1}
+html[data-theme="dark"] .timetable-focus-stop,html[data-theme="dark"] .timetable-focus-train{background:#172b22;border-color:#405e4d;color:#d5eadc}
+html[data-theme="dark"] .timetable-focus-stop strong{color:#e7f7ee}
+html[data-theme="dark"] .timetable-focus-stop.is-next{background:#3a2e20;border-color:#d5a35a}
+html[data-theme="dark"] .timetable-focus-segment i{background:#2b4537}
+html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
+@media(max-width:650px){
+  .timetable-map-header-actions{align-items:stretch;width:100%}
+  .timetable-focus-top{right:58px}
+  .timetable-focus-panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:42vh}
+  #timetableView.is-focus .timetable-map-notice{display:none}
+  #timetableView.is-focus .timetable-base{display:none}
+  #timetableView.is-focus.is-focus-collapsed .timetable-focus-panel{top:auto;bottom:8px;max-height:none}
+  #timetableView.is-focus .timetable-focus-top{top:8px;left:8px;right:54px}
 }

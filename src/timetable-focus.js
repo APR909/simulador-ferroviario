@@ -1,0 +1,447 @@
+// Focus-mode helpers for Itinerarios. Track geometry comes from OSM when a
+// connected corridor exists; otherwise the stop chord is used and labelled.
+// A timetable or board estimate never becomes a GPS observation.
+
+import { isTimetableBoardValueFresh } from './timetable.js?v=16';
+import { stationNamesMatch } from './timetable-follow.js';
+import { corridorFeatures, preferCorridorGroups } from './route-track.js?v=27';
+
+const SNAP_STATION_METERS = 2500;
+const SNAP_GPS_METERS = 1800;
+const JOIN_METERS = 35;
+const MAX_PATH_RATIO = 4;
+const MAX_PATH_EXTRA_METERS = 8000;
+
+export function focusDistanceMeters(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180;
+  const p1 = lat1 * rad, p2 = lat2 * rad;
+  const dp = (lat2 - lat1) * rad, dl = (lon2 - lon1) * rad;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function focusToXY(lat, lon, lat0) {
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  return [lon * kx, lat * ky];
+}
+
+function projectOnSegment(lat, lon, a, b) {
+  const lat0 = (lat + a[0] + b[0]) / 3;
+  const p = focusToXY(lat, lon, lat0), p1 = focusToXY(a[0], a[1], lat0), p2 = focusToXY(b[0], b[1], lat0);
+  const dx = p2[0] - p1[0], dy = p2[1] - p1[1], length = dx * dx + dy * dy;
+  const t = length ? Math.max(0, Math.min(1, ((p[0] - p1[0]) * dx + (p[1] - p1[1]) * dy) / length)) : 0;
+  const point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  return { t, point, distance: focusDistanceMeters(lat, lon, point[0], point[1]) };
+}
+
+export function focusPolylineLength(points) {
+  let total = 0;
+  for (let i = 1; i < (points?.length || 0); i++) {
+    const a = points[i - 1], b = points[i];
+    if (!a || !b) continue;
+    total += focusDistanceMeters(a[0], a[1], b[0], b[1]);
+  }
+  return total;
+}
+
+export function nearestFocusPointOnPath(points, lat, lon) {
+  if (!Array.isArray(points) || points.length < 1 || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return { point: null, distance: Infinity, along: 0, index: 0, t: 0 };
+  }
+  if (points.length === 1) {
+    return { point: points[0], distance: focusDistanceMeters(lat, lon, points[0][0], points[0][1]), along: 0, index: 0, t: 0 };
+  }
+  let best = { point: points[0], distance: Infinity, along: 0, index: 0, t: 0 };
+  let travelled = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const projected = projectOnSegment(lat, lon, a, b);
+    const segment = focusDistanceMeters(a[0], a[1], b[0], b[1]);
+    if (projected.distance < best.distance) {
+      best = { point: projected.point, distance: projected.distance, along: travelled + projected.t * segment, index: i - 1, t: projected.t };
+    }
+    travelled += segment;
+  }
+  return best;
+}
+
+export function focusPointAtAlong(points, along) {
+  if (!Array.isArray(points) || !points.length) return null;
+  if (points.length === 1 || along <= 0) return points[0];
+  let remaining = along;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const segment = focusDistanceMeters(a[0], a[1], b[0], b[1]);
+    if (remaining <= segment || i === points.length - 1) {
+      const t = segment ? Math.max(0, Math.min(1, remaining / segment)) : 0;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    remaining -= segment;
+  }
+  return points.at(-1);
+}
+
+function nodeKey(point) {
+  return `${point[0].toFixed(5)},${point[1].toFixed(5)}`;
+}
+
+function addEdge(graph, a, b) {
+  if (!a || !b) return;
+  const ka = nodeKey(a), kb = nodeKey(b);
+  if (ka === kb) return;
+  if (!graph.nodes.has(ka)) graph.nodes.set(ka, a);
+  if (!graph.nodes.has(kb)) graph.nodes.set(kb, b);
+  const meters = focusDistanceMeters(a[0], a[1], b[0], b[1]);
+  if (!graph.edges.has(ka)) graph.edges.set(ka, []);
+  if (!graph.edges.has(kb)) graph.edges.set(kb, []);
+  graph.edges.get(ka).push({ to: kb, meters });
+  graph.edges.get(kb).push({ to: ka, meters });
+}
+
+function buildTrackGraph(features) {
+  const graph = { nodes: new Map(), edges: new Map() };
+  const endpoints = [];
+  for (const feature of features || []) {
+    const line = feature?.[6];
+    if (!Array.isArray(line) || line.length < 2) continue;
+    for (let i = 1; i < line.length; i++) addEdge(graph, line[i - 1], line[i]);
+    endpoints.push(line[0], line.at(-1));
+  }
+  for (let i = 0; i < endpoints.length; i++) {
+    for (let j = i + 1; j < endpoints.length; j++) {
+      const a = endpoints[i], b = endpoints[j];
+      const meters = focusDistanceMeters(a[0], a[1], b[0], b[1]);
+      if (meters > 0 && meters <= JOIN_METERS) addEdge(graph, a, b);
+    }
+  }
+  return graph;
+}
+
+function nearestGraphNode(graph, lat, lon, maxMeters) {
+  let best = null, bestDistance = maxMeters;
+  for (const [key, point] of graph.nodes) {
+    const distance = focusDistanceMeters(lat, lon, point[0], point[1]);
+    if (distance <= bestDistance) {
+      best = key;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function shortestTrackPath(graph, startKey, endKey) {
+  if (!startKey || !endKey || !graph.nodes.has(startKey) || !graph.nodes.has(endKey)) return null;
+  if (startKey === endKey) return [graph.nodes.get(startKey)];
+  const dist = new Map([[startKey, 0]]);
+  const prev = new Map();
+  const pending = new Set([startKey]);
+  while (pending.size) {
+    let current = null, best = Infinity;
+    for (const key of pending) {
+      const value = dist.get(key);
+      if (value < best) { best = value; current = key; }
+    }
+    pending.delete(current);
+    if (current === endKey) break;
+    for (const edge of graph.edges.get(current) || []) {
+      const next = best + edge.meters;
+      if (next < (dist.get(edge.to) ?? Infinity)) {
+        dist.set(edge.to, next);
+        prev.set(edge.to, current);
+        pending.add(edge.to);
+      }
+    }
+  }
+  if (!prev.has(endKey) && startKey !== endKey) return null;
+  const keys = [endKey];
+  while (keys[0] !== startKey) {
+    const parent = prev.get(keys[0]);
+    if (!parent) return null;
+    keys.unshift(parent);
+  }
+  return keys.map(key => graph.nodes.get(key));
+}
+
+function appendPath(target, extra) {
+  for (const point of extra || []) {
+    const last = target.at(-1);
+    if (last && last[0] === point[0] && last[1] === point[1]) continue;
+    target.push(point);
+  }
+}
+
+function chordFallback(from, to) {
+  return { points: [from, to], source: 'chord' };
+}
+
+function segmentTrackPath(from, to, graph) {
+  const chord = focusDistanceMeters(from[0], from[1], to[0], to[1]);
+  const start = nearestGraphNode(graph, from[0], from[1], SNAP_STATION_METERS);
+  const end = nearestGraphNode(graph, to[0], to[1], SNAP_STATION_METERS);
+  const path = shortestTrackPath(graph, start, end);
+  if (!path || path.length < 2) return chordFallback(from, to);
+  const length = focusPolylineLength(path);
+  if (length > chord * MAX_PATH_RATIO + MAX_PATH_EXTRA_METERS) return chordFallback(from, to);
+  const points = [];
+  appendPath(points, [from]);
+  appendPath(points, path);
+  appendPath(points, [to]);
+  return { points, source: 'osm' };
+}
+
+/** Stitch OSM ways between consecutive stops. Gaps fall back to the chord. */
+export function buildFocusTrackPath(stops, features, { kind = '' } = {}) {
+  const points = (stops || []).filter(point => Array.isArray(point) && point.every(Number.isFinite));
+  if (points.length < 2) {
+    return { points, source: 'none', segments: [], stopAlong: [], length: 0 };
+  }
+  const groups = preferCorridorGroups(points, kind);
+  const maxMeters = kind === 'commuter' ? 8000 : 10000;
+  let nearby = groups.length ? corridorFeatures(features || [], points, { groups: groups[0] === 'highspeed' ? ['highspeed'] : groups, maxMeters }) : [];
+  if (nearby.length < 4 && groups.length) nearby = corridorFeatures(features || [], points, { groups, maxMeters });
+  const graph = buildTrackGraph(nearby);
+  const path = [];
+  const segments = [];
+  for (let i = 1; i < points.length; i++) {
+    const built = graph.nodes.size ? segmentTrackPath(points[i - 1], points[i], graph) : chordFallback(points[i - 1], points[i]);
+    const start = path.length ? path.length - 1 : 0;
+    appendPath(path, built.points);
+    segments.push({ fromIndex: i - 1, toIndex: i, source: built.source, start, end: path.length - 1 });
+  }
+  const stopAlong = points.map(stop => nearestFocusPointOnPath(path, stop[0], stop[1]).along);
+  const osmCount = segments.filter(segment => segment.source === 'osm').length;
+  const source = osmCount === segments.length ? 'osm' : osmCount ? 'mixed' : 'chord';
+  return { points: path, source, segments, stopAlong, length: focusPolylineLength(path) };
+}
+
+export function focusPathSourceLabel(path) {
+  if (path?.source === 'osm') return 'vía OSM';
+  if (path?.source === 'mixed') return 'vía OSM con tramos unidos por la cuerda entre estaciones';
+  if (path?.source === 'chord') return 'cuerda entre estaciones; no hay vía OSM continua';
+  return 'sin trazado';
+}
+
+function liveBoardValue(boardValues, index, kind, now) {
+  const value = boardValues?.get?.(`${index}:${kind}`);
+  return isTimetableBoardValueFresh(value, now) ? value : null;
+}
+
+export function focusJourneyStops(journey, boardValues, now = Date.now()) {
+  if (!journey?.pattern?.visits?.length || !Number.isFinite(journey.serviceStart)) return [];
+  return journey.pattern.visits.map((visit, index) => {
+    const plannedArrival = journey.serviceStart + visit.arrival * 1000;
+    const plannedDeparture = journey.serviceStart + visit.departure * 1000;
+    const liveArrival = liveBoardValue(boardValues, index, 'arrivals', now);
+    const liveDeparture = liveBoardValue(boardValues, index, 'departures', now);
+    return {
+      index,
+      name: visit.station?.name || `Parada ${index + 1}`,
+      code: visit.station?.code || '',
+      latitude: visit.station?.latitude,
+      longitude: visit.station?.longitude,
+      plannedArrival,
+      plannedDeparture,
+      arrival: liveArrival ? liveArrival.time : plannedArrival,
+      departure: liveDeparture ? liveDeparture.time : plannedDeparture,
+      arrivalBasis: liveArrival ? liveArrival.kind : 'programada',
+      departureBasis: liveDeparture ? liveDeparture.kind : 'programada',
+    };
+  });
+}
+
+export function focusLineStops(line) {
+  const visits = line?.spine?.visits || [];
+  return visits.map((visit, index) => ({
+    index,
+    name: visit.station?.name || `Parada ${index + 1}`,
+    code: visit.station?.code || '',
+    latitude: visit.station?.latitude,
+    longitude: visit.station?.longitude,
+    plannedArrival: null,
+    plannedDeparture: null,
+    arrival: null,
+    departure: null,
+    arrivalBasis: 'programada',
+    departureBasis: 'programada',
+    segmentSeconds: index < visits.length - 1 ? Math.max(0, visits[index + 1].arrival - visit.departure) : null,
+  }));
+}
+
+export function formatFocusMinutes(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  if (ms < 0) return 'hora ya pasada';
+  const minutes = Math.round(ms / 60000);
+  if (minutes < 1) return '<1 min';
+  return `${minutes} min`;
+}
+
+export function focusSegmentLabel(fromStop, toStop) {
+  if (Number.isFinite(fromStop?.segmentSeconds)) return formatFocusMinutes(fromStop.segmentSeconds * 1000);
+  if (!fromStop || !toStop) return '—';
+  const start = Number.isFinite(fromStop.departure) ? fromStop.departure : fromStop.arrival;
+  const end = Number.isFinite(toStop.arrival) ? toStop.arrival : toStop.departure;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '—';
+  return formatFocusMinutes(end - start);
+}
+
+export function focusSegmentBasis(fromStop, toStop) {
+  const bases = [fromStop?.departureBasis, toStop?.arrivalBasis].filter(Boolean);
+  if (bases.includes('real') || bases.includes('estimada')) return bases.includes('estimada') ? 'estimada' : 'real';
+  return 'programada';
+}
+
+/** Progress uses board times when they are fresh; otherwise the published plan.
+ * Neither source proves that the train is physically between those stops. */
+export function estimateFocusProgress(stops, now = Date.now()) {
+  if (!Array.isArray(stops) || !stops.length || !Number.isFinite(now)) {
+    return { status: 'unknown', fromIndex: 0, toIndex: 0, fraction: 0, nextIndex: 0, remainingMs: null, dwell: false };
+  }
+  const first = stops[0], last = stops.at(-1);
+  if (!Number.isFinite(first.departure) || !Number.isFinite(last.arrival)) {
+    return { status: 'unknown', fromIndex: 0, toIndex: Math.min(1, stops.length - 1), fraction: 0, nextIndex: 0, remainingMs: null, dwell: false };
+  }
+  if (now < first.departure) {
+    return { status: 'before', fromIndex: 0, toIndex: 0, fraction: 0, nextIndex: 0, remainingMs: first.departure - now, dwell: true };
+  }
+  if (now >= last.arrival) {
+    return { status: 'after', fromIndex: stops.length - 1, toIndex: stops.length - 1, fraction: 1, nextIndex: stops.length - 1, remainingMs: 0, dwell: true };
+  }
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[i];
+    const arrival = Number.isFinite(stop.arrival) ? stop.arrival : stop.departure;
+    const departure = Number.isFinite(stop.departure) ? stop.departure : stop.arrival;
+    if (now >= arrival && now < departure && i < stops.length - 1) {
+      return { status: 'dwell', fromIndex: i, toIndex: i, fraction: 0, nextIndex: i + 1, remainingMs: departure - now, dwell: true };
+    }
+    const next = stops[i + 1];
+    if (!next) break;
+    const leave = Number.isFinite(stop.departure) ? stop.departure : stop.arrival;
+    const arrive = Number.isFinite(next.arrival) ? next.arrival : next.departure;
+    if (now >= leave && now < arrive) {
+      const span = Math.max(1, arrive - leave);
+      return {
+        status: 'enroute',
+        fromIndex: i,
+        toIndex: i + 1,
+        fraction: Math.max(0, Math.min(1, (now - leave) / span)),
+        nextIndex: i + 1,
+        remainingMs: arrive - now,
+        dwell: false,
+      };
+    }
+  }
+  return { status: 'enroute', fromIndex: stops.length - 2, toIndex: stops.length - 1, fraction: 1, nextIndex: stops.length - 1, remainingMs: 0, dwell: false };
+}
+
+export function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
+  const gps = vehicle && Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
+    ? [vehicle.latitude, vehicle.longitude] : null;
+  if (gps && path?.points?.length) {
+    const snapped = nearestFocusPointOnPath(path.points, gps[0], gps[1]);
+    const onTrack = snapped.distance <= SNAP_GPS_METERS && path.source !== 'none';
+    return {
+      point: onTrack ? snapped.point : gps,
+      gps,
+      basis: 'gps',
+      snapped: onTrack,
+      snapMeters: snapped.distance,
+      sourceLabel: onTrack
+        ? `Posición GPS publicada por RadarDeTrenes, proyectada sobre la ${focusPathSourceLabel(path)}.`
+        : 'Posición GPS publicada por RadarDeTrenes. Queda fuera de la vía dibujada; no se desplaza el punto observado.',
+    };
+  }
+  if (gps) {
+    return {
+      point: gps,
+      gps,
+      basis: 'gps',
+      snapped: false,
+      snapMeters: Infinity,
+      sourceLabel: 'Posición GPS publicada por RadarDeTrenes.',
+    };
+  }
+  if (!path?.points?.length || !progress || progress.status === 'unknown') {
+    return { point: null, gps: null, basis: 'none', snapped: false, snapMeters: Infinity, sourceLabel: 'Sin posición observada ni estimación de avance.' };
+  }
+  const fromAlong = path.stopAlong?.[progress.fromIndex] ?? 0;
+  const toAlong = path.stopAlong?.[progress.toIndex] ?? path.length;
+  const along = progress.dwell ? fromAlong : fromAlong + (toAlong - fromAlong) * progress.fraction;
+  const estimated = progress.status === 'before' ? path.points[0] : progress.status === 'after' ? path.points.at(-1) : focusPointAtAlong(path.points, along);
+  const usedBoard = (stops || []).some(stop => stop.arrivalBasis !== 'programada' || stop.departureBasis !== 'programada');
+  return {
+    point: estimated,
+    gps: null,
+    basis: usedBoard ? 'tablon' : 'horario',
+    snapped: true,
+    snapMeters: 0,
+    sourceLabel: usedBoard
+      ? `Posición estimada según las horas del tablón actual, siguiendo la ${focusPathSourceLabel(path)}. El tablón no es un GPS.`
+      : `Posición estimada según el horario publicado, siguiendo la ${focusPathSourceLabel(path)}. El horario no demuestra que el tren haya pasado.`,
+  };
+}
+
+export function focusNextStopSummary({ stops, progress, vehicle, now = Date.now() } = {}) {
+  if (vehicle?.next_station && !stops?.length) {
+    return {
+      name: vehicle.next_station,
+      index: -1,
+      remainingMs: null,
+      basis: 'publicada',
+      observed: true,
+      label: `Próxima parada: ${vehicle.next_station} · próxima publicada`,
+    };
+  }
+  if (vehicle && !stops?.length) {
+    return { name: '', index: -1, remainingMs: null, basis: '', observed: true, label: 'Tren detectado sin paradas asociadas. No se inventan horarios.' };
+  }
+  if (vehicle?.next_station && stops?.length) {
+    const index = stops.findIndex(stop => stationNamesMatch(stop.name, vehicle.next_station));
+    if (index >= 0) {
+      const stop = stops[index];
+      const remaining = Number.isFinite(stop.arrival) ? stop.arrival - now : null;
+      const basis = stop.arrivalBasis || 'programada';
+      return {
+        name: stop.name,
+        index,
+        remainingMs: remaining,
+        basis,
+        observed: true,
+        label: Number.isFinite(remaining) && remaining >= 0
+          ? `Próxima parada: ${stop.name} · en ~${formatFocusMinutes(remaining)} · ${basis} · próxima publicada`
+          : Number.isFinite(remaining)
+            ? `Próxima parada: ${stop.name} · ${basis} ya pasada · próxima publicada`
+            : `Próxima parada: ${stop.name} · próxima publicada`,
+      };
+    }
+    return {
+      name: vehicle.next_station,
+      index: -1,
+      remainingMs: null,
+      basis: 'publicada',
+      observed: true,
+      label: `Próxima parada: ${vehicle.next_station} · próxima publicada`,
+    };
+  }
+  if (!progress || progress.status === 'unknown' || !stops?.length) {
+    return { name: '', index: -1, remainingMs: null, basis: '', observed: false, label: 'Sin tren seleccionado: se muestran las paradas de la línea y el estimado entre ellas.' };
+  }
+  if (progress.status === 'after') {
+    return { name: stops.at(-1).name, index: stops.length - 1, remainingMs: 0, basis: stops.at(-1).arrivalBasis, observed: false, label: `Llegada ${stops.at(-1).arrivalBasis} a ${stops.at(-1).name} ya alcanzada según el horario o el tablón.` };
+  }
+  const next = stops[progress.nextIndex] || stops[0];
+  const remaining = progress.remainingMs;
+  const prefix = progress.status === 'before' ? 'Salida' : progress.status === 'dwell' ? 'Siguiente parada' : 'Próxima parada';
+  const target = progress.status === 'dwell' ? next : (progress.status === 'before' ? stops[0] : next);
+  return {
+    name: target.name,
+    index: target.index,
+    remainingMs: remaining,
+    basis: target.arrivalBasis || 'programada',
+    observed: false,
+    label: `${prefix}: ${target.name} · en ~${formatFocusMinutes(remaining)} · ${target.arrivalBasis || 'programada'}`,
+  };
+}
+
+export function focusCanEnter({ lineId = '', journey = null, liveId = null } = {}) {
+  return Boolean(lineId || journey || liveId);
+}

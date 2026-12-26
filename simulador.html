@@ -1198,6 +1198,7 @@ html[data-theme="dark"] .skip-link{background:#3d7a62}
 .timetable-selected-train-marker{background:transparent;border:0}
 .timetable-selected-train{display:grid;place-items:center;width:32px;height:32px;color:#ef9f43;filter:drop-shadow(0 0 1.2px #fff6e8) drop-shadow(0 0 1.4px #5a2e0c) drop-shadow(0 1px 2px #0007)}
 .timetable-selected-train svg{width:26px;height:26px;display:block}
+.timetable-selected-train.is-estimated{outline:2px dashed #f7c66d;outline-offset:2px;border-radius:8px}
 html[data-theme="dark"] .timetable-selected-train{color:#f0b15a;filter:drop-shadow(0 0 1.3px #fff3d4) drop-shadow(0 0 1.6px #2a1608) drop-shadow(0 1px 3px #000a)}
 html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-shadow(0 0 1.2px #fffaf0) drop-shadow(0 0 1.5px #6a3810) drop-shadow(0 1px 2px #0005)}
 
@@ -1208,6 +1209,63 @@ html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-sha
 @media (prefers-reduced-motion:reduce){
   .leaflet-pane .vialab-line-pulse{animation:none!important;stroke-opacity:1}
   .leaflet-pane .vialab-line-selected{filter:none}
+}
+
+/* Itinerary focus mode: full-viewport map with a compact stop submenu. */
+.timetable-map-header-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.timetable-detail-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.timetable-focus-enter{border:1px solid #badacc;border-radius:5px;background:#eaf7ef;color:#286e58;font-size:11px;font-weight:800;padding:8px 11px;min-height:40px}
+.timetable-focus-enter:hover:not(:disabled){background:#d5efdf}
+.timetable-line .timetable-focus-enter{width:100%;margin:10px 0 4px}
+.timetable-focus-ui[hidden]{display:none}
+.timetable-focus-ui{position:absolute;inset:0;z-index:650;pointer-events:none}
+.timetable-focus-top,.timetable-focus-panel,.timetable-focus-exit,.timetable-focus-panel button{pointer-events:auto}
+.timetable-focus-top{position:absolute;top:12px;left:12px;right:62px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.timetable-focus-exit,.timetable-focus-panel-head button{border:1px solid #d5e4d8;border-radius:6px;background:#fffffff2;color:#215e4d;font-size:12px;font-weight:800;padding:8px 11px;min-height:40px}
+.timetable-focus-next{margin:0;flex:1;min-width:180px;background:#fffffff2;border:1px solid #deebe1;border-radius:6px;padding:8px 10px;color:#215e4d;font-size:13px;font-weight:800;line-height:1.35;box-shadow:0 3px 14px #344e3b1c}
+.timetable-focus-panel{position:absolute;left:12px;top:92px;bottom:48px;width:min(340px,calc(100% - 78px));display:flex;flex-direction:column;background:#fffffff4;border:1px solid #d5e4d8;border-radius:8px;box-shadow:0 8px 28px #1d3a2c33;overflow:hidden}
+.timetable-focus-panel-head{display:flex;gap:8px;padding:8px;border-bottom:1px solid #e4eee6}
+.timetable-focus-panel-head .timetable-board-button{max-width:none;flex:1}
+.timetable-focus-body{min-height:0;overflow:auto;padding:8px 10px 12px}
+.timetable-focus-basis{margin:0 0 8px;color:#6c8072;font-size:11px;line-height:1.4}
+.timetable-focus-stops{display:grid;gap:6px}
+.timetable-focus-stop{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;padding:8px 9px;border:1px solid #e0eae0;border-radius:6px;background:#fff;color:#426356}
+.timetable-focus-stop strong{font-size:12px;color:#215e4d}
+.timetable-focus-stop span,.timetable-focus-stop small{font-size:11px;line-height:1.35}
+.timetable-focus-stop small{grid-column:1 / -1;color:#7a8f80}
+.timetable-focus-stop.is-next{background:#fff6e8;border-color:#e7c48a}
+.timetable-focus-segment{display:flex;align-items:center;gap:8px;padding:0 8px;color:#6d8478;font-size:11px;font-weight:750}
+.timetable-focus-segment i{flex:1;height:4px;border-radius:99px;background:#dce8df;overflow:hidden}
+.timetable-focus-segment b{display:block;height:100%;background:#2c9986}
+.timetable-focus-trains{display:grid;gap:6px;margin-top:10px}
+.timetable-focus-train{width:100%;text-align:left;padding:8px 9px;border:1px solid #e0eae0;border-radius:6px;background:#fff;color:#426356;font-size:11px}
+body.is-timetable-focus{overflow:hidden}
+body.is-timetable-focus .topbar,body.is-timetable-focus .skip-link{visibility:hidden}
+#timetableView.is-focus .timetable-sidebar,#timetableView.is-focus .timetable-detail,#timetableView.is-focus .timetable-map-header{display:none!important}
+#timetableView.is-focus .timetable-main{display:flex!important;padding:0;gap:0}
+#timetableView.is-focus .timetable-map-wrap{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:1400;border:0;border-radius:0;min-height:100vh;min-height:100dvh}
+#timetableView.is-focus .timetable-map-notice{display:none}
+#timetableView.is-focus .timetable-base{left:auto;right:12px;bottom:12px}
+#timetableView.is-focus.is-focus-collapsed .timetable-focus-body{display:none}
+#timetableView.is-focus.is-focus-collapsed .timetable-focus-panel{bottom:auto;height:auto}
+#timetableView.is-focus .leaflet-control-zoom{margin-top:12px!important;margin-right:12px!important}
+html[data-theme="dark"] .timetable-focus-enter{background:#284b3a;border-color:#5a896d;color:#e0f5e7}
+html[data-theme="dark"] .timetable-focus-enter:hover:not(:disabled){background:#38634d}
+html[data-theme="dark"] .timetable-focus-exit,html[data-theme="dark"] .timetable-focus-panel-head button,html[data-theme="dark"] .timetable-focus-next,html[data-theme="dark"] .timetable-focus-panel{background:#1a3028f2;border-color:#446455;color:#d9f5e6}
+html[data-theme="dark"] .timetable-focus-basis,html[data-theme="dark"] .timetable-focus-segment,html[data-theme="dark"] .timetable-focus-stop small{color:#b7d3c1}
+html[data-theme="dark"] .timetable-focus-stop,html[data-theme="dark"] .timetable-focus-train{background:#172b22;border-color:#405e4d;color:#d5eadc}
+html[data-theme="dark"] .timetable-focus-stop strong{color:#e7f7ee}
+html[data-theme="dark"] .timetable-focus-stop.is-next{background:#3a2e20;border-color:#d5a35a}
+html[data-theme="dark"] .timetable-focus-segment i{background:#2b4537}
+html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
+@media(max-width:650px){
+  .timetable-map-header-actions{align-items:stretch;width:100%}
+  .timetable-focus-top{right:58px}
+  .timetable-focus-panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:42vh}
+  #timetableView.is-focus .timetable-map-notice{display:none}
+  #timetableView.is-focus .timetable-base{display:none}
+  #timetableView.is-focus.is-focus-collapsed .timetable-focus-panel{top:auto;bottom:8px;max-height:none}
+  #timetableView.is-focus .timetable-focus-top{top:8px;left:8px;right:54px}
 }
 
 </style>
@@ -1229,7 +1287,7 @@ html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-sha
       <svg class="theme-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2m12.4 0h2M4.2 4.2l1.4 1.4m8.8 8.8 1.4 1.4m0-11.6-1.4 1.4m-8.8 8.8-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       <span id="themeLabel">Oscuro</span>
     </button>
-    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> VÍAS OSM · DATOS RENFE Y ADIF</span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full">Informar de un fallo</span><span class="feedback-short">Fallos</span></a><span class="version">v 0.15.2</span></div>
+    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> VÍAS OSM · DATOS RENFE Y ADIF</span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full">Informar de un fallo</span><span class="feedback-short">Fallos</span></a><span class="version">v 0.16.0</span></div>
   </header>
 
   <div class="app-layout view national-view" id="nationalView">
@@ -1390,6 +1448,7 @@ html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-sha
         <input id="timetableLineSearch" class="timetable-search" type="search" autocomplete="off" placeholder="Ej. C1, AVE o Santa Justa" disabled>
         <label class="field-label timetable-search-label" for="timetableLineSelect">LÍNEA</label>
         <select id="timetableLineSelect" class="timetable-search" disabled><option value="">Cargando líneas…</option></select>
+        <button type="button" id="timetableLineFocus" class="timetable-focus-enter" disabled>Modo foco</button>
         <label class="field-label timetable-search-label" for="timetableLineStation">ESTACIÓN DEL TABLÓN</label>
         <select id="timetableLineStation" class="timetable-search" disabled><option value="">Elige una línea</option></select>
         <p id="timetableLineStatus" class="timetable-current-status" role="status">Las líneas aparecen al cargar los horarios.</p>
@@ -1421,15 +1480,35 @@ html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-sha
     <main class="map-panel timetable-main">
       <div class="map-header timetable-map-header">
         <div><div class="map-overline"><span class="map-overline-dot"></span> ITINERARIOS Y OBSERVACIONES ACTUALES</div><div class="map-heading"><h2>Recorrido y paradas</h2></div></div>
-        <span class="timetable-map-label">Línea programada entre estaciones · puntos de la flota actual</span>
+        <div class="timetable-map-header-actions">
+          <span class="timetable-map-label">Línea programada entre estaciones · puntos de la flota actual</span>
+          <button type="button" id="timetableMapFocus" class="timetable-focus-enter" disabled>Modo foco</button>
+        </div>
       </div>
       <div class="map-wrap timetable-map-wrap">
         <div id="timetableMap" role="application" aria-label="Mapa de paradas programadas y posiciones actuales detectadas"></div>
         <div class="timetable-map-notice" id="timetableMapNotice">Selecciona un viaje para ver sus estaciones.</div>
         <div class="timetable-base base-status" aria-live="polite"><span id="timetableBaseStatus">Conectando mapa de fondo…</span><button type="button" id="timetableBaseRetry" hidden>Reintentar</button></div>
+        <div class="timetable-focus-ui" id="timetableFocus" hidden>
+          <div class="timetable-focus-top">
+            <button type="button" id="timetableFocusExit" class="timetable-focus-exit">Salir del modo foco</button>
+            <p id="timetableFocusNext" class="timetable-focus-next" role="status">Elige una línea o un viaje para seguir el estimado.</p>
+          </div>
+          <aside class="timetable-focus-panel" id="timetableFocusPanel" aria-label="Paradas y estimado de llegada">
+            <div class="timetable-focus-panel-head">
+              <button type="button" id="timetableFocusToggle" aria-expanded="true" aria-controls="timetableFocusBody">Ocultar paradas</button>
+              <button type="button" id="timetableFocusRefresh" class="timetable-board-button">Actualizar ahora</button>
+            </div>
+            <div id="timetableFocusBody" class="timetable-focus-body">
+              <p id="timetableFocusBasis" class="timetable-focus-basis">El horario no demuestra que el tren haya pasado.</p>
+              <div id="timetableFocusStops" class="timetable-focus-stops"></div>
+              <div id="timetableFocusTrains" class="timetable-focus-trains" hidden></div>
+            </div>
+          </aside>
+        </div>
       </div>
       <section class="timetable-detail" aria-labelledby="timetableJourneyHeading">
-        <div class="timetable-detail-heading"><div><span class="field-label">DETALLE DEL ITINERARIO · ACTUALIZACIÓN AUTOMÁTICA</span><h3 id="timetableJourneyHeading">Selecciona un viaje</h3><p id="timetableJourneyMeta">Se mostrarán las paradas y sus horas publicadas.</p></div><button type="button" id="timetableBoardRefresh" class="timetable-board-button" disabled title="Consultar de nuevo los tablones y la posición del tren">Actualizar ahora ↻</button></div>
+        <div class="timetable-detail-heading"><div><span class="field-label">DETALLE DEL ITINERARIO · ACTUALIZACIÓN AUTOMÁTICA</span><h3 id="timetableJourneyHeading">Selecciona un viaje</h3><p id="timetableJourneyMeta">Se mostrarán las paradas y sus horas publicadas.</p></div><div class="timetable-detail-actions"><button type="button" id="timetableJourneyFocus" class="timetable-focus-enter" disabled>Modo foco</button><button type="button" id="timetableBoardRefresh" class="timetable-board-button" disabled title="Consultar de nuevo los tablones y la posición del tren">Actualizar ahora ↻</button></div></div>
         <p class="timetable-detail-caution">Se consulta el viaje seleccionado cada ~45 s mientras esta vista está abierta. Se muestran la hora <b>programada</b> y, si hay coincidencia, la <b>estimada</b> o <b>real</b> del tablón actual. El avance de paradas solo usa la próxima estación o la posición publicadas; el horario solo no demuestra que el tren haya pasado. No se guarda histórico.</p>
         <p id="timetableBoardStatus" class="timetable-board-status" role="status">Selecciona un viaje para activar la consulta automática.</p>
         <div class="timetable-table-wrap"><table class="timetable-table"><thead><tr><th scope="col">PARADA</th><th scope="col">LLEGADA</th><th scope="col">SALIDA</th></tr></thead><tbody id="timetableStops"><tr><td colspan="3">Selecciona un viaje en la lista.</td></tr></tbody></table></div>
@@ -2793,7 +2872,7 @@ function selectedLineClass() {
 // --- map-popup.js ---
 /** Keep Leaflet popups readable above the custom map overlay cards. */
 
-const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base, .leaflet-control-zoom';
+const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base, .leaflet-control-zoom, .timetable-focus-top, .timetable-focus-panel';
 
 function overlayBoxes(map) {
   const wrap = map.getContainer()?.closest('.map-wrap');
@@ -3966,6 +4045,454 @@ function mergeLineCirculations(live, scheduled, matches = new Map()) {
   return rows;
 }
 
+// --- timetable-focus.js ---
+// Focus-mode helpers for Itinerarios. Track geometry comes from OSM when a
+// connected corridor exists; otherwise the stop chord is used and labelled.
+// A timetable or board estimate never becomes a GPS observation.
+
+
+
+
+const SNAP_STATION_METERS = 2500;
+const SNAP_GPS_METERS = 1800;
+const JOIN_METERS = 35;
+const MAX_PATH_RATIO = 4;
+const MAX_PATH_EXTRA_METERS = 8000;
+
+function focusDistanceMeters(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180;
+  const p1 = lat1 * rad, p2 = lat2 * rad;
+  const dp = (lat2 - lat1) * rad, dl = (lon2 - lon1) * rad;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function focusToXY(lat, lon, lat0) {
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  return [lon * kx, lat * ky];
+}
+
+function projectOnSegment(lat, lon, a, b) {
+  const lat0 = (lat + a[0] + b[0]) / 3;
+  const p = focusToXY(lat, lon, lat0), p1 = focusToXY(a[0], a[1], lat0), p2 = focusToXY(b[0], b[1], lat0);
+  const dx = p2[0] - p1[0], dy = p2[1] - p1[1], length = dx * dx + dy * dy;
+  const t = length ? Math.max(0, Math.min(1, ((p[0] - p1[0]) * dx + (p[1] - p1[1]) * dy) / length)) : 0;
+  const point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  return { t, point, distance: focusDistanceMeters(lat, lon, point[0], point[1]) };
+}
+
+function focusPolylineLength(points) {
+  let total = 0;
+  for (let i = 1; i < (points?.length || 0); i++) {
+    const a = points[i - 1], b = points[i];
+    if (!a || !b) continue;
+    total += focusDistanceMeters(a[0], a[1], b[0], b[1]);
+  }
+  return total;
+}
+
+function nearestFocusPointOnPath(points, lat, lon) {
+  if (!Array.isArray(points) || points.length < 1 || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return { point: null, distance: Infinity, along: 0, index: 0, t: 0 };
+  }
+  if (points.length === 1) {
+    return { point: points[0], distance: focusDistanceMeters(lat, lon, points[0][0], points[0][1]), along: 0, index: 0, t: 0 };
+  }
+  let best = { point: points[0], distance: Infinity, along: 0, index: 0, t: 0 };
+  let travelled = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const projected = projectOnSegment(lat, lon, a, b);
+    const segment = focusDistanceMeters(a[0], a[1], b[0], b[1]);
+    if (projected.distance < best.distance) {
+      best = { point: projected.point, distance: projected.distance, along: travelled + projected.t * segment, index: i - 1, t: projected.t };
+    }
+    travelled += segment;
+  }
+  return best;
+}
+
+function focusPointAtAlong(points, along) {
+  if (!Array.isArray(points) || !points.length) return null;
+  if (points.length === 1 || along <= 0) return points[0];
+  let remaining = along;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const segment = focusDistanceMeters(a[0], a[1], b[0], b[1]);
+    if (remaining <= segment || i === points.length - 1) {
+      const t = segment ? Math.max(0, Math.min(1, remaining / segment)) : 0;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    remaining -= segment;
+  }
+  return points.at(-1);
+}
+
+function nodeKey(point) {
+  return `${point[0].toFixed(5)},${point[1].toFixed(5)}`;
+}
+
+function addEdge(graph, a, b) {
+  if (!a || !b) return;
+  const ka = nodeKey(a), kb = nodeKey(b);
+  if (ka === kb) return;
+  if (!graph.nodes.has(ka)) graph.nodes.set(ka, a);
+  if (!graph.nodes.has(kb)) graph.nodes.set(kb, b);
+  const meters = focusDistanceMeters(a[0], a[1], b[0], b[1]);
+  if (!graph.edges.has(ka)) graph.edges.set(ka, []);
+  if (!graph.edges.has(kb)) graph.edges.set(kb, []);
+  graph.edges.get(ka).push({ to: kb, meters });
+  graph.edges.get(kb).push({ to: ka, meters });
+}
+
+function buildTrackGraph(features) {
+  const graph = { nodes: new Map(), edges: new Map() };
+  const endpoints = [];
+  for (const feature of features || []) {
+    const line = feature?.[6];
+    if (!Array.isArray(line) || line.length < 2) continue;
+    for (let i = 1; i < line.length; i++) addEdge(graph, line[i - 1], line[i]);
+    endpoints.push(line[0], line.at(-1));
+  }
+  for (let i = 0; i < endpoints.length; i++) {
+    for (let j = i + 1; j < endpoints.length; j++) {
+      const a = endpoints[i], b = endpoints[j];
+      const meters = focusDistanceMeters(a[0], a[1], b[0], b[1]);
+      if (meters > 0 && meters <= JOIN_METERS) addEdge(graph, a, b);
+    }
+  }
+  return graph;
+}
+
+function nearestGraphNode(graph, lat, lon, maxMeters) {
+  let best = null, bestDistance = maxMeters;
+  for (const [key, point] of graph.nodes) {
+    const distance = focusDistanceMeters(lat, lon, point[0], point[1]);
+    if (distance <= bestDistance) {
+      best = key;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function shortestTrackPath(graph, startKey, endKey) {
+  if (!startKey || !endKey || !graph.nodes.has(startKey) || !graph.nodes.has(endKey)) return null;
+  if (startKey === endKey) return [graph.nodes.get(startKey)];
+  const dist = new Map([[startKey, 0]]);
+  const prev = new Map();
+  const pending = new Set([startKey]);
+  while (pending.size) {
+    let current = null, best = Infinity;
+    for (const key of pending) {
+      const value = dist.get(key);
+      if (value < best) { best = value; current = key; }
+    }
+    pending.delete(current);
+    if (current === endKey) break;
+    for (const edge of graph.edges.get(current) || []) {
+      const next = best + edge.meters;
+      if (next < (dist.get(edge.to) ?? Infinity)) {
+        dist.set(edge.to, next);
+        prev.set(edge.to, current);
+        pending.add(edge.to);
+      }
+    }
+  }
+  if (!prev.has(endKey) && startKey !== endKey) return null;
+  const keys = [endKey];
+  while (keys[0] !== startKey) {
+    const parent = prev.get(keys[0]);
+    if (!parent) return null;
+    keys.unshift(parent);
+  }
+  return keys.map(key => graph.nodes.get(key));
+}
+
+function appendPath(target, extra) {
+  for (const point of extra || []) {
+    const last = target.at(-1);
+    if (last && last[0] === point[0] && last[1] === point[1]) continue;
+    target.push(point);
+  }
+}
+
+function chordFallback(from, to) {
+  return { points: [from, to], source: 'chord' };
+}
+
+function segmentTrackPath(from, to, graph) {
+  const chord = focusDistanceMeters(from[0], from[1], to[0], to[1]);
+  const start = nearestGraphNode(graph, from[0], from[1], SNAP_STATION_METERS);
+  const end = nearestGraphNode(graph, to[0], to[1], SNAP_STATION_METERS);
+  const path = shortestTrackPath(graph, start, end);
+  if (!path || path.length < 2) return chordFallback(from, to);
+  const length = focusPolylineLength(path);
+  if (length > chord * MAX_PATH_RATIO + MAX_PATH_EXTRA_METERS) return chordFallback(from, to);
+  const points = [];
+  appendPath(points, [from]);
+  appendPath(points, path);
+  appendPath(points, [to]);
+  return { points, source: 'osm' };
+}
+
+/** Stitch OSM ways between consecutive stops. Gaps fall back to the chord. */
+function buildFocusTrackPath(stops, features, { kind = '' } = {}) {
+  const points = (stops || []).filter(point => Array.isArray(point) && point.every(Number.isFinite));
+  if (points.length < 2) {
+    return { points, source: 'none', segments: [], stopAlong: [], length: 0 };
+  }
+  const groups = preferCorridorGroups(points, kind);
+  const maxMeters = kind === 'commuter' ? 8000 : 10000;
+  let nearby = groups.length ? corridorFeatures(features || [], points, { groups: groups[0] === 'highspeed' ? ['highspeed'] : groups, maxMeters }) : [];
+  if (nearby.length < 4 && groups.length) nearby = corridorFeatures(features || [], points, { groups, maxMeters });
+  const graph = buildTrackGraph(nearby);
+  const path = [];
+  const segments = [];
+  for (let i = 1; i < points.length; i++) {
+    const built = graph.nodes.size ? segmentTrackPath(points[i - 1], points[i], graph) : chordFallback(points[i - 1], points[i]);
+    const start = path.length ? path.length - 1 : 0;
+    appendPath(path, built.points);
+    segments.push({ fromIndex: i - 1, toIndex: i, source: built.source, start, end: path.length - 1 });
+  }
+  const stopAlong = points.map(stop => nearestFocusPointOnPath(path, stop[0], stop[1]).along);
+  const osmCount = segments.filter(segment => segment.source === 'osm').length;
+  const source = osmCount === segments.length ? 'osm' : osmCount ? 'mixed' : 'chord';
+  return { points: path, source, segments, stopAlong, length: focusPolylineLength(path) };
+}
+
+function focusPathSourceLabel(path) {
+  if (path?.source === 'osm') return 'vía OSM';
+  if (path?.source === 'mixed') return 'vía OSM con tramos unidos por la cuerda entre estaciones';
+  if (path?.source === 'chord') return 'cuerda entre estaciones; no hay vía OSM continua';
+  return 'sin trazado';
+}
+
+function liveBoardValue(boardValues, index, kind, now) {
+  const value = boardValues?.get?.(`${index}:${kind}`);
+  return isTimetableBoardValueFresh(value, now) ? value : null;
+}
+
+function focusJourneyStops(journey, boardValues, now = Date.now()) {
+  if (!journey?.pattern?.visits?.length || !Number.isFinite(journey.serviceStart)) return [];
+  return journey.pattern.visits.map((visit, index) => {
+    const plannedArrival = journey.serviceStart + visit.arrival * 1000;
+    const plannedDeparture = journey.serviceStart + visit.departure * 1000;
+    const liveArrival = liveBoardValue(boardValues, index, 'arrivals', now);
+    const liveDeparture = liveBoardValue(boardValues, index, 'departures', now);
+    return {
+      index,
+      name: visit.station?.name || `Parada ${index + 1}`,
+      code: visit.station?.code || '',
+      latitude: visit.station?.latitude,
+      longitude: visit.station?.longitude,
+      plannedArrival,
+      plannedDeparture,
+      arrival: liveArrival ? liveArrival.time : plannedArrival,
+      departure: liveDeparture ? liveDeparture.time : plannedDeparture,
+      arrivalBasis: liveArrival ? liveArrival.kind : 'programada',
+      departureBasis: liveDeparture ? liveDeparture.kind : 'programada',
+    };
+  });
+}
+
+function focusLineStops(line) {
+  const visits = line?.spine?.visits || [];
+  return visits.map((visit, index) => ({
+    index,
+    name: visit.station?.name || `Parada ${index + 1}`,
+    code: visit.station?.code || '',
+    latitude: visit.station?.latitude,
+    longitude: visit.station?.longitude,
+    plannedArrival: null,
+    plannedDeparture: null,
+    arrival: null,
+    departure: null,
+    arrivalBasis: 'programada',
+    departureBasis: 'programada',
+    segmentSeconds: index < visits.length - 1 ? Math.max(0, visits[index + 1].arrival - visit.departure) : null,
+  }));
+}
+
+function formatFocusMinutes(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  if (ms < 0) return 'hora ya pasada';
+  const minutes = Math.round(ms / 60000);
+  if (minutes < 1) return '<1 min';
+  return `${minutes} min`;
+}
+
+function focusSegmentLabel(fromStop, toStop) {
+  if (Number.isFinite(fromStop?.segmentSeconds)) return formatFocusMinutes(fromStop.segmentSeconds * 1000);
+  if (!fromStop || !toStop) return '—';
+  const start = Number.isFinite(fromStop.departure) ? fromStop.departure : fromStop.arrival;
+  const end = Number.isFinite(toStop.arrival) ? toStop.arrival : toStop.departure;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '—';
+  return formatFocusMinutes(end - start);
+}
+
+function focusSegmentBasis(fromStop, toStop) {
+  const bases = [fromStop?.departureBasis, toStop?.arrivalBasis].filter(Boolean);
+  if (bases.includes('real') || bases.includes('estimada')) return bases.includes('estimada') ? 'estimada' : 'real';
+  return 'programada';
+}
+
+/** Progress uses board times when they are fresh; otherwise the published plan.
+ * Neither source proves that the train is physically between those stops. */
+function estimateFocusProgress(stops, now = Date.now()) {
+  if (!Array.isArray(stops) || !stops.length || !Number.isFinite(now)) {
+    return { status: 'unknown', fromIndex: 0, toIndex: 0, fraction: 0, nextIndex: 0, remainingMs: null, dwell: false };
+  }
+  const first = stops[0], last = stops.at(-1);
+  if (!Number.isFinite(first.departure) || !Number.isFinite(last.arrival)) {
+    return { status: 'unknown', fromIndex: 0, toIndex: Math.min(1, stops.length - 1), fraction: 0, nextIndex: 0, remainingMs: null, dwell: false };
+  }
+  if (now < first.departure) {
+    return { status: 'before', fromIndex: 0, toIndex: 0, fraction: 0, nextIndex: 0, remainingMs: first.departure - now, dwell: true };
+  }
+  if (now >= last.arrival) {
+    return { status: 'after', fromIndex: stops.length - 1, toIndex: stops.length - 1, fraction: 1, nextIndex: stops.length - 1, remainingMs: 0, dwell: true };
+  }
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[i];
+    const arrival = Number.isFinite(stop.arrival) ? stop.arrival : stop.departure;
+    const departure = Number.isFinite(stop.departure) ? stop.departure : stop.arrival;
+    if (now >= arrival && now < departure && i < stops.length - 1) {
+      return { status: 'dwell', fromIndex: i, toIndex: i, fraction: 0, nextIndex: i + 1, remainingMs: departure - now, dwell: true };
+    }
+    const next = stops[i + 1];
+    if (!next) break;
+    const leave = Number.isFinite(stop.departure) ? stop.departure : stop.arrival;
+    const arrive = Number.isFinite(next.arrival) ? next.arrival : next.departure;
+    if (now >= leave && now < arrive) {
+      const span = Math.max(1, arrive - leave);
+      return {
+        status: 'enroute',
+        fromIndex: i,
+        toIndex: i + 1,
+        fraction: Math.max(0, Math.min(1, (now - leave) / span)),
+        nextIndex: i + 1,
+        remainingMs: arrive - now,
+        dwell: false,
+      };
+    }
+  }
+  return { status: 'enroute', fromIndex: stops.length - 2, toIndex: stops.length - 1, fraction: 1, nextIndex: stops.length - 1, remainingMs: 0, dwell: false };
+}
+
+function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
+  const gps = vehicle && Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
+    ? [vehicle.latitude, vehicle.longitude] : null;
+  if (gps && path?.points?.length) {
+    const snapped = nearestFocusPointOnPath(path.points, gps[0], gps[1]);
+    const onTrack = snapped.distance <= SNAP_GPS_METERS && path.source !== 'none';
+    return {
+      point: onTrack ? snapped.point : gps,
+      gps,
+      basis: 'gps',
+      snapped: onTrack,
+      snapMeters: snapped.distance,
+      sourceLabel: onTrack
+        ? `Posición GPS publicada por RadarDeTrenes, proyectada sobre la ${focusPathSourceLabel(path)}.`
+        : 'Posición GPS publicada por RadarDeTrenes. Queda fuera de la vía dibujada; no se desplaza el punto observado.',
+    };
+  }
+  if (gps) {
+    return {
+      point: gps,
+      gps,
+      basis: 'gps',
+      snapped: false,
+      snapMeters: Infinity,
+      sourceLabel: 'Posición GPS publicada por RadarDeTrenes.',
+    };
+  }
+  if (!path?.points?.length || !progress || progress.status === 'unknown') {
+    return { point: null, gps: null, basis: 'none', snapped: false, snapMeters: Infinity, sourceLabel: 'Sin posición observada ni estimación de avance.' };
+  }
+  const fromAlong = path.stopAlong?.[progress.fromIndex] ?? 0;
+  const toAlong = path.stopAlong?.[progress.toIndex] ?? path.length;
+  const along = progress.dwell ? fromAlong : fromAlong + (toAlong - fromAlong) * progress.fraction;
+  const estimated = progress.status === 'before' ? path.points[0] : progress.status === 'after' ? path.points.at(-1) : focusPointAtAlong(path.points, along);
+  const usedBoard = (stops || []).some(stop => stop.arrivalBasis !== 'programada' || stop.departureBasis !== 'programada');
+  return {
+    point: estimated,
+    gps: null,
+    basis: usedBoard ? 'tablon' : 'horario',
+    snapped: true,
+    snapMeters: 0,
+    sourceLabel: usedBoard
+      ? `Posición estimada según las horas del tablón actual, siguiendo la ${focusPathSourceLabel(path)}. El tablón no es un GPS.`
+      : `Posición estimada según el horario publicado, siguiendo la ${focusPathSourceLabel(path)}. El horario no demuestra que el tren haya pasado.`,
+  };
+}
+
+function focusNextStopSummary({ stops, progress, vehicle, now = Date.now() } = {}) {
+  if (vehicle?.next_station && !stops?.length) {
+    return {
+      name: vehicle.next_station,
+      index: -1,
+      remainingMs: null,
+      basis: 'publicada',
+      observed: true,
+      label: `Próxima parada: ${vehicle.next_station} · próxima publicada`,
+    };
+  }
+  if (vehicle && !stops?.length) {
+    return { name: '', index: -1, remainingMs: null, basis: '', observed: true, label: 'Tren detectado sin paradas asociadas. No se inventan horarios.' };
+  }
+  if (vehicle?.next_station && stops?.length) {
+    const index = stops.findIndex(stop => stationNamesMatch(stop.name, vehicle.next_station));
+    if (index >= 0) {
+      const stop = stops[index];
+      const remaining = Number.isFinite(stop.arrival) ? stop.arrival - now : null;
+      const basis = stop.arrivalBasis || 'programada';
+      return {
+        name: stop.name,
+        index,
+        remainingMs: remaining,
+        basis,
+        observed: true,
+        label: Number.isFinite(remaining) && remaining >= 0
+          ? `Próxima parada: ${stop.name} · en ~${formatFocusMinutes(remaining)} · ${basis} · próxima publicada`
+          : Number.isFinite(remaining)
+            ? `Próxima parada: ${stop.name} · ${basis} ya pasada · próxima publicada`
+            : `Próxima parada: ${stop.name} · próxima publicada`,
+      };
+    }
+    return {
+      name: vehicle.next_station,
+      index: -1,
+      remainingMs: null,
+      basis: 'publicada',
+      observed: true,
+      label: `Próxima parada: ${vehicle.next_station} · próxima publicada`,
+    };
+  }
+  if (!progress || progress.status === 'unknown' || !stops?.length) {
+    return { name: '', index: -1, remainingMs: null, basis: '', observed: false, label: 'Sin tren seleccionado: se muestran las paradas de la línea y el estimado entre ellas.' };
+  }
+  if (progress.status === 'after') {
+    return { name: stops.at(-1).name, index: stops.length - 1, remainingMs: 0, basis: stops.at(-1).arrivalBasis, observed: false, label: `Llegada ${stops.at(-1).arrivalBasis} a ${stops.at(-1).name} ya alcanzada según el horario o el tablón.` };
+  }
+  const next = stops[progress.nextIndex] || stops[0];
+  const remaining = progress.remainingMs;
+  const prefix = progress.status === 'before' ? 'Salida' : progress.status === 'dwell' ? 'Siguiente parada' : 'Próxima parada';
+  const target = progress.status === 'dwell' ? next : (progress.status === 'before' ? stops[0] : next);
+  return {
+    name: target.name,
+    index: target.index,
+    remainingMs: remaining,
+    basis: target.arrivalBasis || 'programada',
+    observed: false,
+    label: `${prefix}: ${target.name} · en ~${formatFocusMinutes(remaining)} · ${target.arrivalBasis || 'programada'}`,
+  };
+}
+
+function focusCanEnter({ lineId = '', journey = null, liveId = null } = {}) {
+  return Boolean(lineId || journey || liveId);
+}
+
 // --- live-journeys.js ---
 // Match current, attributed fleet observations to scheduled Renfe journeys.
 // A match enriches the live card with planned stops; it does not prove the
@@ -4054,6 +4581,7 @@ function liveIdForJourney(matches,journeyKey) {
 
 
 
+
 const timetableElement = id => document.getElementById(id);
 const timetableLiveClock = new Intl.DateTimeFormat('es-ES',{
   timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
@@ -4079,10 +4607,10 @@ function timetableStopEvent(journey,index,kind) {
   return journey.serviceStart+(kind==='arrivals'?stop.arrival:stop.departure)*1000;
 }
 const SELECTED_TRAIN_SVG='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7.1 2.6h9.8A3.1 3.1 0 0 1 20 5.7v9.1a2.8 2.8 0 0 1-2.8 2.8H6.8A2.8 2.8 0 0 1 4 14.8V5.7A3.1 3.1 0 0 1 7.1 2.6z"/><rect x="6.3" y="5.1" width="11.4" height="5.3" rx="1.1" fill="#fff6e8"/><circle cx="8.3" cy="13.5" r="1.15" fill="#fff6e8"/><circle cx="15.7" cy="13.5" r="1.15" fill="#fff6e8"/><path d="M7.4 18.1 5.5 21.4M16.6 18.1l1.9 3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-function selectedTrainIcon() {
+function selectedTrainIcon({estimated=false}={}) {
   return L.divIcon({
     className:'timetable-selected-train-marker',
-    html:`<span class="timetable-selected-train">${SELECTED_TRAIN_SVG}</span>`,
+    html:`<span class="timetable-selected-train${estimated?' is-estimated':''}">${SELECTED_TRAIN_SVG}</span>`,
     iconSize:[32,32],
     iconAnchor:[16,16],
   });
@@ -4097,12 +4625,13 @@ async function initializeTimetableView(setupBasemap) {
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
   map.createPane('timetable-route'); map.getPane('timetable-route').style.zIndex='430';
   const routeRenderer=L.svg({pane:'timetable-route',padding:.5});
-  const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
+  const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),focusLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
   let spainNetwork=window.RAIL_SPAIN_SAMPLE||null;
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
-    line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null}};
+    line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null},
+    focus:{active:false,collapsed:false,ticker:null,path:null,restore:null}};
   function selectedLiveVehicle() {
     return state.current.selectedId ? state.current.vehicles.find(v=>v.id===state.current.selectedId) || null : null;
   }
@@ -4189,6 +4718,8 @@ async function initializeTimetableView(setupBasemap) {
     renderCurrentList();renderCurrentMap();
     if(state.line.selectedId)drawLineOverview();
     else {armSelectedLinePulse('');scheduleTimetableMapRefresh();}
+    updateFocusButtons();
+    if(state.focus.active)refreshFocusView({fit:false});
   }
   function selectedLine() {
     return lineById(state.line.groups, state.line.selectedId);
@@ -4392,7 +4923,8 @@ async function initializeTimetableView(setupBasemap) {
     if(!state.index)status.textContent=state.timetableStatus==='error'?'No hay horarios para separar las líneas.':'Cargando horarios para separar las líneas…';
     else if(!line)status.textContent='Elige una línea. Cercanías con el mismo código en otra ciudad aparecen por separado.';
     else status.textContent=`${line.label} · ${line.stations.length} estaciones publicadas. La hora estimada solo aparece si el tablón la marca como estimada o real. Pulsa Actualizar tablón para volver a consultarlo.`;
-    renderLineBoard();renderLineTrains();updateLineRefreshButton();
+    renderLineBoard();renderLineTrains();updateLineRefreshButton();updateFocusButtons();
+    if(state.focus.active)refreshFocusView({fit:false});
   }
   async function refreshLineBoard({force=false}={}) {
     clearTimeout(state.line.timer);state.line.timer=null;
@@ -4605,6 +5137,8 @@ async function initializeTimetableView(setupBasemap) {
     timetableElement('timetableJourneyMeta').textContent=`${currentDescription(journey)} · día de servicio ${timetableDateLabel(journey.serviceDate)} · según horario${patternNote}`;
     drawJourney(journey);renderStops();renderList();renderCurrentList();renderCurrentMap();updateBoardStatus();
     if(liveId)updateResults({preserveSelection:true});
+    updateFocusButtons();
+    if(state.focus.active)refreshFocusView({fit:true});
     if(canPoll())refreshBoards();
     if(window.matchMedia?.('(max-width:650px)').matches) {
       setTimetableTab('map');
@@ -4662,6 +5196,7 @@ async function initializeTimetableView(setupBasemap) {
     state.stationStates=stationStates;state.boardValues=values;
     state.lastCycle={fresh,stale,failed:failed.size,omitted:Math.max(0,byCode.size-codes.length),at:checkedAt};
     renderStops();
+    if(state.focus.active)refreshFocusView({fit:false});
     // Keep the first station readable under the sticky header. Progress labels
     // already show the observed next stop without jumping the table.
     if(state.firstCycle) {
@@ -4770,6 +5305,7 @@ async function initializeTimetableView(setupBasemap) {
     for(const vehicle of vehicles) {
       const selected=vehicle.id===live.selectedId,commuter=vehicle.time_basis==='feed';
       const following=Boolean(live.selectedId);
+      if(selected && state.focus.active)continue;
       const marker=selected
         ? L.marker([vehicle.latitude,vehicle.longitude],{
             icon:selectedTrainIcon(),keyboard:true,zIndexOffset:900,
@@ -4838,6 +5374,7 @@ async function initializeTimetableView(setupBasemap) {
       }
     }
     renderCurrentList();renderCurrentMap();updateCurrentStatus(summary);renderLineTrains();
+    if(state.focus.active)refreshFocusView({fit:false});
     if(state.selected){updateResults({preserveSelection:true});renderStops();}
     else if(live.selectedId)drawUnmatchedCurrent(selectedVehicle || null);
     clearTimeout(live.expiry);live.expiry=null;
@@ -4895,7 +5432,229 @@ async function initializeTimetableView(setupBasemap) {
         requestAnimationFrame(()=>timetableElement('timetableJourneyHeading')?.scrollIntoView({behavior:'smooth',block:'start'}));
       }
     }
+    updateFocusButtons();
+    if(state.focus.active)refreshFocusView({fit:true});
   }
+  function focusAvailable() {
+    return focusCanEnter({lineId:state.line.selectedId,journey:state.selected,liveId:state.current.selectedId});
+  }
+  function updateFocusButtons() {
+    const enabled=focusAvailable();
+    for(const id of ['timetableLineFocus','timetableMapFocus','timetableJourneyFocus']) {
+      const button=timetableElement(id);if(!button)continue;
+      button.disabled=!enabled;
+      button.setAttribute('aria-pressed',String(state.focus.active));
+    }
+  }
+  function unmatchedFocusStops() {
+    const vehicle=selectedLiveVehicle();
+    if(!vehicle || vehicle.route_ambiguous)return [];
+    const stops=state.index?.metadata?.stops || [];
+    const origin=timetableBoardCode(vehicle.origin_code),destination=timetableBoardCode(vehicle.destination_code);
+    const start=origin ? stops.find(stop=>timetableBoardCode(stop[0])===origin) : null;
+    const end=destination ? stops.find(stop=>timetableBoardCode(stop[0])===destination) : null;
+    const rows=[];
+    if(start && [start[2],start[3]].every(Number.isFinite))rows.push({index:0,name:start[1],code:start[0],latitude:start[2],longitude:start[3],arrival:null,departure:null,arrivalBasis:'programada',departureBasis:'programada'});
+    if(end && [end[2],end[3]].every(Number.isFinite))rows.push({index:rows.length,name:end[1],code:end[0],latitude:end[2],longitude:end[3],arrival:null,departure:null,arrivalBasis:'programada',departureBasis:'programada'});
+    return rows;
+  }
+  function currentFocusStops() {
+    if(state.selected)return focusJourneyStops(state.selected,state.boardValues,Date.now());
+    if(state.current.selectedId)return unmatchedFocusStops();
+    const line=selectedLine();
+    if(line)return focusLineStops(line);
+    return [];
+  }
+  function currentFocusKind() {
+    if(state.selected)return state.selected.pattern.feed===1?'commuter':'';
+    return selectedLine()?.kind || '';
+  }
+  function currentFocusPoints(stops=currentFocusStops()) {
+    return stops.map(stop=>[stop.latitude,stop.longitude]).filter(point=>point.every(Number.isFinite));
+  }
+  function rebuildFocusPath() {
+    const points=currentFocusPoints();
+    state.focus.path=buildFocusTrackPath(points,spainNetwork?.features || [],{kind:currentFocusKind()});
+    return state.focus.path;
+  }
+  function focusFollowedVehicles() {
+    const selected=selectedLiveVehicle();
+    if(selected)return [selected];
+    const line=selectedLine();
+    if(!line || state.current.status!=='ready')return [];
+    return state.current.vehicles.filter(vehicle=>vehicleOnTimetableLine(vehicle,line,state.current.matches.get(vehicle.id)));
+  }
+  function renderFocusPanel() {
+    const stops=currentFocusStops(),now=Date.now(),vehicle=selectedLiveVehicle();
+    const progress=state.selected?estimateFocusProgress(stops,now):null;
+    const summary=focusNextStopSummary({stops,progress,vehicle,now});
+    const next=timetableElement('timetableFocusNext');
+    if(next)next.textContent=summary.label;
+    const path=state.focus.path || rebuildFocusPath();
+    const located=locateFocusTrain({path,stops,progress,vehicle});
+    const basis=timetableElement('timetableFocusBasis');
+    if(basis)basis.textContent=`${located.sourceLabel} Trazado: ${focusPathSourceLabel(path)}.`;
+    const list=timetableElement('timetableFocusStops');
+    if(list) {
+      list.replaceChildren();
+      if(!stops.length)list.append(timetableNode('p','No hay paradas publicadas para esta selección.','timetable-empty'));
+      stops.forEach((stop,index)=>{
+        const button=timetableNode('button',undefined,'timetable-focus-stop');button.type='button';
+        button.classList.toggle('is-next',summary.index===index);
+        const arrival=Number.isFinite(stop.arrival)?`${formatTimetableTime(stop.arrival)} · ${stop.arrivalBasis}`
+          : state.selected ? 'sin hora asociada'
+          : state.current.selectedId ? 'extremo publicado'
+          : 'según recorrido de la línea';
+        button.append(timetableNode('strong',stop.name),timetableNode('span',arrival));
+        if(vehicle)button.append(timetableNode('small',stopProgressLabel(
+          {station:{name:stop.name,latitude:stop.latitude,longitude:stop.longitude}},index,
+          stops.map(item=>({station:{name:item.name,latitude:item.latitude,longitude:item.longitude}})),vehicle)));
+        button.addEventListener('click',()=>{
+          if(Number.isFinite(stop.latitude)&&Number.isFinite(stop.longitude))map.setView([stop.latitude,stop.longitude],Math.max(map.getZoom(),11),{animate:false});
+        });
+        list.append(button);
+        const following=stops[index+1];
+        const segmentLabel=following ? focusSegmentLabel(stop,following) : '—';
+        if(following && segmentLabel!=='—') {
+          const segment=timetableNode('div',undefined,'timetable-focus-segment');
+          const bar=timetableNode('i'),fill=timetableNode('b');
+          const active=progress && progress.fromIndex===index && progress.status==='enroute';
+          fill.style.width=`${active?Math.round(progress.fraction*100):progress && progress.fromIndex>index?100:0}%`;
+          bar.append(fill);
+          segment.append(bar,timetableNode('span',`${segmentLabel} · ${focusSegmentBasis(stop,following)}`));
+          list.append(segment);
+        }
+      });
+    }
+    const trains=timetableElement('timetableFocusTrains');
+    if(trains) {
+      const rows=focusFollowedVehicles();
+      trains.hidden=!selectedLine() || Boolean(state.selected) || !rows.length;
+      trains.replaceChildren();
+      if(!trains.hidden) {
+        trains.append(timetableNode('p','Trenes detectados de esta línea. Pulsa uno para seguirlo.','timetable-focus-basis'));
+        for(const item of rows.slice(0,12)) {
+          const button=timetableNode('button',`${currentName(item)} · ${currentRoute(item)}`,'timetable-focus-train');button.type='button';
+          button.addEventListener('click',()=>selectCurrent(item.id));
+          trains.append(button);
+        }
+      }
+    }
+    const refresh=timetableElement('timetableFocusRefresh');
+    if(refresh)refresh.disabled=Boolean(state.poll) || state.current.busy || Date.now()<state.retryAfter;
+  }
+  function drawFocusLayer({fit=false}={}) {
+    focusLayer.clearLayers();
+    if(!state.focus.active)return;
+    const path=rebuildFocusPath();
+    if(path.points.length>1) {
+      L.polyline(path.points,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:6,opacity:.95,
+        className:selectedLineClass(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(focusLayer);
+    }
+    const stops=currentFocusStops(),progress=state.selected?estimateFocusProgress(stops,Date.now()):null;
+    const vehicles=focusFollowedVehicles();
+    if(vehicles.length) {
+      for(const vehicle of vehicles) {
+        const located=locateFocusTrain({path,stops,progress:vehicle.id===state.current.selectedId?progress:null,vehicle});
+        if(!located.point)continue;
+        const marker=L.marker(located.point,{icon:selectedTrainIcon(),keyboard:true,zIndexOffset:950,
+          title:`${currentName(vehicle)} · ${located.sourceLabel}`,alt:'Tren seguido en modo foco'}).addTo(focusLayer);
+        marker.bindTooltip(located.sourceLabel);
+      }
+    } else if(state.selected) {
+      const located=locateFocusTrain({path,stops,progress,vehicle:null});
+      if(located.point) {
+        const marker=L.marker(located.point,{icon:selectedTrainIcon({estimated:true}),keyboard:true,zIndexOffset:950,
+          title:located.sourceLabel,alt:'Posición estimada del viaje seleccionado'}).addTo(focusLayer);
+        marker.bindTooltip(located.sourceLabel);
+      }
+    }
+    if(fit) {
+      const focusPoints=vehicles.map(vehicle=>[vehicle.latitude,vehicle.longitude]).filter(point=>point.every(Number.isFinite));
+      const boundsPoints=path.points.length?path.points:focusPoints;
+      scheduleTimetableMapRefresh(()=>{
+        if(boundsPoints.length>1)map.fitBounds(L.latLngBounds(boundsPoints),{padding:[48,48],maxZoom:12,animate:false});
+        else if(boundsPoints.length===1)map.setView(boundsPoints[0],11,{animate:false});
+        else if(focusPoints.length===1)map.setView(focusPoints[0],11,{animate:false});
+      });
+    }
+  }
+  function refreshFocusView({fit=false}={}) {
+    if(!state.focus.active)return;
+    if(!focusAvailable()){exitFocusMode();return;}
+    renderFocusPanel();
+    drawFocusLayer({fit});
+    renderCurrentMap();
+  }
+  function tickFocusView() {
+    if(!state.focus.active || document.hidden)return;
+    if(!focusAvailable()){exitFocusMode();return;}
+    const stops=currentFocusStops(),now=Date.now(),vehicle=selectedLiveVehicle();
+    const progress=state.selected?estimateFocusProgress(stops,now):null;
+    const summary=focusNextStopSummary({stops,progress,vehicle,now});
+    const next=timetableElement('timetableFocusNext');
+    if(next)next.textContent=summary.label;
+    const fills=timetableElement('timetableFocusStops')?.querySelectorAll('.timetable-focus-segment b') || [];
+    fills.forEach((fill,index)=>{
+      const active=progress && progress.fromIndex===index && progress.status==='enroute';
+      fill.style.width=`${active?Math.round(progress.fraction*100):progress && progress.fromIndex>index?100:0}%`;
+    });
+    drawFocusLayer({fit:false});
+  }
+  function setFocusCollapsed(collapsed) {
+    state.focus.collapsed=Boolean(collapsed);
+    timetableLayout?.classList.toggle('is-focus-collapsed',state.focus.collapsed);
+    const toggle=timetableElement('timetableFocusToggle');
+    if(toggle) {
+      toggle.setAttribute('aria-expanded',String(!state.focus.collapsed));
+      toggle.textContent=state.focus.collapsed?'Ver paradas':'Ocultar paradas';
+    }
+  }
+  function enterFocusMode() {
+    if(!focusAvailable() || state.focus.active)return;
+    state.focus.active=true;
+    state.focus.restore=document.activeElement;
+    document.body.classList.add('is-timetable-focus');
+    timetableLayout?.classList.add('is-focus');
+    const overlay=timetableElement('timetableFocus');if(overlay)overlay.hidden=false;
+    setFocusCollapsed(window.matchMedia?.('(max-width:650px)').matches);
+    if(window.matchMedia?.('(max-width:650px)').matches)setTimetableTab('map');
+    updateFocusButtons();
+    refreshFocusView({fit:true});
+    clearInterval(state.focus.ticker);
+    state.focus.ticker=setInterval(tickFocusView,1000);
+    timetableElement('timetableFocusExit')?.focus();
+  }
+  function exitFocusMode() {
+    if(!state.focus.active)return;
+    state.focus.active=false;
+    clearInterval(state.focus.ticker);state.focus.ticker=null;
+    focusLayer.clearLayers();
+    document.body.classList.remove('is-timetable-focus');
+    timetableLayout?.classList.remove('is-focus','is-focus-collapsed');
+    const overlay=timetableElement('timetableFocus');if(overlay)overlay.hidden=true;
+    updateFocusButtons();
+    renderCurrentMap();
+    scheduleTimetableMapRefresh(()=>{
+      requestAnimationFrame(()=>{
+        refreshTimetableMapSize();
+        redrawSelectedRoute({fit:false});
+      });
+    });
+    state.focus.restore?.focus?.({preventScroll:true});
+    state.focus.restore=null;
+  }
+  for(const id of ['timetableLineFocus','timetableMapFocus','timetableJourneyFocus'])timetableElement(id)?.addEventListener('click',enterFocusMode);
+  timetableElement('timetableFocusExit')?.addEventListener('click',exitFocusMode);
+  timetableElement('timetableFocusToggle')?.addEventListener('click',()=>setFocusCollapsed(!state.focus.collapsed));
+  timetableElement('timetableFocusRefresh')?.addEventListener('click',()=>{
+    if(state.selected){refreshBoards();refreshCurrentFleet({force:true});}
+    else {if(lineCanPoll())refreshLineBoard({force:true});refreshCurrentFleet({force:true});}
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && state.focus.active){event.preventDefault();exitFocusMode();}
+  });
+  updateFocusButtons();
   timetableElement('timetableCurrentSearch').addEventListener('input',()=>{state.current.limit=8;renderCurrentList();renderCurrentMap();updateCurrentStatus();});
   timetableElement('timetableCurrentType').addEventListener('change',()=>{state.current.limit=8;renderCurrentList();renderCurrentMap();updateCurrentStatus();});
   timetableElement('timetableCurrentMap').addEventListener('change',renderCurrentMap);
@@ -4980,7 +5739,7 @@ async function initializeTimetableView(setupBasemap) {
       if(state.selected && !document.hidden)refreshBoards();else updateBoardStatus();
       showLineBoard();
     },
-    hide(){state.active=false;pauseAuto();stopCurrentPolling();stopLinePolling();},
+    hide(){state.active=false;exitFocusMode();pauseAuto();stopCurrentPolling();stopLinePolling();},
     map,
   };
 }

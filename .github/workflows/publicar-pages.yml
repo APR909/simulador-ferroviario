@@ -85,6 +85,7 @@ jobs:
           node tests/browser-current-recovery.mjs
           node tests/browser-current.mjs
           node tests/browser-timetable.mjs
+          node tests/browser-focus.mjs
           node tests/browser-pages.mjs
           node tests/browser-polling.mjs
       - name: Preparar los archivos públicos

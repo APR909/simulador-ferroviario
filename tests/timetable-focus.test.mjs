@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildFocusTrackPath,
+  estimateFocusProgress,
+  focusCanEnter,
+  focusJourneyStops,
+  focusNextStopSummary,
+  focusSegmentLabel,
+  formatFocusMinutes,
+  locateFocusTrain,
+  nearestFocusPointOnPath,
+} from '../src/timetable-focus.js';
+
+const curved = [
+  [1, 'highspeed', 'AVE', '', '', 'rail', [[40.40, -3.70], [40.93, -2.62], [41.65, -0.91]], {}],
+];
+const stops = [[40.40, -3.70], [41.65, -0.91]];
+
+test('el tren interpolado sigue la vía OSM curva y no la cuerda', () => {
+  const path = buildFocusTrackPath(stops, curved, { kind: '' });
+  assert.equal(path.source, 'osm');
+  const mid = locateFocusTrain({
+    path,
+    stops: [
+      { arrival: 0, departure: 0, arrivalBasis: 'programada', departureBasis: 'programada' },
+      { arrival: 1000, departure: 1000, arrivalBasis: 'programada', departureBasis: 'programada' },
+    ],
+    progress: { status: 'enroute', fromIndex: 0, toIndex: 1, fraction: 0.5, dwell: false },
+  });
+  assert.equal(mid.basis, 'horario');
+  const chordMid = [(stops[0][0] + stops[1][0]) / 2, (stops[0][1] + stops[1][1]) / 2];
+  const onCurve = nearestFocusPointOnPath(curved[0][6], mid.point[0], mid.point[1]);
+  const chordDistance = nearestFocusPointOnPath([chordMid, chordMid], mid.point[0], mid.point[1]).distance;
+  assert.ok(onCurve.distance < 400, `debe quedar sobre la vía, no a ${onCurve.distance.toFixed(0)} m`);
+  assert.ok(chordDistance > 2000, 'el punto medio de la cuerda no representa el trazado');
+  assert.match(mid.sourceLabel, /horario publicado/);
+  assert.match(mid.sourceLabel, /no demuestra/);
+});
+
+test('si falta la vía OSM el avance cae a la cuerda entre paradas', () => {
+  const path = buildFocusTrackPath(stops, [], { kind: '' });
+  assert.equal(path.source, 'chord');
+  const mid = locateFocusTrain({
+    path,
+    progress: { status: 'enroute', fromIndex: 0, toIndex: 1, fraction: 0.5, dwell: false },
+    stops: [
+      { arrivalBasis: 'programada', departureBasis: 'programada' },
+      { arrivalBasis: 'programada', departureBasis: 'programada' },
+    ],
+  });
+  const expected = [(stops[0][0] + stops[1][0]) / 2, (stops[0][1] + stops[1][1]) / 2];
+  assert.ok(Math.abs(mid.point[0] - expected[0]) < 0.02);
+  assert.match(mid.sourceLabel, /cuerda entre estaciones/);
+});
+
+test('un GPS cercano se proyecta sobre la vía y se etiqueta como observación', () => {
+  const path = buildFocusTrackPath(stops, curved, { kind: '' });
+  const located = locateFocusTrain({
+    path,
+    vehicle: { latitude: 40.93, longitude: -2.62, time_basis: 'vehicle' },
+  });
+  assert.equal(located.basis, 'gps');
+  assert.equal(located.snapped, true);
+  assert.ok(located.snapMeters < 250);
+  assert.match(located.sourceLabel, /GPS publicada por RadarDeTrenes/);
+  assert.match(located.sourceLabel, /proyectada/);
+});
+
+test('un GPS lejos de la vía no se desplaza al trazado', () => {
+  const path = buildFocusTrackPath(stops, curved, { kind: '' });
+  const located = locateFocusTrain({
+    path,
+    vehicle: { latitude: 42.8, longitude: -1.6 },
+  });
+  assert.equal(located.snapped, false);
+  assert.deepEqual(located.point, [42.8, -1.6]);
+  assert.match(located.sourceLabel, /no se desplaza/);
+});
+
+test('el estimado entre paradas y la cuenta atrás usan tablón si está vigente', () => {
+  const now = Date.parse('2026-10-31T00:10:00+01:00');
+  const firstDeparture = 23 * 3600 + 50 * 60;
+  const journey = {
+    serviceStart: Date.parse('2026-10-30T23:50:00+01:00') - firstDeparture * 1000,
+    pattern: {
+      visits: [
+        { station: { name: 'Sevilla Santa Justa', latitude: 37.39, longitude: -5.97 }, arrival: 23 * 3600 + 50 * 60, departure: 23 * 3600 + 50 * 60 },
+        { station: { name: 'San Bernardo', latitude: 37.38, longitude: -5.98 }, arrival: 24 * 3600 + 5 * 60, departure: 24 * 3600 + 7 * 60 },
+        { station: { name: 'Cádiz', latitude: 36.53, longitude: -6.29 }, arrival: 24 * 3600 + 50 * 60, departure: 24 * 3600 + 50 * 60 },
+      ],
+    },
+  };
+  const boardValues = new Map([
+    ['1:arrivals', { kind: 'estimada', time: Date.parse('2026-10-31T00:18:00+01:00'), delayMinutes: 13, updatedAt: now, validUntil: now + 60000 }],
+  ]);
+  const stopsLive = focusJourneyStops(journey, boardValues, now);
+  assert.equal(stopsLive[1].arrivalBasis, 'estimada');
+  assert.equal(focusSegmentLabel(stopsLive[0], stopsLive[1]), '28 min');
+  const progress = estimateFocusProgress(stopsLive, now);
+  assert.equal(progress.status, 'enroute');
+  assert.equal(progress.nextIndex, 1);
+  const summary = focusNextStopSummary({ stops: stopsLive, progress, now });
+  assert.match(summary.label, /Próxima parada: San Bernardo/);
+  assert.match(summary.label, /estimada/);
+  assert.equal(formatFocusMinutes(6 * 60000), '6 min');
+});
+
+test('la próxima publicada del GPS manda sobre el horario para el rótulo', () => {
+  const now = Date.parse('2026-10-31T00:10:00+01:00');
+  const stopsLive = [
+    { index: 0, name: 'Sevilla Santa Justa', arrival: now - 600000, departure: now - 600000, arrivalBasis: 'programada', departureBasis: 'programada' },
+    { index: 1, name: 'San Bernardo', arrival: now + 360000, departure: now + 420000, arrivalBasis: 'programada', departureBasis: 'programada' },
+  ];
+  const summary = focusNextStopSummary({
+    stops: stopsLive,
+    progress: estimateFocusProgress(stopsLive, now),
+    vehicle: { next_station: 'San Bernardo' },
+    now,
+  });
+  assert.match(summary.label, /próxima publicada/);
+  assert.equal(focusCanEnter({ lineId: 'cer:C1:1' }), true);
+  assert.equal(focusCanEnter({}), false);
+  assert.match(focusNextStopSummary({ vehicle: { next_station: 'Miranda de Ebro' } }).label, /Miranda de Ebro/);
+});

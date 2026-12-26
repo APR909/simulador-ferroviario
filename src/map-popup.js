@@ -1,6 +1,6 @@
 /** Keep Leaflet popups readable above the custom map overlay cards. */
 
-const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base, .leaflet-control-zoom';
+const OVERLAY_SELECTOR = '.map-card, .map-legend, .map-notice, .ltv-map-status, .timetable-map-notice, .timetable-base, .leaflet-control-zoom, .timetable-focus-top, .timetable-focus-panel';
 
 function overlayBoxes(map) {
   const wrap = map.getContainer()?.closest('.map-wrap');
