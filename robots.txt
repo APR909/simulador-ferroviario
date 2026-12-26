@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://apr909.github.io/simulador-ferroviario/sitemap.xml

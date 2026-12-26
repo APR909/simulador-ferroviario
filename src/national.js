@@ -3,9 +3,10 @@ import { fetchLivePositions } from './live-source.js?v=17';
 import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live-motion.js?v=12';
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=12';
 import { initializeLimitations } from './limitations.js?v=12';
-import { initializeCancellations } from './cancellations.js?v=12';
+import { initializeCancellations } from './cancellations.js?v=26';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
-import { armSelectedLinePulse, selectedLineClass } from './route-track.js?v=25';
+import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=26';
+import { bindPopupOverlayGuard } from './map-popup.js?v=26';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
@@ -163,6 +164,7 @@ function updateNationalLiveMarker(marker,vehicle) {
 export async function initializeNationalMap(setupBasemap) {
   const map=L.map('nationalMap',{zoomControl:false,preferCanvas:true,zoomSnap:.5,maxZoom:19}).setView([40,-4],6);
   L.control.zoom({position:'topright'}).addTo(map);
+  bindPopupOverlayGuard(map);
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
   const layers={},renderers={};
   NATIONAL_ORDER.forEach((key,i)=>{
@@ -417,9 +419,7 @@ export async function initializeNationalMap(setupBasemap) {
   });
 
   try {
-    const response=window.RAIL_SPAIN_SAMPLE ? null : await fetch('./data/espana-osm.json');
-    if (response && !response.ok) throw new Error(`HTTP ${response.status}`);
-    dataset=window.RAIL_SPAIN_SAMPLE || await response.json();
+    dataset=await loadSpainNetwork();
     if (!Array.isArray(dataset.features) || !dataset.counts) throw new Error('Formato nacional no válido');
     const grouped=Object.fromEntries(NATIONAL_ORDER.map(key=>[key,[]]));
     for (const feature of dataset.features) if (grouped[feature[1]] && Array.isArray(feature[6])) grouped[feature[1]].push(feature[6]);

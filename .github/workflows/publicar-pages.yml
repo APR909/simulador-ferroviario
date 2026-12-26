@@ -82,7 +82,7 @@ jobs:
         run: |
           set -eu
           mkdir -p public
-          cp index.html styles.css simulador.html og-preview.png public/
+          cp index.html styles.css simulador.html og-preview.png favicon.svg favicon.ico favicon-32.png apple-touch-icon.png robots.txt sitemap.xml public/
           cp -R src data vendor public/
           python3 - <<'PY'
           from pathlib import Path

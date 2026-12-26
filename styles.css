@@ -420,7 +420,17 @@ html[data-theme="dark"] .timetable-current-result .timetable-current-badge,html[
 .source-status span{border:1px solid #d7e4d8;border-radius:999px;padding:5px 9px;background:#fff;color:#4d6b5d;font-weight:700}
 .source-status span[data-state="warn"]{border-color:#e4c9a4;background:#fff7ec;color:#8a5a2b}
 .source-status span[data-state="ok"]{border-color:#c5e0cf;background:#eef8f1;color:#2d6d55}
-.national-cancellations.is-static-unavailable .cancel-option,.national-cancellations.is-static-unavailable .cancel-warning,.national-cancellations.is-static-unavailable .ltv-details,.national-cancellations.is-static-unavailable .ltv-sources{display:none}
+.independent-note{margin:10px 0 0;max-width:270px;color:#5d756b;font-size:12px;line-height:1.45;font-weight:650}
+html[data-theme="dark"] .independent-note{color:#c5ddd0}
+.cancel-static-note{display:none;margin:0;color:#7a6a62;font-size:12px;line-height:1.45}
+.cancel-static-note code{font-size:11px}
+.national-cancellations.is-static-unavailable{padding-top:12px;padding-bottom:12px}
+.national-cancellations.is-static-unavailable .section-title,.national-cancellations.is-static-unavailable .cancel-card,.national-cancellations.is-static-unavailable .cancel-option,.national-cancellations.is-static-unavailable .cancel-warning,.national-cancellations.is-static-unavailable .ltv-details,.national-cancellations.is-static-unavailable .ltv-footer,.national-cancellations.is-static-unavailable .ltv-sources{display:none}
+.national-cancellations.is-static-unavailable .cancel-static-note{display:block}
+html[data-theme="dark"] .cancel-static-note{color:#d7c2b8}
+.map-wrap .leaflet-container{z-index:1}
+.map-wrap.has-map-popup .leaflet-container{z-index:620}
+.leaflet-popup-pane{z-index:700}
 .timetable-tabs{display:flex;gap:6px;margin:0 0 12px}
 .timetable-tabs button{flex:1;border:1px solid #d5e4d8;border-radius:6px;background:#f4f8f4;color:#3d6758;font-size:13px;font-weight:800;padding:8px 10px}
 .timetable-tabs button[aria-selected="true"]{background:#205c50;border-color:#205c50;color:#fff}
