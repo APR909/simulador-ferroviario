@@ -214,6 +214,8 @@ html[data-theme="dark"] .train-pin-label{background:#e4f2e9;color:#1a4532}html[d
 .infra-example:hover:not(:disabled){background:#dfeee2}.infra-example:disabled{opacity:.5;cursor:wait}
 html[data-theme="dark"] .infra-example{background:#284d3b;border-color:#477a5d;color:#c5ebd4}
 html[data-theme="dark"] .infra-example:hover:not(:disabled){background:#38644a}
+.osm-refresh-footer{margin-top:10px}
+.osm-refresh-footer button:disabled{opacity:.55;cursor:wait}
 
 /* ADIF temporary speed restrictions: independent of OSM signals and SIM. */
 .national-limitations .section-title{margin-bottom:11px;align-items:flex-start;gap:8px}

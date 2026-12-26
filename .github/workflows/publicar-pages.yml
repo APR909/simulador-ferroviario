@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 80
     steps:
       - name: Obtener proyecto
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -43,7 +43,7 @@ jobs:
             echo 'Se usará la instantánea inicial del repositorio.'
             cp data/itinerarios-renfe.json "$previous"
           fi
-      - name: Actualizar horarios, limitaciones y generar el HTML
+      - name: Actualizar horarios, limitaciones, OSM y generar el HTML
         run: |
           set -eu
           python3 scripts/generar_itinerarios_renfe.py --previous "$RUNNER_TEMP/vialab-horarios-previos.json"
@@ -52,6 +52,15 @@ jobs:
             echo 'Instantánea LTV renovada.'
           else
             echo 'No se pudo renovar LTV; se conserva data/limitaciones-adif.json.'
+          fi
+          sudo apt-get update
+          sudo apt-get install -y osmium-tool
+          python3 -m pip install --break-system-packages osmium
+          # Si Geofabrik no responde o el extracto no es validable, se publica el anterior.
+          if python3 scripts/actualizar_osm.py --work-dir "$RUNNER_TEMP/vialab-osm"; then
+            echo 'Instantánea OSM renovada.'
+          else
+            echo 'No se pudo renovar OSM; se conservan data/espana-osm.json y data/infraestructura-osm.json.'
           fi
           python3 scripts/crear_html_autocontenido.py
       - name: Ejecutar pruebas

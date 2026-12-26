@@ -1,4 +1,4 @@
-import { initializeNationalMap } from './national.js?v=26';
+import { initializeNationalMap } from './national.js?v=27';
 import { initializeTimetableView } from './timetable-ui.js?v=26';
 import { initializeTheme } from './theme.js?v=12';
 

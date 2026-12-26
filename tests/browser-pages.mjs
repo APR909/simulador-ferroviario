@@ -10,7 +10,7 @@ let errors=[];
 async function makePage(){const p=await browser.newPage({viewport:{width:1440,height:900}});p.setDefaultTimeout(30000);p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>{window.VIALAB_STATIC_HOST=true;});
   await p.addInitScript(()=>{let value;window.__testMaps={};Object.defineProperty(window,'L',{configurable:true,get(){return value},set(v){value=v;if(v?.map){const old=v.map;v.map=(id,...a)=>{const map=old(id,...a);window.__testMaps[id]=map;return map}}}})});return p;}
-async function ready(p){await p.waitForFunction(()=>document.querySelector('#nationalWayCount')?.textContent==='45.695',null,{timeout:60000});}
+async function ready(p){await p.waitForFunction(()=>/^\d{1,3}(\.\d{3})+$/.test(document.querySelector('#nationalWayCount')?.textContent||''),null,{timeout:60000});}
 const markerLat=(p,id)=>p.evaluate(id=>Object.values(window.__testMaps.nationalMap._layers).find(m=>m.options?.title?.includes(id))?.getLatLng().lat,id);
 try {
   const p=await makePage();let radarCalls=0,baseTime=Math.floor(Date.now()/1000);

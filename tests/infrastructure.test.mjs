@@ -16,11 +16,12 @@ test('los elementos ferroviarios son nodos OSM con tipos y fecha documentados',(
   assert.ok(infra.features.every(f=>f.length===5&&Number.isFinite(f[1])&&Number.isFinite(f[2])&&f[4].railway===f[3]));
 });
 
-test('no se inventan señales en Sevilla cuando no figuran en este extracto',()=>{
+test('los nodos de Sevilla proceden del extracto OSM, sin inventar tipos',()=>{
   const inSevilla=f=>f[1]>=37.14&&f[1]<=37.60&&f[2]>=-6.28&&f[2]<=-5.68;
-  assert.equal(infra.features.filter(f=>inSevilla(f)&&f[3]==='signal').length,0);
-  assert.ok(infra.features.filter(f=>inSevilla(f)&&f[3]==='switch').length>200);
-  assert.ok(infra.features.filter(f=>inSevilla(f)&&f[3]==='level_crossing').length>50);
+  const local=infra.features.filter(inSevilla);
+  assert.ok(local.filter(f=>f[3]==='switch').length>200);
+  assert.ok(local.filter(f=>f[3]==='level_crossing').length>50);
+  assert.ok(local.every(f=>f[4].railway===f[3]));
 });
 
 test('una vía AV concreta contiene atributos originales, no velocidades inferidas',()=>{
@@ -56,6 +57,8 @@ test('el HTML autónomo incorpora infraestructura, tema y advertencia de estado'
   assert.match(html,/id="themeToggle"/);
   assert.match(html,/id="nationalInfra-signal"/);
   assert.match(html,/id="nationalInfraExample"/);
+  assert.doesNotMatch(html,/<button[^>]*id="nationalInfraExample"[^>]*disabled/);
+  assert.match(html,/id="nationalOsmRefresh"/);
   assert.doesNotMatch(html,/id="localInfra-signal"/);
   assert.match(html,/el estado o aspecto actual de la señal no está disponible/i);
   assert.doesNotMatch(html,/href="styles\.css/);
@@ -74,15 +77,15 @@ test('el ejemplo abre una señal OSM real y reactiva su filtro',async()=>{
   globalThis.window={RAIL_INFRASTRUCTURE:{features:[signal],counts:{signal:1}}};
   let popupPoint=null, zoom=6,center=null;
   const pane={style:{}},layer={addTo(){return this},clearLayers(){}};
-  const map={createPane(){},getPane(){return pane},getZoom(){return zoom},on(){},
+  const map={createPane(){},getPane(){return pane},getZoom(){return zoom},on(){},removeLayer(){},
     getBounds(){return {contains(){return true}}},setView(point,z){center=point;zoom=z;}};
-  globalThis.L={layerGroup:()=>layer,canvas:()=>({}),circleMarker:()=>({addTo(){}}),
+  globalThis.L={layerGroup:()=>layer,canvas:()=>({}),circleMarker:()=>({addTo(){return this}}),
     popup:()=>({setLatLng(point){popupPoint=point;return this},setContent(){return this},openOn(){return this}})};
   try {
-    await initializeInfrastructure(map,'national');
+    const infra=await initializeInfrastructure(map,'national');
     assert.match(controls.nationalInfraStatus.textContent,/zoom 12/);
     assert.equal(controls.nationalInfraExample.disabled,false);
-    controls.nationalInfraExample.click();
+    infra.locateExample();
     assert.equal(controls['nationalInfra-signal'].checked,true);
     assert.equal(zoom,16);assert.deepEqual(center,[signal[1],signal[2]]);assert.deepEqual(popupPoint,center);
     assert.match(controls.nationalInfraStatus.textContent,/1 señales/);

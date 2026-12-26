@@ -113,9 +113,9 @@ def make_features(ways, nodes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pbf', nargs='+', help='Extractos PBF con vías y nodos')
-    parser.add_argument('--date', default='2026-10-29', help='Fecha de la instantánea OSM')
-    parser.add_argument('--spain-source', default='https://download.geofabrik.de/europe/spain-261029.osm.pbf')
-    parser.add_argument('--canary-source', default='https://download.geofabrik.de/africa/canary-islands-261029.osm.pbf')
+    parser.add_argument('--date', default='2026-12-25', help='Fecha de la instantánea OSM')
+    parser.add_argument('--spain-source', default='https://download.geofabrik.de/europe/spain/spain-261225.osm.pbf')
+    parser.add_argument('--canary-source', default='https://download.geofabrik.de/africa/canary-islands/canary-islands-261225.osm.pbf')
     parser.add_argument('--output', type=Path, default=ROOT / 'data/espana-osm.json')
     args = parser.parse_args()
     ways = NationalWays()

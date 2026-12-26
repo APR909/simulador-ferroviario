@@ -20,7 +20,7 @@ Las notas detalladas de datos, límites y generación siguen a continuación.
 
 En GitHub Pages la aplicación es estática y no puede ejecutar `servidor.py`. Cuando falta `/api/trenes`, el navegador consulta directamente la API pública con CORS de [RadarDeTrenes](https://radardetrenes.com/docs) para posiciones AV/LD/MD y Cercanías. Se actualiza como máximo cada 30 segundos por pestaña, requiere conexión y depende de la disponibilidad del intermediario. Las consultas de cada vista se pausan al cambiar de vista u ocultar la pestaña y se reanudan al volver. Si el proveedor responde con HTTP 429, se respeta `Retry-After` hasta un máximo de siete días; sin cabecera válida se espera dos minutos. La cobertura es parcial; el reloj del dispositivo debe estar bien ajustado para que se validen correctamente las fechas. Los puntos de Cercanías consultados de esta forma no se animan si su hora GPS individual no puede verificarse.
 
-Además, al seleccionar un itinerario el navegador consulta automáticamente los tablones actuales mediante el mismo intermediario. En GitHub Pages las cancelaciones no se consultan: el panel lateral se reduce a una nota discreta y no presenta un recuento vacío. Con `servidor.py` el panel completo sigue disponible. Las LTV muestran la instantánea incluida y, si su fecha supera el umbral de frescura, **DATO ANTIGUO**. No se presenta ninguna de ellas como disponible en tiempo real.
+Además, al seleccionar un itinerario el navegador consulta automáticamente los tablones actuales mediante el mismo intermediario. En GitHub Pages las cancelaciones no se consultan: el panel lateral se reduce a una nota discreta y no presenta un recuento vacío. Con `servidor.py` el panel completo sigue disponible. Las LTV muestran la instantánea incluida y, si su fecha supera el umbral de frescura, **DATO ANTIGUO**. No se presenta ninguna de ellas como disponible en tiempo real. La instantánea OSM también es estática: **Actualizar instantánea OSM** recarga los JSON publicados con un parámetro que evita la caché del navegador. No sustituye una consulta Overpass ni un extracto más reciente que el publicado.
 
 Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif. Las atribuciones de OpenStreetMap, Renfe (CC BY 4.0), Adif y RadarDeTrenes se mantienen en la interfaz.
 
@@ -40,7 +40,7 @@ Los tablones se consultan directamente desde cada navegador y no requieren servi
 
 Los calendarios son una **instantánea estática** de [Renfe AV/LD/MD](https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia) y [Cercanías](https://data.renfe.com/dataset/horarios-cercanias), CC BY 4.0. El archivo inicial incluido en el repositorio se generó el **31-10-2026** (hora de Madrid), con días de servicio AV/LD/MD del **29-10 al 30-11-2026** y Cercanías del **30-10 al 28-11-2026**. GitHub Pages intenta publicar una instantánea renovada cada día mediante GitHub Actions; la fecha y cobertura visibles en la aplicación corresponden al despliegue efectivamente publicado. Los horarios pueden cambiar y algunas circulaciones se omiten por validaciones conservadoras. La aplicación avisa cuando el instante queda fuera de cobertura: no interpreta la falta de horarios como ausencia de trenes.
 
-El flujo descarga los dos GTFS, recupera la instantánea de horarios previamente publicada y conserva días de servicio pasados solo si desaparecieron por completo del nuevo GTFS. Se etiquetan como **instantánea previa** y pueden omitir cambios; no se guarda ningún histórico GPS. Si la descarga, la validación o las pruebas fallan, el flujo no despliega datos nuevos y permanece visible la última versión válida. Las ejecuciones programadas pueden retrasarse o detenerse; revisa su estado en **Actions** y la fecha mostrada en la aplicación. El flujo publica un artefacto generado, **sin actualizar mediante commits los archivos base del repositorio**.
+El flujo descarga los dos GTFS, recupera la instantánea de horarios previamente publicada y conserva días de servicio pasados solo si desaparecieron por completo del nuevo GTFS. Se etiquetan como **instantánea previa** y pueden omitir cambios; no se guarda ningún histórico GPS. También intenta renovar las instantáneas LTV y OSM. Si la descarga, la validación o las pruebas fallan, el flujo no despliega datos nuevos y permanece visible la última versión válida. Si solo falla OSM o LTV, se publica la instantánea anterior de esa fuente. Las ejecuciones programadas pueden retrasarse o detenerse; revisa su estado en **Actions** y la fecha mostrada en la aplicación. El flujo publica un artefacto generado, **sin actualizar mediante commits los archivos base del repositorio**.
 
 Para renovar también la copia local o la que hay en el repositorio, ejecuta desde la carpeta del proyecto y vuelve a publicar los archivos modificados:
 
@@ -66,7 +66,7 @@ El generador usa calendarios y excepciones GTFS, conserva tiempos superiores a 2
 4. La vista **España** se abre por defecto. Usa **Península**, **Canarias** o **Toda España** para cambiar el encuadre. Activa o desactiva las capas de vías en el panel; pulsa un tramo para consultar sus datos OSM. El tramo elegido parpadea 3 segundos y después queda iluminado; con `prefers-reduced-motion` queda resaltado sin animación. Al acercar aparecen estaciones y paradas con nombre. El botón **Oscuro / Claro** de la barra superior cambia la interfaz y el fondo del mapa; la elección se guarda en el navegador cuando este permite `localStorage`.
 5. En **Trenes observados**, `AV` identifica un servicio de alta velocidad reconocido, `R` otro servicio del feed mixto AV/Larga/Media Distancia y `C` una posición de Cercanías. La capa de Cercanías está inicialmente oculta en España: actívala en el panel si quieres verla. El filtro **Solo alta velocidad / AVE / Avlo / Avant** depende de las etiquetas disponibles y puede quedar desactivado. Consulta el estado y la hora de cada fuente; `—` indica dato atrasado o no disponible.
 6. La casilla **Animar entre observaciones** muestra una interpolación visual estimada entre posiciones GPS ya recibidas. No sigue necesariamente la vía ni representa la ubicación exacta en ese instante. Espera una segunda posición individual reciente para ver movimiento, pulsa un icono para consultar el último GPS y desactiva la casilla si prefieres saltar directamente a cada posición observada.
-7. Para explorar la infraestructura, amplía hasta **zoom 12 o más** y activa en el panel **Elementos de vía**. Pulsa los símbolos para consultar señales, agujas, cruces o hitos OSM. En España puedes usar **Localizar una señal de ejemplo** para centrar una señal etiquetada. Pulsa una vía para ver sus etiquetas disponibles; el tramo se destaca con el mismo parpadeo de 3 segundos y «Ver etiquetas OSM» despliega las etiquetas conservadas. Las señales y sus aspectos posibles no son lecturas en tiempo real.
+7. Para explorar la infraestructura, amplía hasta **zoom 12 o más** y activa en el panel **Elementos de vía**. Pulsa los símbolos para consultar señales, agujas, cruces o hitos OSM. En España, **Localizar una señal de ejemplo** está disponible desde la vista inicial: carga los elementos OSM si hace falta, centra una señal etiquetada y abre su ficha. **Actualizar instantánea OSM** vuelve a pedir los JSON publicados de vías y elementos, sin usar la caché del navegador; no consulta OpenStreetMap en directo. Pulsa una vía para ver sus etiquetas disponibles; el tramo se destaca con el mismo parpadeo de 3 segundos y «Ver etiquetas OSM» despliega las etiquetas conservadas. Las señales y sus aspectos posibles no son lecturas en tiempo real.
 8. En España, **Cancelaciones AV · Renfe** muestra avisos de viajes AVE, Avlo y Avant que se pueden identificar de forma inequívoca y cuya salida está prevista en las próximas 24 horas. La **X roja** indica la estación programada de salida, no una avería ni su ubicación. Consulta el detalle, los avisos descartados por ambigüedad y la fecha del feed; la casilla permite ocultarlos.
 9. **Limitaciones de velocidad · AV** añade marcadores de Adif distintos de las señales OSM. La cifra del símbolo es la velocidad publicada en km/h. Pulsa un marcador o abre **Ver referencias localizadas** y elige uno para acercarte y ver la línea, los PK, vías y fecha de origen. La casilla permite ocultarlos. La etiqueta **DATO ANTIGUO**, **INSTANTÁNEA** o **FECHA DESCONOCIDA** advierte de que no se puede confirmar la situación actual. El botón **Consultar** solicita una actualización; no modifica la fecha de la fuente. Para averías y cortes, usa el enlace a **Estado de la red** de Adif.
 
@@ -108,15 +108,15 @@ Estas pruebas comprueban, entre otras cosas, interpolación, caducidad, navegaci
 
 ### España: infraestructura OSM
 
-La vista nacional utiliza los extractos de [España](https://download.geofabrik.de/europe/spain.html) y [Canarias](https://download.geofabrik.de/africa/canary-islands.html) de Geofabrik, instantánea OSM del **29 de octubre de 2026**. España y Canarias son dos ficheros distintos. La selección también incluye Baleares y puede contener vías en áreas vecinas. Las islas sin vías de las categorías incluidas no presentan trazos; no se inventa una red. `data/espana-osm.json` contiene **45.695 fragmentos OSM**, con cero referencias de nodos ausentes al generarlo, y 2.956 nodos de estaciones/paradas con nombre. No son 45.695 líneas comerciales ni 2.956 estaciones únicas.
+La vista nacional utiliza los extractos de [España](https://download.geofabrik.de/europe/spain.html) y [Canarias](https://download.geofabrik.de/africa/canary-islands.html) de Geofabrik, instantánea OSM del **25 de diciembre de 2026**. España y Canarias son dos ficheros distintos. La selección también incluye Baleares y puede contener vías en áreas vecinas. Las islas sin vías de las categorías incluidas no presentan trazos; no se inventa una red. `data/espana-osm.json` contiene **45.772 fragmentos OSM**, con cero referencias de nodos ausentes al generarlo, y 2.938 nodos de estaciones/paradas con nombre. No son 45.772 líneas comerciales ni 2.938 estaciones únicas. GitHub Pages intenta renovar esta instantánea cada día a partir de los extractos `latest` de Geofabrik; la fecha visible en la aplicación es la del despliegue publicado.
 
 | Capa | Fragmentos | Criterio simplificado |
 |---|---:|---|
-| Alta velocidad | 6.645 | `railway=rail` y `highspeed=yes` |
-| Ferrocarril convencional | 16.273 | `railway=rail` no clasificada en las anteriores u otras categorías |
-| Vía estrecha | 5.334 | `railway=narrow_gauge` |
-| Metro y tranvía | 5.366 | `railway=subway`, `light_rail` o `tram` |
-| Vías de servicio | 12.077 | `railway=rail` con `service=yard`, `siding`, `spur` o `crossover`, excepto vías ya clasificadas como alta velocidad |
+| Alta velocidad | 6.683 | `railway=rail` y `highspeed=yes` |
+| Ferrocarril convencional | 16.257 | `railway=rail` no clasificada en las anteriores u otras categorías |
+| Vía estrecha | 5.352 | `railway=narrow_gauge` |
+| Metro y tranvía | 5.367 | `railway=subway`, `light_rail` o `tram` |
+| Vías de servicio | 12.113 | `railway=rail` con `service=yard`, `siding`, `spur` o `crossover`, excepto vías ya clasificadas como alta velocidad |
 
 El color rojo marca las vías **etiquetadas** `highspeed=yes`, no todas las vías que potencialmente permiten alta velocidad: OSM puede carecer de esa etiqueta o contener errores. No se deduce alta velocidad a partir de `maxspeed`. Una línea que no aparezca en rojo no queda necesariamente excluida de la red de alta velocidad; tampoco se garantiza que un tramo rojo esté operativo. No se incorporan como vías los objetos etiquetados directamente `railway=construction` o `railway=disused`; otros atributos pueden requerir comprobación. Las coordenadas se redondean a cinco decimales, y los trazos incluyen vías de servicio, no un catálogo de relaciones o servicios comerciales.
 
@@ -124,15 +124,15 @@ Las cifras del panel se refieren al extracto completo, no solo al área visible.
 
 ### Datos de vía y señalización
 
-La capa común de infraestructura procede del mismo extracto nacional OSM del **29 de octubre de 2026**. Contiene estos **nodos cartografiados**, no un inventario completo de instalaciones físicas:
+La capa común de infraestructura procede del mismo extracto nacional OSM del **25 de diciembre de 2026**. Contiene estos **nodos cartografiados**, no un inventario completo de instalaciones físicas:
 
 | Tipo OSM | Nodos incluidos |
 |---|---:|
-| Señales ferroviarias `railway=signal` | 1.091 |
-| Agujas `railway=switch` | 12.370 |
-| Pasos a nivel `railway=level_crossing` | 5.058 |
-| Cruces `railway=crossing` | 2.294 |
-| Hitos `railway=milestone` | 759 |
+| Señales ferroviarias `railway=signal` | 1.117 |
+| Agujas `railway=switch` | 12.585 |
+| Pasos a nivel `railway=level_crossing` | 5.101 |
+| Cruces `railway=crossing` | 2.322 |
+| Hitos `railway=milestone` | 760 |
 
 Se muestran desde el zoom 12, con un máximo de 600 elementos por vista; el panel avisa si debes ampliar para ver más. Las señales tienen prioridad en el límite, seguidas de agujas, cruces e hitos. Cada filtro permite ocultar o mostrar su categoría. En una vía se muestran, **solo si están etiquetados**, datos como velocidad máxima, ancho en mm, electrificación, tensión, frecuencia, operador, ASFA o ETCS. Los cuadros enlazan al objeto original y permiten ver las etiquetas conservadas: pueden faltar, ser incorrectas o estar desactualizadas. No constituyen límites ni autorizaciones operativas.
 
@@ -225,6 +225,7 @@ data/europe-madrid-tzdb-2026c.tzif respaldo IANA para la zona Europe/Madrid
 data/TZDB-README.txt               procedencia y licencia del archivo TZif
 scripts/importar_espana_osm.py     extracción nacional desde los dos PBF
 scripts/importar_infraestructura_osm.py  etiquetas de vías y nodos ferroviarios
+scripts/actualizar_osm.py          renueva los extractos OSM desde Geofabrik latest
 scripts/actualizar_limitaciones.py  actualiza la instantánea de Adif si es válida
 scripts/generar_itinerarios_renfe.py descarga y compacta calendarios/horarios GTFS
 data/itinerarios-renfe.json         instantánea estática de horarios GTFS de Renfe
@@ -245,29 +246,39 @@ El servidor HTTP incluido está orientado al desarrollo y escucha en la interfaz
 
 ### Regenerar el extracto nacional
 
-No es necesario para utilizar la aplicación. Los PBF no se incluyen en el ZIP; regenerar la instantánea exige PyOsmium, el programa `osmium` de `osmium-tool`, aproximadamente 1,6 GB de descarga y varias pasadas por ambos ficheros. El tiempo y la memoria dependen del equipo. Por ejemplo, para reproducir las fuentes fechadas incluidas:
+No es necesario para utilizar la aplicación. Los PBF no se incluyen en el ZIP; regenerar la instantánea exige PyOsmium, el programa `osmium` de `osmium-tool`, aproximadamente 1,6 GB de descarga y varias pasadas por ambos ficheros. El tiempo y la memoria dependen del equipo. El flujo diario de GitHub Pages ejecuta `scripts/actualizar_osm.py`, que resuelve los extractos `latest` de Geofabrik, reconstruye los JSON y conserva la instantánea anterior si la descarga o la validación fallan. Para renovar también la copia del repositorio:
 
 ```bash
 python3 -m pip install osmium
 # Instala además osmium-tool con el gestor de paquetes de tu sistema.
-curl -L https://download.geofabrik.de/europe/spain-261029.osm.pbf -o spain-261029.osm.pbf
-curl -L https://download.geofabrik.de/africa/canary-islands-261029.osm.pbf -o canary-islands-261029.osm.pbf
-python3 scripts/importar_espana_osm.py spain-261029.osm.pbf canary-islands-261029.osm.pbf --date 2026-10-29
-
-# -R filtra sin arrastrar todos los nodos de cada vía; se usan solo sus etiquetas.
-for region in spain-261029 canary-islands-261029; do
-  osmium tags-filter -R "$region.osm.pbf" 'w/railway=rail,narrow_gauge,subway,light_rail,tram' -o "$region-ways.osm.pbf"
-  osmium tags-filter -R "$region.osm.pbf" 'n/railway=signal,switch,level_crossing,crossing,milestone' -o "$region-infra.osm.pbf"
-done
-python3 scripts/importar_infraestructura_osm.py \
-  --ways spain-261029-ways.osm.pbf canary-islands-261029-ways.osm.pbf \
-  --nodes spain-261029-infra.osm.pbf canary-islands-261029-infra.osm.pbf \
-  --date 2026-10-29
+python3 scripts/actualizar_osm.py
 python3 scripts/crear_html_autocontenido.py
 npm test
 ```
 
-Los archivos fechados pueden dejar de estar disponibles. Para otra instantánea, proporciona los PBF correspondientes y ajusta explícitamente `--date AAAA-MM-DD`, `--spain-source URL` y `--canary-source URL`; así los metadatos no afirmarán una fecha o fuente incorrecta. Las pruebas actuales fijan la fecha del extracto distribuido y comprueban algunos tramos conocidos: revísalas al actualizar los datos. No filtres un PBF grande con índices densos en un equipo con memoria limitada sin comprobar primero sus requisitos. Comprueba la atribución y la licencia ODbL antes de distribuir datos derivados.
+Para reproducir a mano las fuentes fechadas incluidas:
+
+```bash
+curl -L https://download.geofabrik.de/europe/spain/spain-261225.osm.pbf -o spain-261225.osm.pbf
+curl -L https://download.geofabrik.de/africa/canary-islands/canary-islands-261225.osm.pbf -o canary-islands-261225.osm.pbf
+python3 scripts/importar_espana_osm.py spain-261225.osm.pbf canary-islands-261225.osm.pbf --date 2026-12-25 \
+  --spain-source https://download.geofabrik.de/europe/spain/spain-261225.osm.pbf \
+  --canary-source https://download.geofabrik.de/africa/canary-islands/canary-islands-261225.osm.pbf
+
+# -R filtra sin arrastrar todos los nodos de cada vía; se usan solo sus etiquetas.
+for region in spain-261225 canary-islands-261225; do
+  osmium tags-filter -R "$region.osm.pbf" 'w/railway=rail,narrow_gauge,subway,light_rail,tram' -o "$region-ways.osm.pbf"
+  osmium tags-filter -R "$region.osm.pbf" 'n/railway=signal,switch,level_crossing,crossing,milestone' -o "$region-infra.osm.pbf"
+done
+python3 scripts/importar_infraestructura_osm.py \
+  --ways spain-261225-ways.osm.pbf canary-islands-261225-ways.osm.pbf \
+  --nodes spain-261225-infra.osm.pbf canary-islands-261225-infra.osm.pbf \
+  --date 2026-12-25
+python3 scripts/crear_html_autocontenido.py
+npm test
+```
+
+Los archivos fechados pueden dejar de estar disponibles. Para otra instantánea, proporciona los PBF correspondientes y ajusta explícitamente `--date AAAA-MM-DD`, `--spain-source URL` y `--canary-source URL`; así los metadatos no afirmarán una fecha o fuente incorrecta. Las pruebas comprueban una fecha ISO coherente entre extractos y algunos tramos conocidos: revísalas si un identificador OSM desaparece. No filtres un PBF grande con índices densos en un equipo con memoria limitada sin comprobar primero sus requisitos. Comprueba la atribución y la licencia ODbL antes de distribuir datos derivados.
 
 ## 6. Fuentes y licencias
 

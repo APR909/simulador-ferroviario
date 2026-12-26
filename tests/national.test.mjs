@@ -9,7 +9,8 @@ const group = name => data.features.filter(feature=>feature[1]===name);
 const nearby = (lat,lon,dy,dx,predicate=()=>true) => data.features.some(feature=>predicate(feature) && feature[6].some(point=>Math.abs(point[0]-lat)<dy && Math.abs(point[1]-lon)<dx));
 
 test('extracto nacional OSM incluye vías de todos los grupos y su atribución', () => {
-  assert.equal(data.source_date,'2026-10-29');
+  assert.match(data.source_date,/^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(data.source_date>='2026-10-29');
   assert.match(data.license,/ODbL/);
   assert.match(data.attribution,/OpenStreetMap/);
   assert.equal(data.features.length,Object.values(data.counts).reduce((a,b)=>a+b,0));

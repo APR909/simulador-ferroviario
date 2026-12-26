@@ -30,7 +30,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=26">
+  <link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap">Saltar al mapa</a>
@@ -111,7 +111,9 @@
         <label class="national-layer"><input type="checkbox" id="nationalInfra-crossing" checked><i class="infra-key crossing"></i><span><b>Cruces y pasos a nivel</b><small>Sin estado de barrera</small></span><strong id="nationalInfraCount-crossing">—</strong></label>
         <label class="national-layer"><input type="checkbox" id="nationalInfra-milestone" checked><i class="infra-key milestone"></i><span><b>Hitos kilométricos</b><small>Marcadores PK en OSM</small></span><strong id="nationalInfraCount-milestone">—</strong></label>
         <p id="nationalInfraStatus" class="infra-status" aria-live="polite">Acerca el mapa (zoom 12+) para cargar elementos OSM.</p>
-        <button type="button" id="nationalInfraExample" class="infra-example" disabled>Localizar una señal de ejemplo</button>
+        <button type="button" id="nationalInfraExample" class="infra-example">Localizar una señal de ejemplo</button>
+        <div class="live-footer osm-refresh-footer"><span>Instantánea OSM publicada</span><button type="button" id="nationalOsmRefresh">Actualizar instantánea OSM ↻</button></div>
+        <p id="nationalOsmRefreshStatus" class="national-hint" aria-live="polite">Vuelve a cargar las vías y los elementos OSM publicados, sin usar la caché del navegador. No consulta OpenStreetMap en directo.</p>
         <p class="infra-warning">La señalización es información estática e incompleta, no muestra aspectos actuales ni sirve para operar trenes.</p>
       </section>
 
@@ -256,6 +258,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=26"></script>
+  <script type="module" src="src/app.js?v=27"></script>
 </body>
 </html>
