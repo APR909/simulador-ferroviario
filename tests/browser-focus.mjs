@@ -55,6 +55,148 @@ async function boxes(page, selector) {
   });
 }
 
+async function installMapHook(page) {
+  await page.addInitScript(() => {
+    const timer = setInterval(() => {
+      if (!window.L || window.L.__vialabWrapped) return;
+      window.L.__vialabWrapped = true;
+      const original = window.L.map;
+      window.L.map = function (...args) {
+        const map = original.apply(this, args);
+        (window.__vialabMaps ??= []).push(map);
+        return map;
+      };
+      clearInterval(timer);
+    }, 5);
+  });
+}
+
+function controlVisible(box, viewport) {
+  return box && box.width >= 20 && box.height >= 20
+    && box.left >= -1 && box.top >= -1
+    && box.right <= viewport.width + 1 && box.bottom <= viewport.height + 1;
+}
+
+async function assertFocusControls(page, viewport, label) {
+  const selectors = [
+    '#timetableFocusExit',
+    '#timetableFocusToggle',
+    '.timetable-map-wrap .leaflet-control-zoom-in',
+    '.timetable-map-wrap .leaflet-control-zoom-out',
+  ];
+  for (const selector of selectors) {
+    const box = await boxes(page, selector);
+    assert.equal(controlVisible(box, viewport), true, `${label}: ${selector} debe seguir visible y dentro del viewport`);
+    const clickable = await page.locator(selector).evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return Boolean(top && (top === node || node.contains(top)));
+    });
+    assert.equal(clickable, true, `${label}: ${selector} debe seguir siendo pulsable`);
+  }
+}
+
+async function maxVisibleStationGap(page) {
+  return page.evaluate(() => {
+    const mapEl = document.getElementById('timetableMap');
+    const leaflet = window.__vialabMaps?.find(item => item.getContainer?.() === mapEl);
+    if (!leaflet) return { error: 'mapa ausente', maxGap: Infinity };
+    const mapRect = mapEl.getBoundingClientRect();
+    const stations = [];
+    const lines = [];
+    leaflet.eachLayer(layer => {
+      if (layer.getLatLng && Number.isFinite(layer.options?.radius)) stations.push(layer.getLatLng());
+      if (layer.getLatLngs) lines.push(layer);
+    });
+    const route = lines.find(layer => {
+      const latlngs = layer.getLatLngs?.();
+      const flat = Array.isArray(latlngs?.[0]) ? latlngs.flat(Infinity) : latlngs;
+      return Array.isArray(flat) && flat.length > 8;
+    }) || lines[0];
+    const path = route?.getElement?.() || route?._path;
+    if (!path?.getTotalLength || !path.getScreenCTM) return { error: 'trazado SVG ausente', maxGap: Infinity, stations: stations.length };
+    const svg = path.ownerSVGElement;
+    const length = path.getTotalLength();
+    const samples = [];
+    const steps = Math.min(500, Math.max(60, Math.floor(length / 6)));
+    for (let i = 0; i <= steps; i++) {
+      const point = path.getPointAtLength(length * i / steps);
+      const svgPoint = svg.createSVGPoint();
+      svgPoint.x = point.x; svgPoint.y = point.y;
+      const screen = svgPoint.matrixTransform(path.getScreenCTM());
+      samples.push({ x: screen.x - mapRect.left, y: screen.y - mapRect.top });
+    }
+    let maxGap = 0, visible = 0;
+    for (const latlng of stations) {
+      const expected = leaflet.latLngToContainerPoint(latlng);
+      if (expected.x < 8 || expected.y < 8 || expected.x > mapRect.width - 8 || expected.y > mapRect.height - 8) continue;
+      visible += 1;
+      let best = Infinity;
+      for (const sample of samples) best = Math.min(best, Math.hypot(sample.x - expected.x, sample.y - expected.y));
+      maxGap = Math.max(maxGap, best);
+    }
+    const latlngs = route.getLatLngs?.();
+    const flat = Array.isArray(latlngs?.[0]) ? latlngs.flat(Infinity) : latlngs;
+    let routeGap = 0, routeVisible = 0;
+    for (const latlng of flat || []) {
+      if (!latlng || !Number.isFinite(latlng.lat)) continue;
+      const expected = leaflet.latLngToContainerPoint(latlng);
+      if (expected.x < 8 || expected.y < 8 || expected.x > mapRect.width - 8 || expected.y > mapRect.height - 8) continue;
+      routeVisible += 1;
+      let best = Infinity;
+      for (const sample of samples) best = Math.min(best, Math.hypot(sample.x - expected.x, sample.y - expected.y));
+      routeGap = Math.max(routeGap, best);
+      if (routeVisible >= 12) break;
+    }
+    return { maxGap: Math.max(maxGap, routeGap), visible: Math.max(visible, routeVisible), samples: samples.length, zoom: leaflet.getZoom() };
+  });
+}
+
+async function zoomWithButtons(page) {
+  await page.locator('.timetable-map-wrap .leaflet-control-zoom-in').click();
+  await page.waitForTimeout(450);
+  await page.locator('.timetable-map-wrap .leaflet-control-zoom-out').click();
+  await page.waitForTimeout(450);
+}
+
+async function zoomWithWheel(page) {
+  const box = await page.locator('#timetableMap').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -350);
+  await page.waitForTimeout(450);
+  await page.mouse.wheel(0, 350);
+  await page.waitForTimeout(450);
+}
+
+async function measureFocusBudget(page, throttle = 4) {
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+  await page.evaluate(() => {
+    window.__focusLongTasks = [];
+    try {
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) window.__focusLongTasks.push(entry.duration);
+      }).observe({ type: 'longtask', buffered: false });
+    } catch (_) {}
+  });
+  await page.waitForTimeout(3200);
+  const idle = await page.evaluate(() => {
+    const tasks = window.__focusLongTasks || [];
+    return { count: tasks.length, max: tasks.length ? Math.max(...tasks) : 0 };
+  });
+  const zoomMs = await page.evaluate(async () => {
+    const mapEl = document.getElementById('timetableMap');
+    const leaflet = window.__vialabMaps.find(item => item.getContainer?.() === mapEl);
+    const started = performance.now();
+    leaflet.setZoom(leaflet.getZoom() + 0.5, { animate: true });
+    await new Promise(resolve => leaflet.once('zoomend', resolve));
+    return performance.now() - started;
+  });
+  await client.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await client.detach();
+  return { idle, zoomMs };
+}
+
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -136,9 +278,14 @@ try {
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const mobileErrors = [];
   mobile.on('pageerror', error => mobileErrors.push(error.message));
+  await installMapHook(mobile);
   await mobile.clock.install({ time: new Date(now) });
   await mockNetwork(mobile);
   await mobile.goto(`${url}/?lang=es#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await mobile.waitForFunction(() => {
+    const range = document.getElementById('timetableRange');
+    return Boolean(range && !range.disabled);
+  }, null, { timeout: 45000 });
   await mobile.locator('#timetableTabLine').click();
   await mobile.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
   const mobileLines = await mobile.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
@@ -161,6 +308,92 @@ try {
   assert.deepEqual(mobileErrors, []);
   console.log('OK · modo foco móvil sin botones tapados');
   await mobile.close();
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800, mobile: false },
+    { name: 'mobile', width: 390, height: 844, mobile: true },
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width: viewport.width, height: viewport.height },
+      isMobile: viewport.mobile,
+      hasTouch: viewport.mobile,
+    });
+    const zoomErrors = [];
+    page.on('pageerror', error => zoomErrors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') zoomErrors.push(message.text()); });
+    await installMapHook(page);
+    await page.clock.install({ time: new Date(now) });
+    await mockNetwork(page);
+    await page.goto(`${url}/?lang=es#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.waitForFunction(() => {
+      const range = document.getElementById('timetableRange');
+      return Boolean(range && !range.disabled);
+    }, null, { timeout: 45000 });
+    await page.locator('#timetableTabLine').click();
+    await page.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
+    const labels = await page.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
+    await page.locator('#timetableLineSelect').selectOption({ label: labels.find(label => label.startsWith('C1') || label.includes('Sevilla')) });
+    await page.locator('#timetableLineFocus:not([disabled])').click();
+    await page.locator('#timetableFocus:not([hidden])').waitFor({ timeout: 10000 });
+    await page.clock.resume();
+    if (viewport.mobile) await page.locator('#timetableFocusToggle').click();
+    await page.waitForTimeout(1200);
+    await assertFocusControls(page, viewport, `${viewport.name} foco inicial`);
+    const beforeGap = await maxVisibleStationGap(page);
+    assert.ok(beforeGap.visible >= 1, `${viewport.name}: debe haber paradas visibles antes del zoom`);
+    assert.ok(beforeGap.maxGap <= 18, `${viewport.name}: el trazado debe coincidir con las paradas antes del zoom (${beforeGap.maxGap})`);
+
+    const budget = await measureFocusBudget(page, viewport.mobile ? 6 : 4);
+    assert.ok(budget.idle.max < 450, `${viewport.name}: el modo foco no debe bloquear el hilo principal (${budget.idle.max.toFixed(0)} ms)`);
+    assert.ok(budget.zoomMs < 2500, `${viewport.name}: el zoom animado debe terminar sin atascos (${budget.zoomMs.toFixed(0)} ms)`);
+
+    await zoomWithButtons(page);
+    await assertFocusControls(page, viewport, `${viewport.name} tras botones +/-`);
+    const buttonGap = await maxVisibleStationGap(page);
+    assert.ok(buttonGap.visible >= 1, `${viewport.name}: deben quedar paradas visibles tras +/-`);
+    assert.ok(buttonGap.maxGap <= 18, `${viewport.name}: el trazado debe seguir alineado tras +/- (${buttonGap.maxGap})`);
+
+    await zoomWithWheel(page);
+    await assertFocusControls(page, viewport, `${viewport.name} tras rueda`);
+    const wheelGap = await maxVisibleStationGap(page);
+    assert.ok(wheelGap.maxGap <= 18, `${viewport.name}: el trazado debe seguir alineado tras la rueda (${wheelGap.maxGap})`);
+
+    if (viewport.mobile) {
+      const box = await page.locator('#timetableMap').boundingBox();
+      const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+      const client = await page.context().newCDPSession(page);
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx - 36, y: cy }, { x: cx + 36, y: cy }] });
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx - 80, y: cy }, { x: cx + 80, y: cy }] });
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(500);
+      await client.detach();
+      await assertFocusControls(page, viewport, 'mobile tras pellizco');
+      const pinchGap = await maxVisibleStationGap(page);
+      assert.ok(pinchGap.maxGap <= 18, `mobile: el trazado debe seguir alineado tras el pellizco (${pinchGap.maxGap})`);
+    }
+
+    await page.screenshot({ path: `/opt/cursor/artifacts/focus-zoom-${viewport.name}.png`, fullPage: false });
+    const unexpected = zoomErrors.filter(message => !/Failed to load resource|net::ERR|openfreemap|WebGL|favicon/i.test(message));
+    assert.deepEqual(unexpected, []);
+    console.log(`OK · modo foco ${viewport.name}: rendimiento, zoom y alineación`);
+    await page.close();
+  }
+
+  const normal = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await installMapHook(normal);
+  await normal.clock.install({ time: new Date(now) });
+  await mockNetwork(normal);
+  await normal.goto(`${url}/?lang=es#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await normal.locator('#timetableRange:not([disabled])').waitFor({ timeout: 45000 });
+  await normal.locator('#timetableTabLine').click();
+  await normal.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
+  const normalLabels = await normal.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
+  await normal.locator('#timetableLineSelect').selectOption({ label: normalLabels.find(label => label.startsWith('C1') || label.includes('Sevilla')) });
+  await normal.waitForTimeout(600);
+  await zoomWithButtons(normal);
+  const normalZoom = await boxes(normal, '.timetable-map-wrap .leaflet-control-zoom-in');
+  assert.equal(controlVisible(normalZoom, { width: 1280, height: 800 }), true, 'fuera del modo foco el zoom debe seguir visible');
+  await normal.close();
 } finally {
   await browser.close();
 }
