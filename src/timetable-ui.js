@@ -6,7 +6,7 @@ import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgre
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain } from './timetable-focus.js?v=30';
+import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain } from './timetable-focus.js?v=31';
 import { t, localeTag, formatLocaleNumber, basisLabel } from './i18n.js';
 
 const timetableElement = id => document.getElementById(id);
@@ -53,14 +53,14 @@ export async function initializeTimetableView(setupBasemap) {
   bindPopupOverlayGuard(map);
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
   map.createPane('timetable-route'); map.getPane('timetable-route').style.zIndex='430';
-  const routeRenderer=L.svg({pane:'timetable-route',padding:.5});
+  const routeRenderer=L.svg({pane:'timetable-route',padding:.5,updateWhenZooming:false});
   const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),focusLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
   let spainNetwork=window.RAIL_SPAIN_SAMPLE||null;
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',datasetMeta:null,
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
     line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null},
-    focus:{active:false,collapsed:false,ticker:null,path:null,restore:null}};
+    focus:{active:false,collapsed:false,ticker:null,path:null,pathKey:'',restore:null,zooming:false,pendingDraw:false,route:null,routeKey:'',markers:[]}};
   function selectedLiveVehicle() {
     return state.current.selectedId ? state.current.vehicles.find(v=>v.id===state.current.selectedId) || null : null;
   }
@@ -74,9 +74,25 @@ export async function initializeTimetableView(setupBasemap) {
     const wrap=document.querySelector('.timetable-map-wrap');
     return Boolean(wrap && wrap.clientWidth>2 && wrap.clientHeight>2 && !timetableElement('timetableView')?.hidden);
   }
+  function mapIsZooming() {
+    return Boolean(state.focus.zooming || map._animatingZoom);
+  }
   function refreshTimetableMapSize() {
-    if(!timetableMapHasSize())return;
+    if(!timetableMapHasSize() || mapIsZooming())return;
     map.invalidateSize({animate:false});
+  }
+  function syncFocusViewport() {
+    const wrap=timetableMapWrap; if(!wrap)return;
+    if(!state.focus.active) {
+      wrap.style.left='';wrap.style.top='';wrap.style.width='';wrap.style.height='';
+      return;
+    }
+    const view=window.visualViewport;
+    if(!view)return;
+    wrap.style.left=`${Math.round(view.offsetLeft)}px`;
+    wrap.style.top=`${Math.round(view.offsetTop)}px`;
+    wrap.style.width=`${Math.round(view.width)}px`;
+    wrap.style.height=`${Math.round(view.height)}px`;
   }
   function scheduleTimetableMapRefresh(after) {
     requestAnimationFrame(()=>{
@@ -86,8 +102,31 @@ export async function initializeTimetableView(setupBasemap) {
   }
   const timetableMapWrap=document.querySelector('.timetable-map-wrap');
   if(timetableMapWrap && typeof ResizeObserver==='function') {
-    new ResizeObserver(()=>refreshTimetableMapSize()).observe(timetableMapWrap);
+    new ResizeObserver(()=>{
+      if(mapIsZooming())return;
+      if(state.focus.active)syncFocusViewport();
+      refreshTimetableMapSize();
+    }).observe(timetableMapWrap);
   }
+  map.on('zoomstart',()=>{state.focus.zooming=true;});
+  map.on('zoomend',()=>{
+    state.focus.zooming=false;
+    if(state.focus.active)syncFocusViewport();
+    const size=map.getSize(),container=map.getContainer();
+    if(Math.abs(size.x-container.clientWidth)>2 || Math.abs(size.y-container.clientHeight)>2)refreshTimetableMapSize();
+    if(state.focus.pendingDraw) {
+      state.focus.pendingDraw=false;
+      if(state.focus.active)updateFocusMarkers();
+    }
+  });
+  const onViewportChange=()=>{
+    if(!state.focus.active || mapIsZooming())return;
+    syncFocusViewport();
+    refreshTimetableMapSize();
+  };
+  window.visualViewport?.addEventListener('resize',onViewportChange);
+  window.visualViewport?.addEventListener('scroll',onViewportChange);
+  window.addEventListener('orientationchange',onViewportChange);
   function setTimetableTab(tab) {
     if (!['current','line','timeline','map'].includes(tab)) tab='current';
     timetableLayout?.setAttribute('data-tab', tab);
@@ -184,9 +223,18 @@ export async function initializeTimetableView(setupBasemap) {
   function routeStroke() {
     return document.documentElement.dataset.theme==='dark' ? '#7ddec0' : '#1f7a68';
   }
+  const corridorPathCache=new Map();
+  function cachedTrackPath(points,kind='') {
+    const key=[kind, spainNetwork?.features?.length || 0, points.map(point=>point.join(',')).join(';')].join('|');
+    if(corridorPathCache.has(key))return corridorPathCache.get(key);
+    const path=buildFocusTrackPath(points,spainNetwork?.features || [],{kind});
+    corridorPathCache.set(key,path);
+    if(corridorPathCache.size>24)corridorPathCache.delete(corridorPathCache.keys().next().value);
+    return path;
+  }
   function drawCorridor(points,kind='',pulseKey='') {
     if(!spainNetwork?.features || points.length<2)return false;
-    const path=buildFocusTrackPath(points,spainNetwork.features,{kind});
+    const path=cachedTrackPath(points,kind);
     const latlngs=focusRouteLatLngs(path);
     if(!latlngs.length)return false;
     if(pulseKey)armSelectedLinePulse(pulseKey);
@@ -725,7 +773,7 @@ export async function initializeTimetableView(setupBasemap) {
   function renderCurrentMap() {
     const live=state.current;currentLayer.clearLayers();
     const enabled=timetableElement('timetableCurrentMap').checked;
-    if(!enabled)return;
+    if(!enabled || state.focus.active)return;
     const vehicles=live.filtered.slice(0,800);
     const selectedVehicle=live.vehicles.find(v=>v.id===live.selectedId);
     if(selectedVehicle && !vehicles.some(v=>v.id===selectedVehicle.id))vehicles.push(selectedVehicle);
@@ -899,9 +947,15 @@ export async function initializeTimetableView(setupBasemap) {
   function currentFocusPoints(stops=currentFocusStops()) {
     return stops.map(stop=>[stop.latitude,stop.longitude]).filter(point=>point.every(Number.isFinite));
   }
+  function focusPathCacheKey(points=currentFocusPoints()) {
+    return [currentFocusKind(), points.map(point=>point.join(',')).join(';'), spainNetwork?.features?.length || 0, state.selected?.key || '', state.line.selectedId || '', state.current.selectedId || ''].join('|');
+  }
   function rebuildFocusPath() {
     const points=currentFocusPoints();
-    state.focus.path=buildFocusTrackPath(points,spainNetwork?.features || [],{kind:currentFocusKind()});
+    const key=focusPathCacheKey(points);
+    if(state.focus.path && state.focus.pathKey===key)return state.focus.path;
+    state.focus.path=cachedTrackPath(points,currentFocusKind());
+    state.focus.pathKey=key;
     return state.focus.path;
   }
   function focusFollowedVehicles() {
@@ -970,37 +1024,69 @@ export async function initializeTimetableView(setupBasemap) {
     const refresh=timetableElement('timetableFocusRefresh');
     if(refresh)refresh.disabled=Boolean(state.poll) || state.current.busy || Date.now()<state.retryAfter;
   }
-  function drawFocusLayer({fit=false}={}) {
+  function clearFocusLayers() {
     focusLayer.clearLayers();
+    state.focus.route=null;
+    state.focus.routeKey='';
+    state.focus.markers=[];
+  }
+  function updateFocusMarkers() {
     if(!state.focus.active)return;
-    trackLayer.clearLayers();
-    const path=rebuildFocusPath();
-    if(path.points.length>1) {
-      L.polyline(path.points,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:6,opacity:.95,
-        className:selectedLineClass(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(focusLayer);
-    }
+    if(mapIsZooming()){state.focus.pendingDraw=true;return;}
+    const path=state.focus.path || rebuildFocusPath();
     const stops=currentFocusStops(),progress=state.selected?estimateFocusProgress(stops,Date.now()):null;
     const vehicles=focusFollowedVehicles();
+    const next=[];
     if(vehicles.length) {
       for(const vehicle of vehicles) {
         const located=locateFocusTrain({path,stops,progress:vehicle.id===state.current.selectedId?progress:null,vehicle});
-        if(!located.point)continue;
-        const marker=L.marker(located.point,{icon:selectedTrainIcon(),keyboard:true,zIndexOffset:950,
-          title:`${currentName(vehicle)} · ${located.sourceLabel}`,alt:t('focus.followedAlt')}).addTo(focusLayer);
-        marker.bindTooltip(located.sourceLabel);
+        if(located.point)next.push({id:vehicle.id,point:located.point,estimated:false,title:`${currentName(vehicle)} · ${located.sourceLabel}`,alt:t('focus.followedAlt'),tooltip:located.sourceLabel});
       }
     } else if(state.selected) {
       const located=locateFocusTrain({path,stops,progress,vehicle:null});
-      if(located.point) {
-        const marker=L.marker(located.point,{icon:selectedTrainIcon({estimated:true}),keyboard:true,zIndexOffset:950,
-          title:located.sourceLabel,alt:t('focus.estimatedAlt')}).addTo(focusLayer);
-        marker.bindTooltip(located.sourceLabel);
-      }
+      if(located.point)next.push({id:'estimate',point:located.point,estimated:true,title:located.sourceLabel,alt:t('focus.estimatedAlt'),tooltip:located.sourceLabel});
     }
+    const same=state.focus.markers.length===next.length && state.focus.markers.every((marker,index)=>marker.__focusId===next[index].id);
+    if(!same) {
+      for(const marker of state.focus.markers)focusLayer.removeLayer(marker);
+      state.focus.markers=next.map(item=>{
+        const marker=L.marker(item.point,{icon:selectedTrainIcon({estimated:item.estimated}),keyboard:true,zIndexOffset:950,title:item.title,alt:item.alt}).addTo(focusLayer);
+        marker.__focusId=item.id;
+        marker.bindTooltip(item.tooltip);
+        return marker;
+      });
+      return;
+    }
+    state.focus.markers.forEach((marker,index)=>{
+      marker.setLatLng(next[index].point);
+      marker.setTooltipContent?.(next[index].tooltip);
+    });
+  }
+  function drawFocusLayer({fit=false}={}) {
+    if(!state.focus.active)return;
+    if(mapIsZooming()){state.focus.pendingDraw=true;return;}
+    trackLayer.clearLayers();
+    const path=rebuildFocusPath();
+    if(path.points.length>1) {
+      if(!state.focus.route || state.focus.routeKey!==state.focus.pathKey) {
+        if(state.focus.route)focusLayer.removeLayer(state.focus.route);
+        state.focus.route=L.polyline(path.points,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:6,opacity:.95,
+          className:selectedLineClass(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(focusLayer);
+        state.focus.routeKey=state.focus.pathKey;
+      } else {
+        state.focus.route.setStyle({color:routeStroke(),className:selectedLineClass()});
+      }
+    } else if(state.focus.route) {
+      focusLayer.removeLayer(state.focus.route);
+      state.focus.route=null;state.focus.routeKey='';
+    }
+    updateFocusMarkers();
     if(fit) {
+      const vehicles=focusFollowedVehicles();
       const focusPoints=vehicles.map(vehicle=>[vehicle.latitude,vehicle.longitude]).filter(point=>point.every(Number.isFinite));
       const boundsPoints=path.points.length?path.points:focusPoints;
       scheduleTimetableMapRefresh(()=>{
+        if(mapIsZooming())return;
         if(boundsPoints.length>1)map.fitBounds(L.latLngBounds(boundsPoints),{padding:[48,48],maxZoom:12,animate:false});
         else if(boundsPoints.length===1)map.setView(boundsPoints[0],11,{animate:false});
         else if(focusPoints.length===1)map.setView(focusPoints[0],11,{animate:false});
@@ -1027,7 +1113,7 @@ export async function initializeTimetableView(setupBasemap) {
       const active=progress && progress.fromIndex===index && progress.status==='enroute';
       fill.style.width=`${active?Math.round(progress.fraction*100):progress && progress.fromIndex>index?100:0}%`;
     });
-    drawFocusLayer({fit:false});
+    updateFocusMarkers();
   }
   function setFocusCollapsed(collapsed) {
     state.focus.collapsed=Boolean(collapsed);
@@ -1048,6 +1134,7 @@ export async function initializeTimetableView(setupBasemap) {
     setFocusCollapsed(window.matchMedia?.('(max-width:650px)').matches);
     if(window.matchMedia?.('(max-width:650px)').matches)setTimetableTab('map');
     updateFocusButtons();
+    syncFocusViewport();
     refreshFocusView({fit:true});
     clearInterval(state.focus.ticker);
     state.focus.ticker=setInterval(tickFocusView,1000);
@@ -1057,10 +1144,12 @@ export async function initializeTimetableView(setupBasemap) {
     if(!state.focus.active)return;
     state.focus.active=false;
     clearInterval(state.focus.ticker);state.focus.ticker=null;
-    focusLayer.clearLayers();
+    clearFocusLayers();
+    state.focus.path=null;state.focus.pathKey='';state.focus.pendingDraw=false;
     document.body.classList.remove('is-timetable-focus');
     timetableLayout?.classList.remove('is-focus','is-focus-collapsed');
     const overlay=timetableElement('timetableFocus');if(overlay)overlay.hidden=true;
+    syncFocusViewport();
     updateFocusButtons();
     renderCurrentMap();
     scheduleTimetableMapRefresh(()=>{
@@ -1151,10 +1240,16 @@ export async function initializeTimetableView(setupBasemap) {
   loadTimetable();
   loadSpainNetwork().then(payload=>{
     spainNetwork=payload;
-    if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
+    corridorPathCache.clear();
+    state.focus.path=null;state.focus.pathKey='';
+    if(state.focus.active)refreshFocusView({fit:false});
+    else if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
   }).catch(()=>{});
   window.addEventListener('vialab:themechange',()=>{
-    if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
+    if(state.focus.active) {
+      if(state.focus.route){focusLayer.removeLayer(state.focus.route);state.focus.route=null;state.focus.routeKey='';}
+      drawFocusLayer({fit:false});
+    } else if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();
   });
   window.addEventListener('vialab:langchange',()=>{
     if(state.datasetMeta){

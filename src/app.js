@@ -1,5 +1,5 @@
 import { initializeNationalMap } from './national.js?v=28';
-import { initializeTimetableView } from './timetable-ui.js?v=30';
+import { initializeTimetableView } from './timetable-ui.js?v=31';
 import { initializeTheme } from './theme.js?v=12';
 import { initializeI18n, t } from './i18n.js';
 

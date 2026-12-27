@@ -139,22 +139,43 @@ function nearestGraphNode(graph, lat, lon, maxMeters) {
   return best;
 }
 
+function heapPush(heap, item) {
+  heap.push(item);
+  let index = heap.length - 1;
+  while (index > 0) {
+    const parent = (index - 1) >> 1;
+    if (heap[parent][0] <= heap[index][0]) break;
+    [heap[parent], heap[index]] = [heap[index], heap[parent]];
+    index = parent;
+  }
+}
+
+function heapPop(heap) {
+  const first = heap[0];
+  const last = heap.pop();
+  if (!heap.length) return first;
+  heap[0] = last;
+  let index = 0;
+  while (true) {
+    const left = index * 2 + 1, right = left + 1;
+    let smallest = index;
+    if (left < heap.length && heap[left][0] < heap[smallest][0]) smallest = left;
+    if (right < heap.length && heap[right][0] < heap[smallest][0]) smallest = right;
+    if (smallest === index) break;
+    [heap[smallest], heap[index]] = [heap[index], heap[smallest]];
+    index = smallest;
+  }
+  return first;
+}
+
 function shortestTrackPath(graph, startKey, endKey) {
   if (!startKey || !endKey || !graph.nodes.has(startKey) || !graph.nodes.has(endKey)) return null;
   if (startKey === endKey) return [graph.nodes.get(startKey)];
   const dist = new Map([[startKey, 0]]);
   const prev = new Map();
   const heap = [[0, startKey]];
-  const pop = () => {
-    let best = 0;
-    for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[best][0]) best = i;
-    const item = heap[best];
-    heap[best] = heap.at(-1);
-    heap.pop();
-    return item;
-  };
   while (heap.length) {
-    const [best, current] = pop();
+    const [best, current] = heapPop(heap);
     if (best !== dist.get(current)) continue;
     if (current === endKey) break;
     for (const edge of graph.edges.get(current) || []) {
@@ -162,7 +183,7 @@ function shortestTrackPath(graph, startKey, endKey) {
       if (next < (dist.get(edge.to) ?? Infinity)) {
         dist.set(edge.to, next);
         prev.set(edge.to, current);
-        heap.push([next, edge.to]);
+        heapPush(heap, [next, edge.to]);
       }
     }
   }

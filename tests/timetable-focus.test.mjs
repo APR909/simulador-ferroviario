@@ -146,6 +146,19 @@ test('si el tramo cae a la cuerda no se devuelven fragmentos OSM sueltos', () =>
   assert.deepEqual(focusRouteLatLngs(path), []);
 });
 
+test('el modo foco reutiliza el trazado y no aplica filtros CSS al pane de Leaflet', async () => {
+  const ui = await readFile(new URL('../src/timetable-ui.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const tick = ui.slice(ui.indexOf('function tickFocusView'), ui.indexOf('function setFocusCollapsed'));
+  assert.match(tick, /updateFocusMarkers\(\)/);
+  assert.doesNotMatch(tick, /drawFocusLayer\(/);
+  assert.doesNotMatch(tick, /rebuildFocusPath\(/);
+  assert.match(ui, /state\.focus\.pathKey===key/);
+  assert.match(ui, /mapIsZooming\(\)/);
+  assert.doesNotMatch(css, /\.leaflet-pane \.vialab-line-selected\{[^}]*filter:/);
+  assert.doesNotMatch(css, /#timetableView\.is-focus \.timetable-map-wrap\{[^}]*100vw/);
+});
+
 test('San Bernardo–Cádiz sigue la vía OSM continua y no la cuerda diagonal', async () => {
   const data = JSON.parse(await readFile(new URL('../data/espana-osm.json', import.meta.url), 'utf8'));
   const stops = [[37.3775, -5.9795], [36.529, -6.288]];
