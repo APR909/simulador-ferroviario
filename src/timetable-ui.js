@@ -6,7 +6,7 @@ import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgre
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain } from './timetable-focus.js?v=32';
+import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=33';
 import { t, localeTag, formatLocaleNumber, basisLabel } from './i18n.js';
 
 const timetableElement = id => document.getElementById(id);
@@ -60,7 +60,7 @@ export async function initializeTimetableView(setupBasemap) {
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',datasetMeta:null,
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
     line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null},
-    focus:{active:false,collapsed:false,ticker:null,path:null,pathKey:'',restore:null,zooming:false,pendingDraw:false,route:null,routeKey:'',markers:[]}};
+    focus:{active:false,collapsed:false,ticker:null,path:null,pathKey:'',restore:null,zooming:false,pendingDraw:false,route:null,routeKey:'',markers:[],motion:new Map(),lastVehicles:new Map(),motionRaf:null}};
   function selectedLiveVehicle() {
     return state.current.selectedId ? state.current.vehicles.find(v=>v.id===state.current.selectedId) || null : null;
   }
@@ -241,7 +241,7 @@ export async function initializeTimetableView(setupBasemap) {
   function focusTrackWorker() {
     if(focusWorker)return focusWorker;
     try {
-      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=32',import.meta.url),{type:'module'});
+      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=33',import.meta.url),{type:'module'});
       focusWorker.onmessage=event=>{
         const waiter=focusWorkerWaiters.get(event.data?.id);
         if(!waiter)return;
@@ -1057,7 +1057,7 @@ export async function initializeTimetableView(setupBasemap) {
     const path=state.focus.path || rebuildFocusPath();
     const located=locateFocusTrain({path,stops,progress,vehicle});
     const basis=timetableElement('timetableFocusBasis');
-    if(basis)basis.textContent=`${located.sourceLabel} ${t('focus.track',{path:focusPathSourceLabel(path)})}`;
+    if(basis)basis.textContent=`${focusBasisLabel(located,path,vehicle)} ${t('focus.track',{path:focusPathSourceLabel(path)})}`;
     const list=timetableElement('timetableFocusStops');
     if(list) {
       list.replaceChildren();
@@ -1104,10 +1104,45 @@ export async function initializeTimetableView(setupBasemap) {
         }
       }
     }
-    const refresh=timetableElement('timetableFocusRefresh');
-    if(refresh)refresh.disabled=Boolean(state.poll) || state.current.busy || Date.now()<state.retryAfter;
+    const refreshBusy=Boolean(state.poll) || state.current.busy || Date.now()<state.retryAfter;
+    for(const id of ['timetableFocusRefresh','timetableFocusRefreshHud']) {
+      const refresh=timetableElement(id);
+      if(refresh)refresh.disabled=refreshBusy;
+    }
+  }
+  function focusMotionEnabled() {
+    return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  }
+  function focusBasisLabel(located,path,vehicle) {
+    const sample=vehicle ? sampleFocusGpsMotion(state.focus.motion.get(vehicle.id),performance.now()) : null;
+    return sample?.estimated ? t('focus.gpsMotion',{path:focusPathSourceLabel(path)}) : located.sourceLabel;
+  }
+  function stopFocusMotion() {
+    if(state.focus.motionRaf!=null)cancelAnimationFrame(state.focus.motionRaf);
+    state.focus.motionRaf=null;
+    state.focus.motion.clear();
+    state.focus.lastVehicles.clear();
+  }
+  function scheduleFocusMotion() {
+    if(state.focus.motionRaf!=null || !state.focus.active || document.hidden)return;
+    if(![...state.focus.motion.values()].some(segment=>sampleFocusGpsMotion(segment,performance.now())?.estimated))return;
+    state.focus.motionRaf=requestAnimationFrame(()=>{
+      state.focus.motionRaf=null;
+      if(!state.focus.active)return;
+      updateFocusMarkers();
+    });
+  }
+  function hideFocusScheduleChords() {
+    const chords=[];
+    drawing.eachLayer(layer=>{if(layer.options?.dashArray)chords.push(layer);});
+    for(const layer of chords)drawing.removeLayer(layer);
+  }
+  function markerPoint(marker) {
+    const latlng=marker?.getLatLng?.();
+    return latlng && Number.isFinite(latlng.lat) && Number.isFinite(latlng.lng) ? [latlng.lat,latlng.lng] : null;
   }
   function clearFocusLayers() {
+    stopFocusMotion();
     focusLayer.clearLayers();
     state.focus.route=null;
     state.focus.routeKey='';
@@ -1120,34 +1155,66 @@ export async function initializeTimetableView(setupBasemap) {
     const stops=currentFocusStops(),progress=state.selected?estimateFocusProgress(stops,Date.now()):null;
     const vehicles=focusFollowedVehicles();
     const next=[];
+    const seen=new Set();
+    const now=performance.now();
     if(vehicles.length) {
       for(const vehicle of vehicles) {
+        seen.add(vehicle.id);
         const located=locateFocusTrain({path,stops,progress:vehicle.id===state.current.selectedId?progress:null,vehicle});
-        if(located.point)next.push({id:vehicle.id,point:located.point,estimated:false,title:`${currentName(vehicle)} · ${located.sourceLabel}`,alt:t('focus.followedAlt'),tooltip:located.sourceLabel});
+        const previous=state.focus.lastVehicles.get(vehicle.id);
+        const marker=state.focus.markers.find(item=>item.__focusId===vehicle.id);
+        if(focusMotionEnabled() && previous && Number(vehicle.observed_at)>Number(previous.observed_at)) {
+          const current=state.focus.motion.get(vehicle.id);
+          if(!current || current.observedAt!==vehicle.observed_at) {
+            const segment=makeFocusGpsMotion({previous,next:vehicle,path,fromPoint:markerPoint(marker)||located.point,monotonicNow:now});
+            if(segment)state.focus.motion.set(vehicle.id,{...segment,observedAt:vehicle.observed_at});
+            else state.focus.motion.delete(vehicle.id);
+          }
+        } else if(!focusMotionEnabled()) state.focus.motion.delete(vehicle.id);
+        const sample=sampleFocusGpsMotion(state.focus.motion.get(vehicle.id),now);
+        if(sample && !sample.estimated)state.focus.motion.delete(vehicle.id);
+        const moving=Boolean(sample?.estimated);
+        const point=moving ? sample.point : located.point;
+        const sourceLabel=moving ? t('focus.gpsMotion',{path:focusPathSourceLabel(path)}) : located.sourceLabel;
+        if(point)next.push({id:vehicle.id,point,estimated:moving,title:`${currentName(vehicle)} · ${sourceLabel}`,alt:t('focus.followedAlt'),tooltip:sourceLabel});
+        state.focus.lastVehicles.set(vehicle.id,vehicle);
       }
     } else if(state.selected) {
       const located=locateFocusTrain({path,stops,progress,vehicle:null});
       if(located.point)next.push({id:'estimate',point:located.point,estimated:true,title:located.sourceLabel,alt:t('focus.estimatedAlt'),tooltip:located.sourceLabel});
     }
-    const same=state.focus.markers.length===next.length && state.focus.markers.every((marker,index)=>marker.__focusId===next[index].id);
+    for(const id of [...state.focus.motion.keys()])if(!seen.has(id))state.focus.motion.delete(id);
+    for(const id of [...state.focus.lastVehicles.keys()])if(!seen.has(id))state.focus.lastVehicles.delete(id);
+    const same=state.focus.markers.length===next.length && state.focus.markers.every((marker,index)=>marker.__focusId===next[index].id && Boolean(marker.__focusEstimated)===Boolean(next[index].estimated));
     if(!same) {
       for(const marker of state.focus.markers)focusLayer.removeLayer(marker);
       state.focus.markers=next.map(item=>{
         const marker=L.marker(item.point,{icon:selectedTrainIcon({estimated:item.estimated}),keyboard:true,zIndexOffset:950,title:item.title,alt:item.alt}).addTo(focusLayer);
         marker.__focusId=item.id;
+        marker.__focusEstimated=item.estimated;
         marker.bindTooltip(item.tooltip);
         return marker;
       });
+      scheduleFocusMotion();
       return;
     }
     state.focus.markers.forEach((marker,index)=>{
       marker.setLatLng(next[index].point);
       marker.setTooltipContent?.(next[index].tooltip);
     });
+    const basis=timetableElement('timetableFocusBasis');
+    if(basis) {
+      const path=state.focus.path || rebuildFocusPath();
+      const vehicle=selectedLiveVehicle();
+      const located=locateFocusTrain({path,stops:currentFocusStops(),progress:state.selected?estimateFocusProgress(currentFocusStops(),Date.now()):null,vehicle});
+      basis.textContent=`${focusBasisLabel(located,path,vehicle)} ${t('focus.track',{path:focusPathSourceLabel(path)})}`;
+    }
+    scheduleFocusMotion();
   }
   function drawFocusLayer({fit=false}={}) {
     if(!state.focus.active)return;
     if(mapIsZooming()){state.focus.pendingDraw=true;return;}
+    hideFocusScheduleChords();
     trackLayer.clearLayers();
     const path=rebuildFocusPath();
     if(path.points.length>1) {
@@ -1247,10 +1314,12 @@ export async function initializeTimetableView(setupBasemap) {
   for(const id of ['timetableLineFocus','timetableMapFocus','timetableJourneyFocus'])timetableElement(id)?.addEventListener('click',enterFocusMode);
   timetableElement('timetableFocusExit')?.addEventListener('click',exitFocusMode);
   timetableElement('timetableFocusToggle')?.addEventListener('click',()=>setFocusCollapsed(!state.focus.collapsed));
-  timetableElement('timetableFocusRefresh')?.addEventListener('click',()=>{
+  function refreshFocusData() {
     if(state.selected){refreshBoards();refreshCurrentFleet({force:true});}
     else {if(lineCanPoll())refreshLineBoard({force:true});refreshCurrentFleet({force:true});}
-  });
+  }
+  timetableElement('timetableFocusRefresh')?.addEventListener('click',refreshFocusData);
+  timetableElement('timetableFocusRefreshHud')?.addEventListener('click',refreshFocusData);
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape' && state.focus.active){event.preventDefault();exitFocusMode();}
   });

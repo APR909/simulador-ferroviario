@@ -11,7 +11,9 @@ import {
   focusSegmentLabel,
   formatFocusMinutes,
   locateFocusTrain,
+  makeFocusGpsMotion,
   nearestFocusPointOnPath,
+  sampleFocusGpsMotion,
 } from '../src/timetable-focus.js';
 import { indexTimetable } from '../src/timetable.js';
 import { buildTimetableLines } from '../src/timetable-lines.js';
@@ -69,6 +71,48 @@ test('un GPS cercano se proyecta sobre la vía y se etiqueta como observación',
   assert.ok(located.snapMeters < 250);
   assert.match(located.sourceLabel, /GPS publicada por RadarDeTrenes/);
   assert.match(located.sourceLabel, /proyectada/);
+});
+
+test('entre dos GPS el avance estimado sigue la vía OSM y no la cuerda', () => {
+  const bend = [
+    [1, 'rail', 'curva', '', '', 'rail', [[40.400, -3.700], [40.406, -3.694], [40.412, -3.700]], {}],
+  ];
+  const bendStops = [[40.400, -3.700], [40.412, -3.700]];
+  const path = buildFocusTrackPath(bendStops, bend, { kind: '' });
+  const previous = { latitude: 40.400, longitude: -3.700, observed_at: 1000, time_basis: 'vehicle', trip_id: 'ave' };
+  const next = { latitude: 40.412, longitude: -3.700, observed_at: 1030, time_basis: 'vehicle', trip_id: 'ave' };
+  const segment = makeFocusGpsMotion({ previous, next, path, fromPoint: bendStops[0], monotonicNow: 5000 });
+  assert.ok(segment);
+  assert.equal(segment.kind, 'path');
+  const mid = sampleFocusGpsMotion(segment, 20000);
+  assert.equal(mid.estimated, true);
+  const onCurve = nearestFocusPointOnPath(bend[0][6], mid.point[0], mid.point[1]);
+  const chordMid = [(bendStops[0][0] + bendStops[1][0]) / 2, (bendStops[0][1] + bendStops[1][1]) / 2];
+  assert.ok(onCurve.distance < 80, `el avance debe seguir la vía, no a ${onCurve.distance.toFixed(0)} m`);
+  assert.ok(nearestFocusPointOnPath([chordMid, chordMid], mid.point[0], mid.point[1]).distance > 250);
+  const end = sampleFocusGpsMotion(segment, 40000);
+  assert.equal(end.estimated, false);
+  assert.ok(focusDistanceMetersSafe(end.point, path.points.at(-1)) < 50);
+});
+
+function focusDistanceMetersSafe(a, b) {
+  const rad = Math.PI / 180;
+  const p1 = a[0] * rad, p2 = b[0] * rad;
+  const dp = (b[0] - a[0]) * rad, dl = (b[1] - a[1]) * rad;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+test('no interpola el foco sin hora GPS individual, con salto o hacia atrás', () => {
+  const path = buildFocusTrackPath(stops, curved, { kind: '' });
+  const previous = { latitude: 40.400, longitude: -3.700, observed_at: 1000, time_basis: 'vehicle', trip_id: 'ave' };
+  const next = { latitude: 40.406, longitude: -3.694, observed_at: 1030, time_basis: 'vehicle', trip_id: 'ave' };
+  assert.equal(makeFocusGpsMotion({ previous: { ...previous, time_basis: 'feed' }, next, path, monotonicNow: 0 }), null);
+  assert.equal(makeFocusGpsMotion({ previous, next: { ...next, time_basis: 'feed' }, path, monotonicNow: 0 }), null);
+  assert.equal(makeFocusGpsMotion({ previous, next: { ...next, observed_at: 1000 }, path, monotonicNow: 0 }), null);
+  assert.equal(makeFocusGpsMotion({ previous, next: { ...next, observed_at: 1091 }, path, monotonicNow: 0 }), null);
+  assert.equal(makeFocusGpsMotion({ previous, next: { ...next, trip_id: 'otro' }, path, monotonicNow: 0 }), null);
+  assert.equal(makeFocusGpsMotion({ previous, next: { ...next, latitude: 42.8, longitude: -1.6 }, path, monotonicNow: 0 }), null);
 });
 
 test('un GPS lejos de la vía no se desplaza al trazado', () => {
@@ -156,6 +200,9 @@ test('el modo foco reutiliza el trazado y no aplica filtros CSS al pane de Leafl
   assert.doesNotMatch(tick, /drawFocusLayer\(/);
   assert.doesNotMatch(tick, /rebuildFocusPath\(/);
   assert.match(ui, /state\.focus\.pathKey===key/);
+  assert.match(ui, /makeFocusGpsMotion/);
+  assert.match(ui, /hideFocusScheduleChords/);
+  assert.match(ui, /timetableFocusRefreshHud/);
   assert.match(ui, /mapIsZooming\(\)/);
   assert.doesNotMatch(css, /\.leaflet-pane \.vialab-line-selected\{[^}]*filter:/);
   assert.doesNotMatch(css, /#timetableView\.is-focus \.timetable-map-wrap\{[^}]*100vw/);
