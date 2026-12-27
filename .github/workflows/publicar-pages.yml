@@ -47,6 +47,12 @@ jobs:
         run: |
           set -eu
           python3 scripts/generar_itinerarios_renfe.py --previous "$RUNNER_TEMP/vialab-horarios-previos.json"
+          # Catálogo compacto para el Worker de cancelaciones; si Renfe falla se publica el anterior.
+          if python3 scripts/generar_catalogo_cancelaciones.py; then
+            echo 'Catálogo de cancelaciones renovado.'
+          else
+            echo 'No se pudo renovar el catálogo de cancelaciones; se conserva data/cancelaciones-catalogo.json.'
+          fi
           # Si Adif no responde o la instantánea no es validable, se publica la anterior.
           if python3 scripts/actualizar_limitaciones.py; then
             echo 'Instantánea LTV renovada.'
@@ -95,15 +101,25 @@ jobs:
           cp index.html styles.css simulador.html og-preview.png favicon.svg favicon.ico favicon-32.png apple-touch-icon.png robots.txt sitemap.xml public/
           cp -R src data vendor public/
           python3 - <<'PY'
+          import json, os
           from pathlib import Path
+          from urllib.parse import urlparse
           path = Path('public/index.html')
           text = path.read_text(encoding='utf-8')
           needle = '<script>try { document.documentElement.dataset.theme'
           insert = '<script>window.VIALAB_STATIC_HOST = true;</script>\n  ' + needle
+          proxy = os.environ.get('VIALAB_LIVE_PROXY', '').strip()
+          if proxy:
+              parsed = urlparse(proxy)
+              if parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password:
+                  raise SystemExit('VIALAB_LIVE_PROXY debe ser un origen HTTPS público.')
+              insert = '<script>window.VIALAB_LIVE_PROXY = ' + json.dumps(parsed.scheme + '://' + parsed.netloc) + ';</script>\n  ' + insert
           if needle not in text:
               raise SystemExit('No se pudo marcar la publicación estática.')
           path.write_text(text.replace(needle, insert, 1), encoding='utf-8')
           PY
+        env:
+          VIALAB_LIVE_PROXY: ${{ vars.VIALAB_LIVE_PROXY }}
       - name: Subir artefacto estático
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:

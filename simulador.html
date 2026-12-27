@@ -2959,6 +2959,7 @@ currentLang = resolveLanguage();
 // --- host.js ---
 // GitHub Pages and other static hosts cannot run servidor.py. Detect that
 // without requesting /api/* so the published site does not log 404s.
+// A public Cloudflare Worker may later supply the same JSON; its URL is not a secret.
 let localApiMissing = false;
 
 function markLocalApiMissing() {
@@ -2987,6 +2988,41 @@ function shouldUseLocalApi({
   if (!/^https?:$/.test(protocol)) return false;
   if (isGithubPagesHost(hostname)) return false;
   return true;
+}
+
+function liveProxyOrigin({
+  proxy = globalThis.VIALAB_LIVE_PROXY,
+} = {}) {
+  if (typeof proxy !== 'string' || !proxy.trim()) return '';
+  try {
+    const url = new URL(proxy.trim());
+    if (url.protocol !== 'https:' || url.username || url.password) return '';
+    return url.origin;
+  } catch (_) {
+    return '';
+  }
+}
+
+/** Static hosts may call the public Worker when a published origin is configured. */
+function shouldUseLiveProxy({
+  staticHost = globalThis.VIALAB_STATIC_HOST,
+  hostname = globalThis.location?.hostname || '',
+  protocol = globalThis.location?.protocol || 'https:',
+  proxy = globalThis.VIALAB_LIVE_PROXY,
+} = {}) {
+  if (shouldUseLocalApi({ staticHost, hostname, protocol })) return false;
+  if (!/^https?:$/.test(protocol)) return false;
+  if (!(staticHost === true || isGithubPagesHost(hostname))) return false;
+  return Boolean(liveProxyOrigin({ proxy }));
+}
+
+/** Local /api path, Worker URL, or empty when the static page must stay on snapshots. */
+function liveApiUrl(path, options = {}) {
+  const clean = String(path || '').replace(/^\.\//, '');
+  if (!clean.startsWith('api/')) return '';
+  if (shouldUseLocalApi(options)) return `./${clean}`;
+  if (shouldUseLiveProxy(options)) return `${liveProxyOrigin(options)}/${clean}`;
+  return '';
 }
 
 // --- cluster.js ---
@@ -3926,12 +3962,13 @@ function initializeLimitations(map) {
     if (busy) return;
     lastAttemptAt=performance.now();
     if (!networkCapable()) {mode=snapshot ? 'bundled' : 'offline';render();return;}
-    if (!shouldUseLocalApi()) {mode=snapshot ? 'bundled' : 'offline';render();return;}
+    const apiUrl=liveApiUrl('api/limitaciones');
+    if (!apiUrl) {mode=snapshot ? 'bundled' : 'offline';render();return;}
     busy=true;el('ltvRefresh').disabled=true;
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
     try {
-      const response=await fetch('./api/limitaciones',{cache:'no-store',signal:controller.signal});
-      if (response.status===404) {markLocalApiMissing();mode=snapshot ? 'bundled' : 'offline';return;}
+      const response=await fetch(apiUrl,{cache:'no-store',signal:controller.signal});
+      if (response.status===404 && shouldUseLocalApi()) {markLocalApiMissing();mode=snapshot ? 'bundled' : 'offline';return;}
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload=await response.json();
       if (!validLtvSnapshot(payload)) throw new Error(t('ltv.invalid'));
@@ -4042,7 +4079,7 @@ function initializeCancellations(map) {
   const enabled=()=>Boolean(el('cancelToggle').checked);
   const now=()=>payload ? payload.generated_at+Math.max(0,(performance.now()-receivedAt)/1000) : Date.now()/1000;
   const networkCapable=()=>/^https?:$/.test(window.location.protocol);
-  const localApi=()=>shouldUseLocalApi();
+  const cancellationApi=()=>liveApiUrl('api/cancelaciones-av');
   function setStaticNotice(visible) {
     const panel=document.querySelector('.national-cancellations');
     if (panel) panel.classList.toggle('is-static-unavailable', visible);
@@ -4106,22 +4143,23 @@ function initializeCancellations(map) {
   async function refresh() {
     if(busy)return;lastAttemptAt=performance.now();
     if(!networkCapable()){payload=null;mode='offline';render();return;}
-    if(!localApi()){payload=null;mode='static';render();return;}
+    const apiUrl=cancellationApi();
+    if(!apiUrl){payload=null;mode='static';render();return;}
     busy=true;el('cancelRefresh').disabled=true;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
     try {
-      const response=await fetch('./api/cancelaciones-av',{cache:'no-store',signal:controller.signal});
-      if(response.status===404){markLocalApiMissing();payload=null;mode='static';return;}
+      const response=await fetch(apiUrl,{cache:'no-store',signal:controller.signal});
+      if(response.status===404 && shouldUseLocalApi()){markLocalApiMissing();payload=null;mode='static';return;}
       if(!response.ok)throw new Error(`HTTP ${response.status}`);
       const data=await response.json();if(!validCancellationPayload(data))throw new Error(t('cancel.invalid'));
       // Count the entire request duration against freshness; never extend it
       // by assuming a delayed response was generated at arrival time.
       payload=data;receivedAt=lastAttemptAt;mode='server';
-    } catch (_) {payload=null;mode=localApi() ? 'error' : 'static';}
+    } catch (_) {payload=null;mode=cancellationApi() ? 'error' : 'static';}
     finally {clearTimeout(timer);busy=false;el('cancelRefresh').disabled=false;render();}
   }
   el('cancelToggle').addEventListener('change',render);el('cancelRefresh').addEventListener('click',refresh);
-  if(!localApi()){mode='static';render();}
+  if(!cancellationApi()){mode='static';render();}
   setInterval(()=>{if(!document.hidden&&!el('nationalView').hidden)refresh();},CANCELLATION_POLL_MS);
   setInterval(()=>{if(!document.hidden&&!el('nationalView').hidden)render();},5000);
   document.addEventListener('visibilitychange',()=>{

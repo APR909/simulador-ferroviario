@@ -3,6 +3,10 @@ node_modules/
 .venv/
 venv/
 
+# Cloudflare Worker local state; never commit tokens
+.wrangler/
+.dev.vars
+
 # Cachés de Python y herramientas
 __pycache__/
 *.py[cod]

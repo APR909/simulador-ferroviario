@@ -1,0 +1,9 @@
+name = "vialab-live"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Public Pages origin used only to read the compact cancellation catalog.
+# No secrets belong in this file or in the Worker.
+[vars]
+PAGES_ORIGIN = "https://apr909.github.io/simulador-ferroviario"
