@@ -1,6 +1,6 @@
 // GTFS-RT reported trip cancellations, located at the scheduled ORIGIN only.
 // These are not incident causes or coordinates of an infrastructure failure.
-import { shouldUseLocalApi, markLocalApiMissing } from './host.js?v=26';
+import { shouldUseLocalApi, markLocalApiMissing, liveApiUrl } from './host.js?v=34';
 import { t, localeTag, formatLocaleNumber } from './i18n.js';
 
 export const CANCELLATION_POLL_MS=30000;
@@ -77,7 +77,7 @@ export function initializeCancellations(map) {
   const enabled=()=>Boolean(el('cancelToggle').checked);
   const now=()=>payload ? payload.generated_at+Math.max(0,(performance.now()-receivedAt)/1000) : Date.now()/1000;
   const networkCapable=()=>/^https?:$/.test(window.location.protocol);
-  const localApi=()=>shouldUseLocalApi();
+  const cancellationApi=()=>liveApiUrl('api/cancelaciones-av');
   function setStaticNotice(visible) {
     const panel=document.querySelector('.national-cancellations');
     if (panel) panel.classList.toggle('is-static-unavailable', visible);
@@ -141,22 +141,23 @@ export function initializeCancellations(map) {
   async function refresh() {
     if(busy)return;lastAttemptAt=performance.now();
     if(!networkCapable()){payload=null;mode='offline';render();return;}
-    if(!localApi()){payload=null;mode='static';render();return;}
+    const apiUrl=cancellationApi();
+    if(!apiUrl){payload=null;mode='static';render();return;}
     busy=true;el('cancelRefresh').disabled=true;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
     try {
-      const response=await fetch('./api/cancelaciones-av',{cache:'no-store',signal:controller.signal});
-      if(response.status===404){markLocalApiMissing();payload=null;mode='static';return;}
+      const response=await fetch(apiUrl,{cache:'no-store',signal:controller.signal});
+      if(response.status===404 && shouldUseLocalApi()){markLocalApiMissing();payload=null;mode='static';return;}
       if(!response.ok)throw new Error(`HTTP ${response.status}`);
       const data=await response.json();if(!validCancellationPayload(data))throw new Error(t('cancel.invalid'));
       // Count the entire request duration against freshness; never extend it
       // by assuming a delayed response was generated at arrival time.
       payload=data;receivedAt=lastAttemptAt;mode='server';
-    } catch (_) {payload=null;mode=localApi() ? 'error' : 'static';}
+    } catch (_) {payload=null;mode=cancellationApi() ? 'error' : 'static';}
     finally {clearTimeout(timer);busy=false;el('cancelRefresh').disabled=false;render();}
   }
   el('cancelToggle').addEventListener('change',render);el('cancelRefresh').addEventListener('click',refresh);
-  if(!localApi()){mode='static';render();}
+  if(!cancellationApi()){mode='static';render();}
   setInterval(()=>{if(!document.hidden&&!el('nationalView').hidden)refresh();},CANCELLATION_POLL_MS);
   setInterval(()=>{if(!document.hidden&&!el('nationalView').hidden)render();},5000);
   document.addEventListener('visibilitychange',()=>{

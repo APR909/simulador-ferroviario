@@ -4,7 +4,7 @@ Demo publicada: [https://apr909.github.io/simulador-ferroviario/](https://apr909
 
 Vía Lab es un mapa ferroviario web. La vista inicial **España** muestra vías de OpenStreetMap, posiciones recientes de Renfe cuando la fuente las publica y las limitaciones temporales de velocidad de Adif como instantánea fechada. **Itinerarios** permite consultar horarios programados de las últimas 24 horas; no reproduce un histórico GPS. Al seleccionar un tren detectado, el mapa lo marca con un icono de tren ámbar en la posición GPS publicada. Al seleccionar una línea, un viaje o una vía, el trazo parpadea 3 segundos y después queda iluminado.
 
-En GitHub Pages la aplicación es estática: las posiciones se consultan a través de RadarDeTrenes, las LTV usan la instantánea publicada y las cancelaciones AV en directo solo están disponibles con `servidor.py`. No es un sistema de control ferroviario ni debe usarse para operar trenes.
+En GitHub Pages la aplicación es estática: las posiciones se consultan a través de RadarDeTrenes. Las cancelaciones AV y las LTV en directo pueden pasar por un Worker público de Cloudflare cuando esa URL está publicada; si no, las LTV usan la instantánea y las cancelaciones siguen necesitando `servidor.py`. No es un sistema de control ferroviario ni debe usarse para operar trenes.
 
 Si encuentras un fallo en la alpha, usa **Informar de un fallo** en la cabecera o abre una incidencia en [GitHub](https://github.com/APR909/simulador-ferroviario/issues/new).
 
@@ -20,7 +20,7 @@ Las notas detalladas de datos, límites y generación siguen a continuación.
 
 En GitHub Pages la aplicación es estática y no puede ejecutar `servidor.py`. Cuando falta `/api/trenes`, el navegador consulta directamente la API pública con CORS de [RadarDeTrenes](https://radardetrenes.com/docs) para posiciones AV/LD/MD y Cercanías. Se actualiza como máximo cada 30 segundos por pestaña, requiere conexión y depende de la disponibilidad del intermediario. Las consultas de cada vista se pausan al cambiar de vista u ocultar la pestaña y se reanudan al volver. Si el proveedor responde con HTTP 429, se respeta `Retry-After` hasta un máximo de siete días; sin cabecera válida se espera dos minutos. La cobertura es parcial; el reloj del dispositivo debe estar bien ajustado para que se validen correctamente las fechas. Los puntos de Cercanías consultados de esta forma no se animan si su hora GPS individual no puede verificarse.
 
-Además, al seleccionar un itinerario el navegador consulta automáticamente los tablones actuales mediante el mismo intermediario. En GitHub Pages las cancelaciones no se consultan: el panel lateral se reduce a una nota discreta y no presenta un recuento vacío. Con `servidor.py` el panel completo sigue disponible. Las LTV muestran la instantánea incluida y, si su fecha supera el umbral de frescura, **DATO ANTIGUO**. No se presenta ninguna de ellas como disponible en tiempo real. La instantánea OSM también es estática: **Actualizar instantánea OSM** recarga los JSON publicados con un parámetro que evita la caché del navegador. No sustituye una consulta Overpass ni un extracto más reciente que el publicado.
+Además, al seleccionar un itinerario el navegador consulta automáticamente los tablones actuales mediante el mismo intermediario. En GitHub Pages las cancelaciones y las LTV en directo solo se consultan si está publicada la URL del Worker (`VIALAB_LIVE_PROXY`); si no, el panel de cancelaciones se reduce a una nota discreta y las LTV muestran la instantánea incluida. Con `servidor.py` el panel completo sigue disponible en local, sin pasar por el Worker. Si el Worker responde, las LTV dejan de ser solo instantánea y se marcan según la fecha de Adif, incluido **DATO ANTIGUO** cuando corresponda. La instantánea OSM también es estática: **Actualizar instantánea OSM** recarga los JSON publicados con un parámetro que evita la caché del navegador. No sustituye una consulta Overpass ni un extracto más reciente que el publicado.
 
 Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif. Las atribuciones de OpenStreetMap, Renfe (CC BY 4.0), Adif y RadarDeTrenes se mantienen en la interfaz.
 
@@ -76,6 +76,19 @@ El generador usa calendarios y excepciones GTFS, conserva tiempos superiores a 2
 Si el puerto 8000 ya está ocupado, inspecciona qué proceso lo utiliza antes de detenerlo. En Linux/macOS puedes usar `lsof -i :8000` o `ss -ltnp`; en Windows, `netstat -ano | findstr :8000`. También puedes elegir otro puerto con `--port 8001`.
 
 **El servidor incluido amplía las fuentes disponibles.** Consulta las dos fuentes de posiciones GTFS-RT de Renfe y, como alternativa para AV/LD/MD si el GTFS directo falla, caduca o solo contiene posiciones descartadas, la API independiente de RadarDeTrenes. También consulta el feed fijo de cancelaciones de Renfe, el GTFS estático para etiquetas y horarios, y los servicios públicos de LTV y tramos de Adif. Ofrece API relativas al navegador. Un simple `python3 -m http.server` no proporciona esas API; en ese caso el navegador consulta RadarDeTrenes directamente para posiciones y, al seleccionar un viaje, para tablones de itinerarios. Consultar cada cinco minutos no hace que la fuente LTV sea de actualización inmediata.
+
+### Worker público para GitHub Pages
+
+El feed GTFS-RT de cancelaciones de Renfe no envía CORS, así que la página estática no puede leerlo. El Worker en `workers/live-proxy/` reexpone `GET /api/cancelaciones-av` y `GET /api/limitaciones` con las mismas reglas conservadoras que `servidor.py`. No acepta URL del cliente, no usa secretos y no sustituye las posiciones de RadarDeTrenes. El plan gratuito de Cloudflare basta para esta demo; no actives un plan de pago.
+
+Para publicarlo hace falta una cuenta gratuita de Cloudflare y una sesión de Wrangler. En la carpeta del proyecto:
+
+```bash
+npx wrangler login
+npx wrangler deploy --config workers/live-proxy/wrangler.toml
+```
+
+Copia la URL `https://vialab-live.<subdominio>.workers.dev` en la variable de repositorio de GitHub `VIALAB_LIVE_PROXY` (Settings → Secrets and variables → Actions → Variables) y vuelve a ejecutar el flujo de Pages. El cliente de Pages solo llama al Worker cuando esa variable HTTPS está definida. Mientras tanto, `python3 servidor.py` sigue sirviendo las API locales.
 
 ### HTML autocontenido
 
@@ -204,6 +217,8 @@ servidor.py                        HTTP estático + API de Renfe y LTV
 limitaciones.py                    cliente ArcGIS ADIF, clasificación AV y caché
 cancelaciones.py                   cancelaciones Renfe + horarios/fechas GTFS exactos
 radar.py                           alternativa atribuida y validación de RadarDeTrenes
+workers/live-proxy/                Worker Cloudflare de cancelaciones AV y LTV
+scripts/generar_catalogo_cancelaciones.py  catálogo GTFS compacto para el Worker
 src/realtime.js                    caducidad y agregación de observaciones
 src/live-source.js                 fuente RadarDeTrenes directa para alojamiento estático
 src/live-motion.js                 interpolación visual acotada de posiciones recibidas
@@ -235,6 +250,7 @@ scripts/actualizar_osm.py          renueva los extractos OSM desde Geofabrik lat
 scripts/actualizar_limitaciones.py  actualiza la instantánea de Adif si es válida
 scripts/generar_itinerarios_renfe.py descarga y compacta calendarios/horarios GTFS
 data/itinerarios-renfe.json         instantánea estática de horarios GTFS de Renfe
+data/cancelaciones-catalogo.json    catálogo compacto AV para cruzar cancelaciones
 scripts/crear_html_autocontenido.py empaquetado del HTML
 tests/                             pruebas Node y Python con fixtures sintéticos
 vendor/                            Leaflet, MapLibre y licencias

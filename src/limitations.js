@@ -1,6 +1,6 @@
 // ADIF LTV: a published snapshot of temporary speed restrictions, NOT live
 // disruption alerts, physical railway signals, or simulator instructions.
-import { shouldUseLocalApi, markLocalApiMissing } from './host.js';
+import { shouldUseLocalApi, markLocalApiMissing, liveApiUrl } from './host.js?v=34';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
 import { t, localeTag, formatLocaleNumber } from './i18n.js';
 
@@ -225,12 +225,13 @@ export function initializeLimitations(map) {
     if (busy) return;
     lastAttemptAt=performance.now();
     if (!networkCapable()) {mode=snapshot ? 'bundled' : 'offline';render();return;}
-    if (!shouldUseLocalApi()) {mode=snapshot ? 'bundled' : 'offline';render();return;}
+    const apiUrl=liveApiUrl('api/limitaciones');
+    if (!apiUrl) {mode=snapshot ? 'bundled' : 'offline';render();return;}
     busy=true;el('ltvRefresh').disabled=true;
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
     try {
-      const response=await fetch('./api/limitaciones',{cache:'no-store',signal:controller.signal});
-      if (response.status===404) {markLocalApiMissing();mode=snapshot ? 'bundled' : 'offline';return;}
+      const response=await fetch(apiUrl,{cache:'no-store',signal:controller.signal});
+      if (response.status===404 && shouldUseLocalApi()) {markLocalApiMissing();mode=snapshot ? 'bundled' : 'offline';return;}
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload=await response.json();
       if (!validLtvSnapshot(payload)) throw new Error(t('ltv.invalid'));
