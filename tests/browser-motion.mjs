@@ -57,7 +57,7 @@ try {
   await p.locator('#nationalLiveRefresh').click();await p.waitForFunction(()=>document.querySelector('.national-marker.is-interpolating'));
   await p.waitForTimeout(1100);const intermediate=await getLat(p,'nationalMap','SINTETICO-AV');assert.ok(intermediate>40.4&&intermediate<40.41);
   await popup(p,'nationalMap','SINTETICO-AV');const info=p.locator('.leaflet-popup').filter({hasText:'SINTETICO-AV'});
-  assert.match(await info.innerText(),/RADARDETRENES/);assert.match(await info.innerText(),/estimado en línea recta/);
+  assert.match(await info.innerText(),/RADARDETRENES/);assert.match(await info.innerText(),/trackPath o la vía OSM/);
   assert.match(await info.innerText(),/Último punto observado/);assert.equal(await info.locator('img').count(),0);
   await p.locator('#nationalAnimate').uncheck();assert.ok(Math.abs((await getLat(p,'nationalMap','SINTETICO-AV'))-40.41)<1e-9);
   await p.locator('#nationalLiveRefresh').click();await p.waitForFunction(()=>document.querySelector('#nationalMotionStatus')?.textContent.includes('contradictorias'));

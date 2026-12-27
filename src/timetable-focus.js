@@ -6,9 +6,10 @@ import { isTimetableBoardValueFresh } from './timetable.js?v=16';
 import { stationNamesMatch } from './timetable-follow.js';
 import { corridorFeatures, preferCorridorGroups } from './route-track.js?v=27';
 import { t, basisLabel } from './i18n.js';
+import { canDrawRadarSnap, decodeRadarTrackPath, displayPosition, isGpsObservation, nearestPointOnPolyline, SHORT_SNAP_METERS } from './live-placement.js?v=1';
 
 const SNAP_STATION_METERS = 2500;
-const SNAP_GPS_METERS = 1800;
+const SNAP_GPS_METERS = SHORT_SNAP_METERS;
 const JOIN_METERS = 80;
 const MAX_PATH_RATIO = 4;
 const MAX_PATH_EXTRA_METERS = 8000;
@@ -515,6 +516,11 @@ function sameFocusTrip(previous, next) {
 }
 
 function focusGpsPair(vehicle) {
+  const shown = displayPosition(vehicle);
+  return shown ? [shown.latitude, shown.longitude] : null;
+}
+
+function focusObservedGps(vehicle) {
   return vehicle && Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
     ? [vehicle.latitude, vehicle.longitude] : null;
 }
@@ -523,7 +529,7 @@ function focusGpsPair(vehicle) {
  * past the latest observation. When both fixes sit near the drawn track, the
  * estimate follows that track instead of cutting the chord. */
 export function makeFocusGpsMotion({ previous, next, path, fromPoint, monotonicNow } = {}) {
-  if (!previous || !next || previous.time_basis !== 'vehicle' || next.time_basis !== 'vehicle' || !sameFocusTrip(previous, next)) return null;
+  if (!previous || !next || !isGpsObservation(previous) || !isGpsObservation(next) || !sameFocusTrip(previous, next)) return null;
   const seconds = next.observed_at - previous.observed_at;
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > FOCUS_MOTION_MAX_GAP_SECONDS || !Number.isFinite(monotonicNow)) return null;
   const prevGps = focusGpsPair(previous), nextGps = focusGpsPair(next);
@@ -536,6 +542,27 @@ export function makeFocusGpsMotion({ previous, next, path, fromPoint, monotonicN
   const visibleDistance = focusDistanceMeters(start[0], start[1], nextGps[0], nextGps[1]);
   if (!Number.isFinite(visibleDistance) || visibleDistance > limit) return null;
   const duration = Math.max(1000, Math.min(FOCUS_MOTION_MAX_DURATION_MS, seconds * 1000));
+  const radarPath = canDrawRadarSnap(next) && Array.isArray(next.track_path)
+    ? decodeRadarTrackPath(next.snapped_latitude, next.snapped_longitude, next.track_path) : null;
+  if (radarPath?.length > 1) {
+    const fromRadar = nearestPointOnPolyline(radarPath, start[0], start[1]);
+    const toRadar = nearestPointOnPolyline(radarPath, nextGps[0], nextGps[1]);
+    if (fromRadar.distance <= 80 && toRadar.distance <= 80) {
+      const pathDistance = Math.abs(toRadar.along - fromRadar.along);
+      if (pathDistance > 0 && pathDistance <= limit && pathDistance <= gpsDistance * FOCUS_MOTION_MAX_PATH_RATIO + FOCUS_MOTION_MAX_PATH_EXTRA_METERS) {
+        return {
+          kind: 'path',
+          pathPoints: radarPath,
+          fromAlong: fromRadar.along,
+          toAlong: toRadar.along,
+          from: start,
+          to: toRadar.point,
+          startedAt: monotonicNow,
+          duration,
+        };
+      }
+    }
+  }
   const canSnap = Boolean(path?.points?.length && path.source !== 'none');
   if (canSnap) {
     const fromSnap = nearestFocusPointOnPath(path.points, start[0], start[1]);
@@ -588,30 +615,51 @@ export function sampleFocusGpsMotion(segment, monotonicNow) {
 }
 
 export function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
-  const gps = vehicle && Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
-    ? [vehicle.latitude, vehicle.longitude] : null;
+  const published = focusObservedGps(vehicle);
+  const gps = published;
+  if (vehicle?.fix_source === 'synthetic' && published) {
+    return {
+      point: published,
+      gps: published,
+      basis: 'synthetic',
+      snapped: false,
+      snapMeters: Infinity,
+      sourceLabel: t('focus.synthetic'),
+    };
+  }
+  if (canDrawRadarSnap(vehicle)) {
+    const point = [vehicle.snapped_latitude, vehicle.snapped_longitude];
+    return {
+      point,
+      gps: published,
+      basis: isGpsObservation(vehicle) ? 'gps' : 'feed',
+      snapped: true,
+      snapMeters: published ? focusDistanceMeters(published[0], published[1], point[0], point[1]) : 0,
+      sourceLabel: t('focus.radarSnapped'),
+    };
+  }
   if (gps && path?.points?.length) {
     const snapped = nearestFocusPointOnPath(path.points, gps[0], gps[1]);
     const onTrack = snapped.distance <= SNAP_GPS_METERS && path.source !== 'none';
     return {
       point: onTrack ? snapped.point : gps,
       gps,
-      basis: 'gps',
+      basis: isGpsObservation(vehicle) ? 'gps' : (vehicle?.time_basis === 'feed' ? 'feed' : 'gps'),
       snapped: onTrack,
       snapMeters: snapped.distance,
       sourceLabel: onTrack
-        ? t('focus.gpsSnapped', { path: focusPathSourceLabel(path) })
-        : t('focus.gpsOff'),
+        ? t(isGpsObservation(vehicle) ? 'focus.gpsSnapped' : 'focus.feedSnapped', { path: focusPathSourceLabel(path) })
+        : t(isGpsObservation(vehicle) ? 'focus.gpsOff' : 'focus.feedOff'),
     };
   }
   if (gps) {
     return {
       point: gps,
       gps,
-      basis: 'gps',
+      basis: isGpsObservation(vehicle) ? 'gps' : (vehicle?.fix_source === 'feed' || vehicle?.time_basis === 'feed' ? 'feed' : 'gps'),
       snapped: false,
       snapMeters: Infinity,
-      sourceLabel: t('focus.gps'),
+      sourceLabel: t(isGpsObservation(vehicle) ? 'focus.gps' : 'focus.feed'),
     };
   }
   if (!path?.points?.length || !progress || progress.status === 'unknown') {

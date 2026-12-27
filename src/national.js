@@ -1,6 +1,7 @@
 import { LIVE_POLL_MS, summarizeLive, isExpressService } from './realtime.js?v=12';
-import { fetchLivePositions } from './live-source.js?v=18';
-import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live-motion.js?v=12';
+import { fetchLivePositions } from './live-source.js?v=19';
+import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live-motion.js?v=13';
+import { displayPosition, isGpsObservation } from './live-placement.js?v=1';
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=27';
 import { initializeLimitations } from './limitations.js?v=35';
 import { initializeCancellations } from './cancellations.js?v=35';
@@ -132,15 +133,27 @@ function nationalTrackPopup(feature) {
   const tags={railway:feature[5],name:feature[2],ref:feature[3],maxspeed:feature[4],...(feature[7] || {})};
   return infrastructureTrackPopup({id:feature[0],tags,name:feature[2],groupLabel:groups[feature[1]] || t('track.osm')});
 }
+function nationalFixSourceLabel(vehicle) {
+  if (vehicle.fix_source==='gps') return t('popup.fixGps');
+  if (vehicle.fix_source==='feed') return t('popup.fixFeed');
+  if (vehicle.fix_source==='synthetic') return t('popup.fixSynthetic');
+  return t('popup.fixUnknown');
+}
 function nationalLivePopup(vehicle) {
   const popup=document.createElement('div'); popup.className='national-popup';
   const source=vehicle.source_provider==='radar' ? t('popup.radar') :
     vehicle.source==='cercanias' ? t('popup.commuter') : t('popup.long');
   popup.append(nationalTextElement('small',source));
   popup.append(nationalTextElement('strong',`${vehicle.service_name ? vehicle.service_name+' · ' : ''}${vehicle.label || vehicle.id || t('popup.vehicle')}`));
-  const basis=vehicle.time_basis==='feed' ? t('popup.feedTime') : t('popup.lastGps');
+  popup.append(nationalTextElement('p',nationalFixSourceLabel(vehicle)));
+  const basis=vehicle.fix_source==='synthetic' || vehicle.time_basis==='synthetic' ? t('popup.syntheticTime')
+    : vehicle.time_basis==='feed' || vehicle.fix_source==='feed' ? t('popup.feedTime')
+    : isGpsObservation(vehicle) ? t('popup.lastGps') : t('popup.publishedTime');
   popup.append(nationalTextElement('p',`${basis}: ${nationalDisplayTime(vehicle.observed_at)}`));
   popup.append(nationalTextElement('p',t('popup.lastPoint',{lat:vehicle.latitude.toFixed(5),lon:vehicle.longitude.toFixed(5)})));
+  const shown=displayPosition(vehicle);
+  if (shown?.projected) popup.append(nationalTextElement('p',t('popup.projected',{lat:shown.latitude.toFixed(5),lon:shown.longitude.toFixed(5)})));
+  if (vehicle.snap_state && vehicle.snap_state!=='snapped') popup.append(nationalTextElement('p',t('popup.unsnapped',{state:vehicle.snap_state})));
   if (vehicle.origin || vehicle.destination) popup.append(nationalTextElement('p',t('popup.route',{origin:vehicle.origin || '—',destination:vehicle.destination || '—'})));
   if (vehicle.trip_id) popup.append(nationalTextElement('p',t('popup.trip',{id:vehicle.trip_id})));
   if (vehicle.service_name) popup.append(nationalTextElement('p',vehicle.source_provider==='radar' ? t('popup.radarType') : t('popup.gtfsType')));
@@ -149,7 +162,8 @@ function nationalLivePopup(vehicle) {
 }
 function nationalVehicleMarker(vehicle) {
   const commuter=vehicle.source==='cercanias';
-  const marker=L.marker([vehicle.latitude,vehicle.longitude],{
+  const shown=displayPosition(vehicle) || vehicle;
+  const marker=L.marker([shown.latitude,shown.longitude],{
     icon:createLiveTrainIcon(vehicle,'national'),zIndexOffset:2000,
     title:t('popup.trainTitle',{service:vehicle.service_name || (commuter ? 'Cercanías' : 'AV / LD / MD'),label:vehicle.label || vehicle.id}),
     alt:t('popup.trainAlt',{label:vehicle.label || vehicle.id}),
@@ -179,10 +193,12 @@ export async function initializeNationalMap(setupBasemap) {
   const selectedRenderer=L.svg({pane:'nat-selected',padding:.5});
   const stationLayer=L.layerGroup().addTo(map),liveLayer=L.layerGroup().addTo(map),trainClusterLayer=L.layerGroup().addTo(map);
   let selectedTrack=null, selectedTrackFeature=null;
+  let dataset=null, featureIndex=null, livePayload=null, liveReceivedAt=0, liveBusy=false, lastLiveKey='';
+  let lastRequestAt=0,liveTimer=null;
   const nationalAnimate=nationalEl('nationalAnimate');
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)nationalAnimate.checked=false;
   const nationalMotion=createLiveMotionLayer({layer:liveLayer,createMarker:nationalVehicleMarker,updateMarker:updateNationalLiveMarker,
-    isVisible:()=>!nationalEl('nationalView').hidden,isEnabled:()=>nationalAnimate.checked});
+    isVisible:()=>!nationalEl('nationalView').hidden,isEnabled:()=>nationalAnimate.checked,osmFeatures:()=>dataset?.features});
   nationalAnimate.addEventListener('change',()=>nationalMotion.setEnabled(nationalAnimate.checked));
   const limitations=initializeLimitations(map);
   const cancellations=initializeCancellations(map);
@@ -237,8 +253,6 @@ export async function initializeNationalMap(setupBasemap) {
   window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
     if (selectedTrackFeature) showSelectedTrack(selectedTrackFeature);
   });
-  let dataset=null, featureIndex=null, livePayload=null, liveReceivedAt=0, liveBusy=false, lastLiveKey='';
-  let lastRequestAt=0,liveTimer=null;
   const isVisible=key=>Boolean(nationalEl(`nationalLayer-${key}`)?.checked);
   const setRegion=key=>{
     const region=NATIONAL_REGIONS[key]; if (!region) return;
@@ -399,7 +413,7 @@ export async function initializeNationalMap(setupBasemap) {
     updateSourceStatus();
     const options={longDistance:nationalEl('nationalLongDistance').checked,commuter:nationalEl('nationalCommuter').checked,expressOnly:nationalEl('nationalExpressOnly').checked};
     const selected=selectNationalVehicles(summary,options);
-    const key=JSON.stringify(selected.map(v=>[v.source,v.source_provider,v.id,v.label,v.latitude,v.longitude,v.observed_at,v.time_basis,v.service_name,v.trip_id,v.origin,v.destination,v.origin_code,v.destination_code]));
+    const key=JSON.stringify(selected.map(v=>[v.source,v.source_provider,v.id,v.label,v.latitude,v.longitude,v.observed_at,v.time_basis,v.fix_source,v.snap_state,v.snapped_latitude,v.snapped_longitude,v.service_name,v.trip_id,v.origin,v.destination,v.origin_code,v.destination_code]));
     if (key!==lastLiveKey) {
       const state=nationalMotion.update(selected);
       nationalEl('nationalMotionStatus').textContent=state.suppressed

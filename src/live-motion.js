@@ -2,6 +2,7 @@
 // The straight interpolation is a visual estimate, not a railway route or
 // an extrapolation. When a source expires the caller removes its markers.
 import { isExpressService } from './realtime.js?v=12';
+import { displayPosition, isGpsObservation, motionTrackPath, sampleTrackPath } from './live-placement.js?v=1';
 
 /** Static SVG markup; no text from the data source is inserted as HTML. */
 export function liveIconKind(vehicle) {
@@ -24,7 +25,10 @@ const MOTION_NOISE_METERS=120;
 export function liveMotionKey(vehicle) {
   return JSON.stringify([vehicle.source,vehicle.source_provider || 'renfe-gtfs',vehicle.id]);
 }
-function samePosition(a,b) {return a.latitude===b.latitude && a.longitude===b.longitude;}
+function samePosition(a,b) {
+  const pa=displayPosition(a), pb=displayPosition(b);
+  return Boolean(pa && pb && pa.latitude===pb.latitude && pa.longitude===pb.longitude);
+}
 function sameTrip(a,b) {
   if (a.trip_id && b.trip_id && a.trip_id!==b.trip_id) return false;
   if (a.origin_code && b.origin_code && a.origin_code!==b.origin_code) return false;
@@ -38,27 +42,34 @@ export function motionDistanceMeters(a,b) {
   return 6371000*2*Math.asin(Math.min(1,Math.sqrt(h)));
 }
 /** Returns a segment only when both fixes and a plausible interval are known. */
-export function makeMotionSegment(previous,next,start,monotonicNow) {
-  if (!previous || !next || previous.time_basis!=='vehicle' || next.time_basis!=='vehicle' || !sameTrip(previous,next)) return null;
+export function makeMotionSegment(previous,next,start,monotonicNow,osmFeatures) {
+  if (!previous || !next || !isGpsObservation(previous) || !isGpsObservation(next) || !sameTrip(previous,next)) return null;
   const seconds=next.observed_at-previous.observed_at;
   if (!Number.isFinite(seconds) || seconds<=0 || seconds>MOTION_MAX_GAP_SECONDS || samePosition(previous,next)) return null;
   if (!Number.isFinite(start?.latitude) || !Number.isFinite(start?.longitude) || !Number.isFinite(monotonicNow)) return null;
-  const distance=motionDistanceMeters(previous,next), visibleDistance=motionDistanceMeters(start,next);
+  const from=displayPosition(previous), to=displayPosition(next);
+  if (!from || !to) return null;
+  const distance=motionDistanceMeters(from,to), visibleDistance=motionDistanceMeters(start,to);
   const limit=MOTION_NOISE_METERS+MOTION_MAX_SPEED_MPS*seconds;
   if (!Number.isFinite(distance) || !Number.isFinite(visibleDistance) || distance>limit || visibleDistance>limit) return null;
-  return {from:{latitude:start.latitude,longitude:start.longitude},to:{latitude:next.latitude,longitude:next.longitude},
-          startedAt:monotonicNow,duration:Math.max(1000,Math.min(MOTION_MAX_DURATION_MS,seconds*1000))};
+  const path=motionTrackPath(previous,next,osmFeatures);
+  return {from:{latitude:start.latitude,longitude:start.longitude},to:{latitude:to.latitude,longitude:to.longitude},
+          path,startedAt:monotonicNow,duration:Math.max(1000,Math.min(MOTION_MAX_DURATION_MS,seconds*1000))};
 }
-/** Linear geographic estimate, clamped to already received endpoints. */
+/** Track estimate when a path exists; otherwise a linear estimate. Never past the last fix. */
 export function sampleMotion(segment,monotonicNow) {
   const fraction=Math.min(1,Math.max(0,(monotonicNow-segment.startedAt)/segment.duration));
+  if (segment.path) {
+    const point=sampleTrackPath(segment.path,fraction);
+    if (point) return {...point,fraction,estimated:fraction<1};
+  }
   return {latitude:segment.from.latitude+(segment.to.latitude-segment.from.latitude)*fraction,
           longitude:segment.from.longitude+(segment.to.longitude-segment.from.longitude)*fraction,
           fraction,estimated:fraction<1};
 }
 
 /** Stable Leaflet markers; no new/fake trains and no extrapolation past a fix. */
-export function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible,isEnabled}) {
+export function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible,isEnabled,osmFeatures}) {
   const entries=new Map();let request=null;
   const enabled=()=>Boolean(isEnabled());
   const visible=()=>!document.hidden && Boolean(isVisible());
@@ -93,7 +104,7 @@ export function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible
   function setEnabled(value) {
     if (!value) {
       if(request!==null){cancelAnimationFrame(request);request=null;}
-      for(const entry of entries.values()) {entry.segment=null;if(!entry.conflicted)put(entry,entry.last,false);}
+      for(const entry of entries.values()) {entry.segment=null;if(!entry.conflicted)put(entry,displayPosition(entry.last)||entry.last,false);}
     } else resume();
   }
   function update(vehicles) {
@@ -104,7 +115,7 @@ export function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible
       seen.add(key);let entry=entries.get(key);
       if (!entry) {
         const marker=createMarker(vehicle);entry={marker,last:vehicle,segment:null,conflicted:false};entries.set(key,entry);
-        marker.addTo(layer);setState(entry,false);continue;
+        marker.addTo(layer);put(entry,displayPosition(vehicle)||vehicle,false);continue;
       }
       const prior=entry.last;
       const previousTime=Number(prior.observed_at),nextTime=Number(vehicle.observed_at);
@@ -117,10 +128,12 @@ export function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible
       if (nextTime>previousTime) {
         const p=entry.segment ? sampleMotion(entry.segment,now) : entry.marker.getLatLng();
         const start={latitude:p.latitude ?? p.lat,longitude:p.longitude ?? p.lng};
-        const segment=enabled() && !entry.conflicted ? makeMotionSegment(prior,vehicle,start,now) : null;
+        const features=typeof osmFeatures==='function' ? osmFeatures() : osmFeatures;
+        const segment=enabled() && !entry.conflicted ? makeMotionSegment(prior,vehicle,start,now,features) : null;
         entry.last=vehicle;entry.conflicted=false;entry.segment=segment;
         if (!layer.hasLayer(entry.marker))entry.marker.addTo(layer);
-        if(segment)put(entry,start,true);else put(entry,vehicle,false);
+        const shown=displayPosition(vehicle) || vehicle;
+        if(segment)put(entry,start,true);else put(entry,shown,false);
       } else if (!entry.conflicted) {
         // Same fix; retain the segment (and do not restart the animation).
         entry.last=vehicle;

@@ -126,6 +126,39 @@ test('un GPS lejos de la vía no se desplaza al trazado', () => {
   assert.match(located.sourceLabel, /no se desplaza/);
 });
 
+test('un GPS a unos 200 m de la vía no se proyecta en el modo foco', () => {
+  const path = buildFocusTrackPath(stops, curved, { kind: '' });
+  const located = locateFocusTrain({
+    path,
+    vehicle: { latitude: 40.9318, longitude: -2.62, time_basis: 'vehicle', fix_source: 'gps' },
+  });
+  assert.ok(located.snapMeters > 50, `el punto de prueba debe quedar fuera de 50 m, no a ${located.snapMeters}`);
+  assert.equal(located.snapped, false);
+  assert.deepEqual(located.point, [40.9318, -2.62]);
+});
+
+test('el modo foco usa el snapped de Radar y no trata una posición sintética como GPS', () => {
+  const path = buildFocusTrackPath(stops, curved, { kind: '' });
+  const radar = locateFocusTrain({
+    path,
+    vehicle: {
+      latitude: 40.9302, longitude: -2.62, time_basis: 'vehicle', fix_source: 'gps',
+      snap_state: 'snapped', snapped_latitude: 40.93, snapped_longitude: -2.62,
+    },
+  });
+  assert.equal(radar.snapped, true);
+  assert.deepEqual(radar.point, [40.93, -2.62]);
+  assert.match(radar.sourceLabel, /proyección/);
+  const synthetic = locateFocusTrain({
+    path,
+    vehicle: { latitude: 40.93, longitude: -2.62, fix_source: 'synthetic', time_basis: 'synthetic', snap_state: 'snapped', snapped_latitude: 40.93, snapped_longitude: -2.62 },
+  });
+  assert.equal(synthetic.basis, 'synthetic');
+  assert.equal(synthetic.snapped, false);
+  assert.deepEqual(synthetic.point, [40.93, -2.62]);
+  assert.match(synthetic.sourceLabel, /No es un GPS/);
+});
+
 test('el estimado entre paradas y la cuenta atrás usan tablón si está vigente', () => {
   const now = Date.parse('2026-10-31T00:10:00+01:00');
   const firstDeparture = 23 * 3600 + 50 * 60;

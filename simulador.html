@@ -1286,6 +1286,30 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
   #timetableView.is-focus .leaflet-control-zoom{margin-top:max(8px,env(safe-area-inset-top))!important;margin-right:max(8px,env(safe-area-inset-right))!important}
 }
 
+/* Compact Spain/Itineraries menus: trains and track layers first. */
+.national-intro{padding-bottom:8px}
+.national-intro p{max-width:none}
+.national-more,.timetable-more-info{border-top:1px solid var(--line);padding:12px 0 4px}
+.national-more>summary,.timetable-more-info>summary{cursor:pointer;font-size:12px;font-weight:800;letter-spacing:.08em;color:#425b53}
+.national-layers-toggle{display:none}
+.timetable-more-info{margin:0 0 8px}
+.timetable-layout[data-tab="current"] #timetablePanelTimeline,
+.timetable-layout[data-tab="timeline"] #timetablePanelCurrent{display:none}
+html[data-theme="dark"] .national-more>summary,html[data-theme="dark"] .timetable-more-info>summary{color:#c9dcd2}
+@media(max-width:650px){
+  .topbar{position:sticky;top:0;z-index:80}
+  .national-view{display:flex;flex-direction:column;height:calc(100dvh - 57px);min-height:0;overflow:hidden}
+  .national-view>.national-map-panel{order:1;flex:1;min-height:0;padding:10px 12px 68px}
+  .national-view .national-map-wrap{flex:1;min-height:0;height:auto}
+  .national-view .national-map-wrap #nationalMap{height:100%;min-height:0}
+  .national-view .national-map-card,.national-view .national-legend,.national-view .source-status,.national-view .national-bottom,.national-view .ltv-map-status{display:none}
+  .national-layers-toggle{display:inline-flex;align-items:center;justify-content:center;position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1300;min-height:44px;padding:10px 16px;border:0;border-radius:999px;background:#205c50;color:#fff;font-size:13px;font-weight:800;box-shadow:0 8px 24px #13261f55}
+  .national-view .national-sidebar{display:none;position:fixed;left:0;right:0;bottom:64px;z-index:1250;max-height:calc(72dvh - 64px);overflow:auto;border-radius:16px;padding:16px 16px 20px;box-shadow:0 -12px 32px #13261f33;background:#fff}
+  .national-view .national-sidebar.is-open{display:block}
+  html[data-theme="dark"] .national-view .national-sidebar{background:#14211e}
+  #nationalView[hidden] .national-layers-toggle,#nationalView[hidden] .national-sidebar{display:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -1313,13 +1337,45 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
   </header>
 
   <div class="app-layout view national-view" id="nationalView">
-    <aside class="sidebar national-sidebar" data-i18n-aria="national.sidebar" aria-label="Capas de la red ferroviaria nacional">
+    <button type="button" id="nationalLayersToggle" class="national-layers-toggle" aria-expanded="false" aria-controls="nationalSidebar" data-i18n="national.layersOpen">Capas y trenes</button>
+    <aside class="sidebar national-sidebar" id="nationalSidebar" data-i18n-aria="national.sidebar" aria-label="Capas de la red ferroviaria nacional">
       <div class="side-intro national-intro">
-        <div class="eyebrow"><span class="index-tag" data-i18n="national.index">01 / RED NACIONAL</span><span class="mini-line"></span></div>
-        <h1><span data-i18n="national.heading1">España en</span><br> <span data-i18n="national.heading2">movimiento</span><span class="heading-dot">.</span></h1>
-        <p data-i18n="national.intro">Vías ferroviarias de OpenStreetMap y posiciones observadas de Renfe cuando son recientes.</p>
-        <p class="independent-note" data-i18n="independent.note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
+        <p data-i18n="national.intro">Mapa nacional. Datos recientes cuando la fuente los publica.</p>
       </div>
+
+      <section class="panel-section national-live" aria-labelledby="national-live-heading">
+        <div class="section-title"><h2 id="national-live-heading"><span class="live-dot"></span> <span data-i18n="live.heading">TRENES OBSERVADOS</span></h2><span id="nationalLiveBadge" class="live-badge" data-i18n="status.checking">VERIFICANDO</span></div>
+        <div class="national-feed-card">
+          <div class="national-feed-title"><b data-i18n="live.av">Renfe AV / Larga / Media</b><strong id="nationalAVCount">—</strong></div>
+          <small id="nationalAVStatus" data-i18n="live.consulting">Consultando…</small>
+          <small id="nationalExpressCount" data-i18n="live.expressWait">Alta velocidad identificada: —</small>
+        </div>
+        <div class="national-feed-card">
+          <div class="national-feed-title"><b data-i18n="live.commuter">Renfe Cercanías</b><strong id="nationalCCCount">—</strong></div>
+          <small id="nationalCCStatus" data-i18n="live.consulting">Consultando…</small>
+        </div>
+        <label class="national-train-option"><input type="checkbox" id="nationalLongDistance" checked><span data-i18n="live.showLong">Mostrar AV / LD / MD de Renfe</span></label>
+        <label class="national-train-option"><input type="checkbox" id="nationalCommuter"><span data-i18n="live.showCommuter">Mostrar Cercanías de Renfe</span></label>
+        <label class="national-train-option"><input type="checkbox" id="nationalExpressOnly" disabled><span data-i18n="live.expressOnly">Solo alta velocidad / AVE / Avlo / Avant</span></label>
+        <label class="national-train-option motion-option"><input type="checkbox" id="nationalAnimate" checked><span data-i18n="live.animate">Animar entre observaciones</span></label>
+        <p id="nationalMotionStatus" class="motion-disclaimer" data-i18n="live.motion">Movimiento estimado entre dos observaciones con hora individual, siguiendo trackPath o la vía OSM si está disponible. Nunca avanza más allá del último dato.</p>
+        <p id="nationalServiceInfo" class="national-hint" data-i18n="live.serviceInfo">El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.</p>
+        <p class="national-disclaimer" data-i18n="live.disclaimer"><b>No es el total de trenes.</b> Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.</p>
+        <div class="live-footer"><span id="nationalLiveUpdated" data-i18n="live.waiting">A la espera de datos</span><button type="button" id="nationalLiveRefresh" data-i18n="action.refresh">Actualizar ↻</button></div>
+      </section>
+
+      <section class="panel-section national-layers" aria-labelledby="national-layers-heading">
+        <div class="section-title"><h2 id="national-layers-heading" data-i18n="layers.heading">CAPAS DE INFRAESTRUCTURA</h2><span class="section-number">OSM</span></div>
+        <label class="national-layer"><input type="checkbox" data-national-layer="highspeed" checked><span class="national-swatch highspeed"></span><span><b data-i18n="layers.highspeed">Alta velocidad</b><small data-i18n="layers.highspeedHint">Etiquetada highspeed=yes</small></span><strong id="count-highspeed">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="rail" checked><span class="national-swatch rail"></span><span><b data-i18n="layers.rail">Ferrocarril convencional</b><small data-i18n="layers.railHint">Vías OSM railway=rail</small></span><strong id="count-rail">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="narrow" checked><span class="national-swatch narrow"></span><span><b data-i18n="layers.narrow">Vía estrecha</b><small data-i18n="layers.narrowHint">Red ferroviaria</small></span><strong id="count-narrow">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="urban" checked><span class="national-swatch urban"></span><span><b data-i18n="layers.urban">Metro y tranvía</b><small data-i18n="layers.urbanHint">También en Canarias</small></span><strong id="count-urban">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="service" checked><span class="national-swatch service"></span><span><b data-i18n="layers.service">Vías de servicio</b><small data-i18n="layers.serviceHint">Apartaderos y maniobras</small></span><strong id="count-service">—</strong></label>
+        <p class="national-hint" data-i18n="layers.hint">Cifras en fragmentos OSM, no en líneas comerciales. Toca una vía para consultar sus etiquetas.</p>
+      </section>
+
+      <details class="national-more" id="nationalMore">
+        <summary data-i18n="national.more">Más</summary>
 
       <section class="panel-section national-cancellations" aria-labelledby="cancel-heading">
         <div class="section-title"><h2 id="cancel-heading" data-i18n="cancel.heading">CANCELACIONES AV · RENFE</h2><span id="cancelBadge" class="live-badge offline" data-i18n="status.loading">CARGANDO</span></div>
@@ -1354,16 +1410,6 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
         <a class="ltv-incidents-link" href="https://www.adif.es/viajeros/estado-de-la-red" target="_blank" rel="noopener noreferrer" data-i18n="ltv.incidents">Consultar cortes y avisos actuales en Adif ↗</a>
       </section>
 
-      <section class="panel-section national-layers" aria-labelledby="national-layers-heading">
-        <div class="section-title"><h2 id="national-layers-heading" data-i18n="layers.heading">CAPAS DE INFRAESTRUCTURA</h2><span class="section-number">OSM</span></div>
-        <label class="national-layer"><input type="checkbox" data-national-layer="highspeed" checked><span class="national-swatch highspeed"></span><span><b data-i18n="layers.highspeed">Alta velocidad</b><small data-i18n="layers.highspeedHint">Etiquetada highspeed=yes</small></span><strong id="count-highspeed">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="rail" checked><span class="national-swatch rail"></span><span><b data-i18n="layers.rail">Ferrocarril convencional</b><small data-i18n="layers.railHint">Vías OSM railway=rail</small></span><strong id="count-rail">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="narrow" checked><span class="national-swatch narrow"></span><span><b data-i18n="layers.narrow">Vía estrecha</b><small data-i18n="layers.narrowHint">Red ferroviaria</small></span><strong id="count-narrow">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="urban" checked><span class="national-swatch urban"></span><span><b data-i18n="layers.urban">Metro y tranvía</b><small data-i18n="layers.urbanHint">También en Canarias</small></span><strong id="count-urban">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="service" checked><span class="national-swatch service"></span><span><b data-i18n="layers.service">Vías de servicio</b><small data-i18n="layers.serviceHint">Apartaderos y maniobras</small></span><strong id="count-service">—</strong></label>
-        <p class="national-hint" data-i18n="layers.hint">Cifras en fragmentos OSM, no en líneas comerciales. Toca una vía para consultar sus etiquetas.</p>
-      </section>
-
       <section class="panel-section national-infra" aria-labelledby="national-infra-heading">
         <div class="section-title"><h2 id="national-infra-heading" data-i18n="infra.heading">ELEMENTOS DE VÍA</h2><span class="section-number">OSM</span></div>
         <label class="national-layer"><input type="checkbox" id="nationalInfra-signal" checked><i class="infra-key signal"></i><span><b data-i18n="infra.signals">Señales ferroviarias</b><small data-i18n="infra.signalsHint">Sin estado en tiempo real</small></span><strong id="nationalInfraCount-signal">—</strong></label>
@@ -1376,29 +1422,10 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
         <p id="nationalOsmRefreshStatus" class="national-hint" aria-live="polite" data-i18n="infra.refreshHint">Vuelve a cargar las vías y los elementos OSM publicados, sin usar la caché del navegador. No consulta OpenStreetMap en directo.</p>
         <p class="infra-warning" data-i18n="infra.warning">La señalización es información estática e incompleta, no muestra aspectos actuales ni sirve para operar trenes.</p>
       </section>
-
-      <section class="panel-section national-live" aria-labelledby="national-live-heading">
-        <div class="section-title"><h2 id="national-live-heading"><span class="live-dot"></span> <span data-i18n="live.heading">TRENES OBSERVADOS</span></h2><span id="nationalLiveBadge" class="live-badge" data-i18n="status.checking">VERIFICANDO</span></div>
-        <div class="national-feed-card">
-          <div class="national-feed-title"><b data-i18n="live.av">Renfe AV / Larga / Media</b><strong id="nationalAVCount">—</strong></div>
-          <small id="nationalAVStatus" data-i18n="live.consulting">Consultando…</small>
-          <small id="nationalExpressCount" data-i18n="live.expressWait">Alta velocidad identificada: —</small>
-        </div>
-        <div class="national-feed-card">
-          <div class="national-feed-title"><b data-i18n="live.commuter">Renfe Cercanías</b><strong id="nationalCCCount">—</strong></div>
-          <small id="nationalCCStatus" data-i18n="live.consulting">Consultando…</small>
-        </div>
-        <label class="national-train-option"><input type="checkbox" id="nationalLongDistance" checked><span data-i18n="live.showLong">Mostrar AV / LD / MD de Renfe</span></label>
-        <label class="national-train-option"><input type="checkbox" id="nationalCommuter"><span data-i18n="live.showCommuter">Mostrar Cercanías de Renfe</span></label>
-        <label class="national-train-option"><input type="checkbox" id="nationalExpressOnly" disabled><span data-i18n="live.expressOnly">Solo alta velocidad / AVE / Avlo / Avant</span></label>
-        <label class="national-train-option motion-option"><input type="checkbox" id="nationalAnimate" checked><span data-i18n="live.animate">Animar entre observaciones</span></label>
-        <p id="nationalMotionStatus" class="motion-disclaimer" data-i18n="live.motion">Movimiento en línea recta estimado entre dos GPS recibidos; puede no seguir la vía y nunca avanza más allá del último dato.</p>
-        <p id="nationalServiceInfo" class="national-hint" data-i18n="live.serviceInfo">El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.</p>
-        <p class="national-disclaimer" data-i18n="live.disclaimer"><b>No es el total de trenes.</b> Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.</p>
-        <div class="live-footer"><span id="nationalLiveUpdated" data-i18n="live.waiting">A la espera de datos</span><button type="button" id="nationalLiveRefresh" data-i18n="action.refresh">Actualizar ↻</button></div>
-        <div class="live-sources"><span data-i18n="live.sources">Origen: Renfe y ADIF ·</span> <a href="https://data.renfe.com/dataset/posicion-vehiculos-av-ld-md" target="_blank" rel="noopener noreferrer">Renfe AV / LD / MD</a> · <a href="https://data.renfe.com/dataset/ubicacion-vehiculos" target="_blank" rel="noopener noreferrer">Cercanías</a> · <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer" data-i18n="live.radar">RadarDeTrenes, intermediario independiente</a></div>
-      </section>
+      <div class="live-sources"><span data-i18n="live.sources">Origen: Renfe y ADIF ·</span> <a href="https://data.renfe.com/dataset/posicion-vehiculos-av-ld-md" target="_blank" rel="noopener noreferrer">Renfe AV / LD / MD</a> · <a href="https://data.renfe.com/dataset/ubicacion-vehiculos" target="_blank" rel="noopener noreferrer">Cercanías</a> · <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer" data-i18n="live.radar">RadarDeTrenes, intermediario independiente</a></div>
+      <p class="independent-note" data-i18n="independent.note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
       <div class="sidebar-foot"><span class="foot-icon">i</span><span data-i18n="national.foot">La clasificación de vía depende de las etiquetas OSM y puede ser incompleta. No es un sistema operativo ferroviario.</span></div>
+      </details>
     </aside>
 
     <main class="map-panel national-map-panel">
@@ -1438,12 +1465,11 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
 
   <div class="app-layout view timetable-layout" id="timetableView" hidden>
     <aside class="sidebar timetable-sidebar" data-i18n-aria="timetable.sidebar" aria-label="Línea de tiempo de horarios">
-      <div class="side-intro timetable-intro">
-        <div class="eyebrow"><span class="index-tag" data-i18n="timetable.index">02 / ITINERARIOS</span><span class="mini-line"></span></div>
-        <h1><span data-i18n="timetable.heading1">Viajes en</span><br> <span data-i18n="timetable.heading2">el tiempo</span><span class="heading-dot">.</span></h1>
+      <details class="timetable-more-info" id="timetableMoreInfo">
+        <summary data-i18n="national.more">Más</summary>
         <p><span data-i18n="timetable.intro">Explora los itinerarios programados de las últimas 24 horas.</span> <b data-i18n="timetable.introStrong">No son posiciones GPS históricas ni confirman que el tren circulase.</b></p>
         <p class="independent-note" data-i18n="independent.note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
-      </div>
+      </details>
       <div class="timetable-tabs" role="tablist" data-i18n-aria="timetable.tabs" aria-label="Secciones de itinerarios">
         <button type="button" role="tab" id="timetableTabCurrent" data-timetable-tab="current" aria-selected="true" aria-controls="timetablePanelCurrent" data-i18n="timetable.tabCurrent">En curso</button>
         <button type="button" role="tab" id="timetableTabLine" data-timetable-tab="line" aria-selected="false" aria-controls="timetablePanelLine" data-i18n="timetable.tabLine">Línea</button>
@@ -1470,7 +1496,6 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
         <input id="timetableLineSearch" class="timetable-search" type="search" autocomplete="off" data-i18n-placeholder="line.searchPlaceholder" placeholder="Ej. C1, AVE o Santa Justa" disabled>
         <label class="field-label timetable-search-label" for="timetableLineSelect" data-i18n="line.select">LÍNEA</label>
         <select id="timetableLineSelect" class="timetable-search" disabled><option value="" data-i18n="line.loading">Cargando líneas…</option></select>
-        <button type="button" id="timetableLineFocus" class="timetable-focus-enter" disabled data-i18n="focus.enter">Modo foco</button>
         <label class="field-label timetable-search-label" for="timetableLineStation" data-i18n="line.station">ESTACIÓN DEL TABLÓN</label>
         <select id="timetableLineStation" class="timetable-search" disabled><option value="" data-i18n="line.choose">Elige una línea</option></select>
         <p id="timetableLineStatus" class="timetable-current-status" role="status" data-i18n="line.wait">Las líneas aparecen al cargar los horarios.</p>
@@ -1531,8 +1556,8 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
         </div>
       </div>
       <section class="timetable-detail" aria-labelledby="timetableJourneyHeading">
-        <div class="timetable-detail-heading"><div><span class="field-label" data-i18n="detail.label">DETALLE DEL ITINERARIO · ACTUALIZACIÓN AUTOMÁTICA</span><h3 id="timetableJourneyHeading" data-i18n="detail.select">Selecciona un viaje</h3><p id="timetableJourneyMeta" data-i18n="detail.meta">Se mostrarán las paradas y sus horas publicadas.</p></div><div class="timetable-detail-actions"><button type="button" id="timetableJourneyFocus" class="timetable-focus-enter" disabled data-i18n="focus.enter">Modo foco</button><button type="button" id="timetableBoardRefresh" class="timetable-board-button" disabled data-i18n-title="detail.refreshTitle" title="Consultar de nuevo los tablones y la posición del tren" data-i18n="detail.refresh">Actualizar ahora ↻</button></div></div>
-        <p class="timetable-detail-caution" data-i18n="detail.caution">Se consulta el viaje seleccionado cada ~45 s mientras esta vista está abierta. Se muestran la hora <b>programada</b> y, si hay coincidencia, la <b>estimada</b> o <b>real</b> del tablón actual. El avance de paradas solo usa la próxima estación o la posición publicadas; el horario solo no demuestra que el tren haya pasado. No se guarda histórico.</p>
+        <div class="timetable-detail-heading"><div><span class="field-label" data-i18n="detail.label">DETALLE DEL ITINERARIO · ACTUALIZACIÓN AUTOMÁTICA</span><h3 id="timetableJourneyHeading" data-i18n="detail.select">Selecciona un viaje</h3><p id="timetableJourneyMeta" data-i18n="detail.meta">Se mostrarán las paradas y sus horas publicadas.</p></div><div class="timetable-detail-actions"><button type="button" id="timetableBoardRefresh" class="timetable-board-button" disabled data-i18n-title="detail.refreshTitle" title="Consultar de nuevo los tablones y la posición del tren" data-i18n="detail.refresh">Actualizar ahora ↻</button></div></div>
+        <p class="timetable-detail-caution" data-i18n="detail.caution">Hora programada y, si hay coincidencia, estimada o real. El horario no demuestra que el tren haya pasado.</p>
         <p id="timetableBoardStatus" class="timetable-board-status" role="status" data-i18n="detail.boardWait">Selecciona un viaje para activar la consulta automática.</p>
         <div class="timetable-table-wrap"><table class="timetable-table"><thead><tr><th scope="col" data-i18n="detail.stop">PARADA</th><th scope="col" data-i18n="detail.arrival">LLEGADA</th><th scope="col" data-i18n="detail.departure">SALIDA</th></tr></thead><tbody id="timetableStops"><tr><td colspan="3" data-i18n="detail.selectList">Selecciona un viaje en la lista.</td></tr></tbody></table></div>
       </section>
@@ -1589,7 +1614,10 @@ const MESSAGES = {
     'national.index': '01 / RED NACIONAL',
     'national.heading1': 'España en',
     'national.heading2': 'movimiento',
-    'national.intro': 'Vías ferroviarias de OpenStreetMap y posiciones observadas de Renfe cuando son recientes.',
+    'national.intro': 'Mapa nacional. Datos recientes cuando la fuente los publica.',
+    'national.more': 'Más',
+    'national.layersOpen': 'Capas y trenes',
+    'national.layersClose': 'Cerrar capas',
     'independent.note': 'Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.',
     'cancel.heading': 'CANCELACIONES AV · RENFE',
     'status.loading': 'CARGANDO',
@@ -1660,7 +1688,7 @@ const MESSAGES = {
     'live.showCommuter': 'Mostrar Cercanías de Renfe',
     'live.expressOnly': 'Solo alta velocidad / AVE / Avlo / Avant',
     'live.animate': 'Animar entre observaciones',
-    'live.motion': 'Movimiento en línea recta estimado entre dos GPS recibidos; puede no seguir la vía y nunca avanza más allá del último dato.',
+    'live.motion': 'Movimiento estimado entre dos observaciones con hora individual, siguiendo trackPath o la vía OSM si está disponible. Nunca avanza más allá del último dato.',
     'live.serviceInfo': 'El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.',
     'live.disclaimer': 'No es el total de trenes. Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.',
     'live.waiting': 'A la espera de datos',
@@ -1782,7 +1810,7 @@ const MESSAGES = {
     'detail.meta': 'Se mostrarán las paradas y sus horas publicadas.',
     'detail.refreshTitle': 'Consultar de nuevo los tablones y la posición del tren',
     'detail.refresh': 'Actualizar ahora ↻',
-    'detail.caution': 'Se consulta el viaje seleccionado cada ~45 s mientras esta vista está abierta. Se muestran la hora programada y, si hay coincidencia, la estimada o real del tablón actual. El avance de paradas solo usa la próxima estación o la posición publicadas; el horario solo no demuestra que el tren haya pasado. No se guarda histórico.',
+    'detail.caution': 'Hora programada y, si hay coincidencia, estimada o real. El horario no demuestra que el tren haya pasado.',
     'detail.boardWait': 'Selecciona un viaje para activar la consulta automática.',
     'detail.stop': 'PARADA',
     'detail.arrival': 'LLEGADA',
@@ -1817,12 +1845,20 @@ const MESSAGES = {
     'popup.vehicle': 'Vehículo',
     'popup.feedTime': 'Hora del feed; sin hora GPS individual',
     'popup.lastGps': 'Última posición GPS',
+    'popup.fixGps': 'fixSource: gps · registro de posición de Renfe con su hora; no es una lectura GPS certificada',
+    'popup.fixFeed': 'fixSource: feed · solo se conoce la hora de generación del feed',
+    'popup.fixSynthetic': 'fixSource: synthetic · no es un parte del tren; no es GPS',
+    'popup.fixUnknown': 'fixSource: no publicado',
+    'popup.syntheticTime': 'Hora rellenada o sin parte del tren; no es GPS',
+    'popup.publishedTime': 'Hora publicada',
+    'popup.projected': 'Punto dibujado: proyección sobre la vía ({lat}, {lon}), no el punto publicado',
+    'popup.unsnapped': 'Encaje {state}: se deja el punto publicado',
     'popup.lastPoint': 'Último punto observado: {lat}, {lon}',
     'popup.route': 'Trayecto: {origin} → {destination}',
     'popup.trip': 'Viaje: {id}',
     'popup.radarType': 'Tipo de servicio según RadarDeTrenes; no indica el modelo ni la velocidad actual.',
     'popup.gtfsType': 'Tipo de servicio identificado mediante el GTFS estático de Renfe.',
-    'popup.motion': 'Movimiento entre GPS estimado en línea recta; no necesariamente sigue la vía ni es la posición exacta. Se detiene en el último punto recibido.',
+    'popup.motion': 'El movimiento estimado sigue trackPath o la vía OSM cuando existe. No es la posición exacta de ese instante y se detiene en el último punto recibido.',
     'popup.trainTitle': 'Renfe {service}: {label}',
     'popup.trainAlt': 'Tren Renfe {label}; movimiento estimado',
     'legend.collapsedShow': 'Leyenda',
@@ -1844,7 +1880,7 @@ const MESSAGES = {
     'live.byRadar': 'por RadarDeTrenes',
     'live.byGtfs': 'con GTFS de Renfe',
     'live.queried': 'Consulta {time} · máx. cada 30 s',
-    'live.suppressed': '{n} posición(es) con lecturas contradictorias ocultas. Movimiento estimado en línea recta, nunca más allá del último GPS.',
+    'live.suppressed': '{n} posición(es) con lecturas contradictorias ocultas. El movimiento estimado nunca avanza más allá del último punto recibido.',
     'live.fetchError': 'No se pudo consultar la API local ni RadarDeTrenes; revisa la conexión.',
     'osm.snapshotDate': 'Instantánea OSM · {date}',
     'osm.snapshotOld': 'Instantánea OSM · {date} · DATO ANTIGUO',
@@ -2125,6 +2161,8 @@ const MESSAGES = {
     'current.selectedAlt': 'Tren detectado seleccionado',
     'current.feedTime': ' · hora GPS individual no verificada',
     'current.vehicleTime': ' · posición con hora individual publicada',
+    'current.synthetic': ' · posición sintética, no es GPS',
+    'current.projected': ' · punto proyectado sobre la vía',
     'current.paused': 'Consulta pausada mientras esta vista o pestaña está oculta.',
     'current.loadingFleet': 'Consultando la flota actual de RadarDeTrenes…',
     'current.rate': 'SIN DATOS RECIENTES · el proveedor limita las consultas; se respetará su tiempo de espera.',
@@ -2148,6 +2186,11 @@ const MESSAGES = {
     'focus.gpsSnapped': 'Posición GPS publicada por RadarDeTrenes, proyectada sobre la {path}.',
     'focus.gpsOff': 'Posición GPS publicada por RadarDeTrenes. Queda fuera de la vía dibujada; no se desplaza el punto observado.',
     'focus.gps': 'Posición GPS publicada por RadarDeTrenes.',
+    'focus.radarSnapped': 'Punto snapped de RadarDeTrenes: proyección sobre la vía OSM, no el punto publicado.',
+    'focus.synthetic': 'Posición sintética publicada por RadarDeTrenes. No es un GPS ni un parte del tren.',
+    'focus.feed': 'Posición publicada por RadarDeTrenes con hora de feed, no GPS individual.',
+    'focus.feedSnapped': 'Posición de feed proyectada sobre la {path}. No es un GPS individual.',
+    'focus.feedOff': 'Posición de feed publicada por RadarDeTrenes. Queda fuera de la vía dibujada; no se desplaza el punto observado.',
     'focus.noPosition': 'Sin posición observada ni estimación de avance.',
     'focus.estBoard': 'Posición estimada según las horas del tablón actual, siguiendo la {path}. El tablón no es un GPS.',
     'focus.estPlan': 'Posición estimada según el horario publicado, siguiendo la {path}. El horario no demuestra que el tren haya pasado.',
@@ -2214,7 +2257,10 @@ const MESSAGES = {
     'national.index': '01 / NATIONAL NETWORK',
     'national.heading1': 'Spain in',
     'national.heading2': 'motion',
-    'national.intro': 'OpenStreetMap railway tracks and observed Renfe positions when they are recent.',
+    'national.intro': 'National map. Recent data when the source publishes it.',
+    'national.more': 'More',
+    'national.layersOpen': 'Layers and trains',
+    'national.layersClose': 'Close layers',
     'independent.note': 'Vía Lab is an independent, unofficial project with no affiliation to Renfe or Adif.',
     'cancel.heading': 'HS CANCELLATIONS · RENFE',
     'status.loading': 'LOADING',
@@ -2285,7 +2331,7 @@ const MESSAGES = {
     'live.showCommuter': 'Show Renfe Cercanías',
     'live.expressOnly': 'High speed only / AVE / Avlo / Avant',
     'live.animate': 'Animate between observations',
-    'live.motion': 'Straight-line motion estimated between two received GPS points; it may not follow the track and never advances beyond the last fix.',
+    'live.motion': 'Estimated motion between two observations with an individual time, following trackPath or the OSM track when available. It never advances beyond the last fix.',
     'live.serviceInfo': 'The HS feed also includes long- and medium-distance services; not every service can be identified.',
     'live.disclaimer': 'This is not the total number of trains. No data for Ouigo, iryo or other operators. Positions are not extrapolated and expired data are not shown as current.',
     'live.waiting': 'Waiting for data',
@@ -2407,7 +2453,7 @@ const MESSAGES = {
     'detail.meta': 'Stops and their published times will appear here.',
     'detail.refreshTitle': 'Check the boards and train position again',
     'detail.refresh': 'Refresh now ↻',
-    'detail.caution': 'The selected journey is checked about every 45 s while this view is open. The scheduled time is always shown and, when there is a match, the estimated or actual time from the current board. Stop progress uses only the published next station or position; the timetable alone does not prove that the train has passed. No history is stored.',
+    'detail.caution': 'Scheduled time and, when matched, estimated or actual. The timetable does not prove that the train ran.',
     'detail.boardWait': 'Select a journey to start the automatic check.',
     'detail.stop': 'STOP',
     'detail.arrival': 'ARRIVAL',
@@ -2442,12 +2488,20 @@ const MESSAGES = {
     'popup.vehicle': 'Vehicle',
     'popup.feedTime': 'Feed time; no individual GPS time',
     'popup.lastGps': 'Last GPS position',
+    'popup.fixGps': 'fixSource: gps · Renfe position record with its time; not a certified GPS reading',
+    'popup.fixFeed': 'fixSource: feed · only the feed generation time is known',
+    'popup.fixSynthetic': 'fixSource: synthetic · not a train report; not GPS',
+    'popup.fixUnknown': 'fixSource: not published',
+    'popup.syntheticTime': 'Filled-in time or no train report; not GPS',
+    'popup.publishedTime': 'Published time',
+    'popup.projected': 'Drawn point: projection onto the track ({lat}, {lon}), not the published point',
+    'popup.unsnapped': 'Snap {state}: the published point is kept',
     'popup.lastPoint': 'Last observed point: {lat}, {lon}',
     'popup.route': 'Route: {origin} → {destination}',
     'popup.trip': 'Trip: {id}',
     'popup.radarType': 'Service type according to RadarDeTrenes; it does not indicate the model or current speed.',
     'popup.gtfsType': 'Service type identified from Renfe static GTFS.',
-    'popup.motion': 'Motion between GPS points is estimated in a straight line; it does not necessarily follow the track and is not the exact position. It stops at the last received point.',
+    'popup.motion': 'Estimated motion follows trackPath or the OSM track when one is available. It is not the exact position for that instant and stops at the last received point.',
     'popup.trainTitle': 'Renfe {service}: {label}',
     'popup.trainAlt': 'Renfe train {label}; estimated motion',
     'legend.collapsedShow': 'Legend',
@@ -2469,7 +2523,7 @@ const MESSAGES = {
     'live.byRadar': 'by RadarDeTrenes',
     'live.byGtfs': 'with Renfe GTFS',
     'live.queried': 'Checked {time} · max every 30 s',
-    'live.suppressed': '{n} position(s) with conflicting readings hidden. Estimated straight-line motion, never beyond the last GPS.',
+    'live.suppressed': '{n} position(s) with conflicting readings hidden. Estimated motion never advances beyond the last received point.',
     'live.fetchError': 'Could not query the local API or RadarDeTrenes; check the connection.',
     'osm.snapshotDate': 'OSM snapshot · {date}',
     'osm.snapshotOld': 'OSM snapshot · {date} · STALE DATA',
@@ -2750,6 +2804,8 @@ const MESSAGES = {
     'current.selectedAlt': 'Selected detected train',
     'current.feedTime': ' · individual GPS time not verified',
     'current.vehicleTime': ' · position with published individual time',
+    'current.synthetic': ' · synthetic position, not GPS',
+    'current.projected': ' · point projected onto the track',
     'current.paused': 'Query paused while this view or tab is hidden.',
     'current.loadingFleet': 'Checking the current RadarDeTrenes fleet…',
     'current.rate': 'NO RECENT DATA · the provider is limiting queries; its wait time will be respected.',
@@ -2773,6 +2829,11 @@ const MESSAGES = {
     'focus.gpsSnapped': 'GPS position published by RadarDeTrenes, projected onto the {path}.',
     'focus.gpsOff': 'GPS position published by RadarDeTrenes. It lies off the drawn track; the observed point is not moved.',
     'focus.gps': 'GPS position published by RadarDeTrenes.',
+    'focus.radarSnapped': 'RadarDeTrenes snapped point: a projection onto the OSM track, not the published point.',
+    'focus.synthetic': 'Synthetic position published by RadarDeTrenes. It is not GPS and not a train report.',
+    'focus.feed': 'Position published by RadarDeTrenes with a feed time, not an individual GPS time.',
+    'focus.feedSnapped': 'Feed position projected onto the {path}. It is not an individual GPS fix.',
+    'focus.feedOff': 'Feed position published by RadarDeTrenes. It lies off the drawn track; the observed point is not moved.',
     'focus.noPosition': 'No observed position or progress estimate.',
     'focus.estBoard': 'Position estimated from the current board times, following the {path}. The board is not a GPS.',
     'focus.estPlan': 'Position estimated from the published timetable, following the {path}. The timetable does not prove that the train has passed.',
@@ -3174,10 +3235,270 @@ function summarizeLive(payload, now = payload?.generated_at) {
   };
 }
 
+// --- live-placement.js ---
+// Use RadarDeTrenes fields the map previously ignored. The published
+// latitude/longitude stay the observation. A snapped point is a projection
+// onto OSM track, drawn only when snapState is snapped.
+
+const SHORT_SNAP_METERS = 50;
+const TRACK_PATH_MATCH_METERS = 80;
+const OSM_JOIN_METERS = 80;
+
+function placementDistanceMeters(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180;
+  const p1 = lat1 * rad, p2 = lat2 * rad;
+  const dp = (lat2 - lat1) * rad, dl = (lon2 - lon1) * rad;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function radarFixSource(value) {
+  return value === 'gps' || value === 'feed' || value === 'synthetic' ? value : null;
+}
+
+function radarSnapState(value) {
+  return value === 'snapped' || value === 'unsnapped' || value === 'ambiguous' ? value : null;
+}
+
+/** Snapped drawing is allowed only for a real snap, never for a synthetic fix. */
+function canDrawRadarSnap(vehicle) {
+  return vehicle?.snap_state === 'snapped'
+    && vehicle.fix_source !== 'synthetic'
+    && Number.isFinite(vehicle.snapped_latitude)
+    && Number.isFinite(vehicle.snapped_longitude);
+}
+
+function publishedPosition(vehicle) {
+  if (!vehicle || !Number.isFinite(vehicle.latitude) || !Number.isFinite(vehicle.longitude)) return null;
+  return { latitude: vehicle.latitude, longitude: vehicle.longitude };
+}
+
+function displayPosition(vehicle) {
+  if (canDrawRadarSnap(vehicle)) {
+    return { latitude: vehicle.snapped_latitude, longitude: vehicle.snapped_longitude, projected: true };
+  }
+  const published = publishedPosition(vehicle);
+  return published ? { ...published, projected: false } : null;
+}
+
+function isGpsObservation(vehicle) {
+  if (vehicle?.fix_source === 'gps') return true;
+  if (vehicle?.fix_source === 'synthetic' || vehicle?.fix_source === 'feed') return false;
+  return vehicle?.time_basis === 'vehicle';
+}
+
+/** Decode Radar trackPath: hundred-thousandths of a degree, newest first, back from the snapped point. */
+function decodeRadarTrackPath(lat, lon, trackPath) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Array.isArray(trackPath) || trackPath.length < 2 || trackPath.length % 2) return null;
+  if (trackPath.length > 800) return null;
+  const points = [[lat, lon]];
+  let nextLat = lat, nextLon = lon;
+  for (let i = 0; i < trackPath.length; i += 2) {
+    const dLat = trackPath[i], dLon = trackPath[i + 1];
+    if (!Number.isInteger(dLat) || !Number.isInteger(dLon) || Math.abs(dLat) > 200000 || Math.abs(dLon) > 200000) return null;
+    nextLat += dLat / 1e5;
+    nextLon += dLon / 1e5;
+    if (nextLat < -90 || nextLat > 90 || nextLon < -180 || nextLon > 180) return null;
+    points.push([nextLat, nextLon]);
+  }
+  return points.reverse();
+}
+
+function polylineLengthMeters(points) {
+  let total = 0;
+  for (let i = 1; i < (points?.length || 0); i++) {
+    total += placementDistanceMeters(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
+  }
+  return total;
+}
+
+function projectOnSegment(lat, lon, a, b) {
+  const lat0 = (lat + a[0] + b[0]) / 3;
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  const px = lon * kx, py = lat * ky;
+  const x1 = a[1] * kx, y1 = a[0] * ky, x2 = b[1] * kx, y2 = b[0] * ky;
+  const dx = x2 - x1, dy = y2 - y1, length = dx * dx + dy * dy;
+  const t = length ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / length)) : 0;
+  const point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  return { t, point, distance: placementDistanceMeters(lat, lon, point[0], point[1]) };
+}
+
+function nearestPointOnPolyline(points, lat, lon) {
+  if (!Array.isArray(points) || !points.length || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return { point: null, distance: Infinity, along: 0, index: 0, t: 0 };
+  }
+  if (points.length === 1) {
+    return { point: points[0], distance: placementDistanceMeters(lat, lon, points[0][0], points[0][1]), along: 0, index: 0, t: 0 };
+  }
+  let best = { point: points[0], distance: Infinity, along: 0, index: 0, t: 0 };
+  let travelled = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const projected = projectOnSegment(lat, lon, a, b);
+    const segment = placementDistanceMeters(a[0], a[1], b[0], b[1]);
+    if (projected.distance < best.distance) {
+      best = { point: projected.point, distance: projected.distance, along: travelled + projected.t * segment, index: i - 1, t: projected.t };
+    }
+    travelled += segment;
+  }
+  return best;
+}
+
+function pointAtAlong(points, along) {
+  if (!Array.isArray(points) || !points.length) return null;
+  if (points.length === 1 || along <= 0) return points[0];
+  let remaining = along;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const segment = placementDistanceMeters(a[0], a[1], b[0], b[1]);
+    if (remaining <= segment || i === points.length - 1) {
+      const t = segment ? Math.max(0, Math.min(1, remaining / segment)) : 0;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    remaining -= segment;
+  }
+  return points.at(-1);
+}
+
+function sliceAlong(points, fromAlong, toAlong) {
+  if (!Array.isArray(points) || points.length < 2) return null;
+  const start = Math.min(fromAlong, toAlong), end = Math.max(fromAlong, toAlong);
+  const sliced = [];
+  const first = pointAtAlong(points, start);
+  if (first) sliced.push(first);
+  let travelled = 0;
+  for (let i = 1; i < points.length; i++) {
+    const segment = placementDistanceMeters(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
+    const next = travelled + segment;
+    if (next > start && travelled < end) sliced.push(points[i]);
+    travelled = next;
+  }
+  const last = pointAtAlong(points, end);
+  if (last && (sliced.length === 0 || sliced.at(-1)[0] !== last[0] || sliced.at(-1)[1] !== last[1])) sliced.push(last);
+  if (fromAlong > toAlong) sliced.reverse();
+  return sliced.length > 1 ? sliced : null;
+}
+
+function pathFitsEndpoints(points, from, to, maxMeters) {
+  if (!points || points.length < 2 || !from || !to) return null;
+  const start = nearestPointOnPolyline(points, from.latitude, from.longitude);
+  const end = nearestPointOnPolyline(points, to.latitude, to.longitude);
+  if (start.distance > maxMeters || end.distance > maxMeters) return null;
+  if (Math.abs(end.along - start.along) < 1) return null;
+  return sliceAlong(points, start.along, end.along);
+}
+
+function featurePoints(feature) {
+  return Array.isArray(feature?.[6]) && feature[6].length > 1 ? feature[6] : null;
+}
+
+function featureNear(points, from, to, maxMeters) {
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (const point of points) {
+    if (!Array.isArray(point) || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) continue;
+    if (point[0] < minLat) minLat = point[0];
+    if (point[0] > maxLat) maxLat = point[0];
+    if (point[1] < minLon) minLon = point[1];
+    if (point[1] > maxLon) maxLon = point[1];
+  }
+  if (!Number.isFinite(minLat)) return false;
+  const padLat = maxMeters / 110540;
+  const padLon = maxMeters / (111320 * Math.max(0.2, Math.cos(((from.latitude + to.latitude) / 2) * Math.PI / 180)));
+  const near = (lat, lon) => lat >= minLat - padLat && lat <= maxLat + padLat && lon >= minLon - padLon && lon <= maxLon + padLon;
+  return near(from.latitude, from.longitude) && near(to.latitude, to.longitude);
+}
+
+function osmFollowPath(features, from, to, maxMeters) {
+  if (!Array.isArray(features) || !from || !to) return null;
+  let best = null;
+  for (const feature of features) {
+    const group = feature?.[1];
+    if (group !== 'highspeed' && group !== 'rail' && group !== 'narrow') continue;
+    const points = featurePoints(feature);
+    if (!points || !featureNear(points, from, to, maxMeters)) continue;
+    const start = nearestPointOnPolyline(points, from.latitude, from.longitude);
+    if (start.distance > maxMeters) continue;
+    const end = nearestPointOnPolyline(points, to.latitude, to.longitude);
+    if (end.distance > maxMeters) continue;
+    const sliced = sliceAlong(points, start.along, end.along);
+    if (!sliced) continue;
+    const score = start.distance + end.distance;
+    if (!best || score < best.score) best = { score, path: sliced };
+  }
+  if (best) return best.path;
+  // Adjacent OSM fragments: join only when both ends stay on track and the gap is short.
+  let fromBest = null, toBest = null;
+  for (const feature of features) {
+    const group = feature?.[1];
+    if (group !== 'highspeed' && group !== 'rail' && group !== 'narrow') continue;
+    const points = featurePoints(feature);
+    if (!points || !featureNear(points, from, to, maxMeters)) continue;
+    const start = nearestPointOnPolyline(points, from.latitude, from.longitude);
+    const end = nearestPointOnPolyline(points, to.latitude, to.longitude);
+    if (start.distance <= maxMeters && (!fromBest || start.distance < fromBest.distance)) fromBest = { points, ...start };
+    if (end.distance <= maxMeters && (!toBest || end.distance < toBest.distance)) toBest = { points, ...end };
+  }
+  if (!fromBest || !toBest || fromBest.points === toBest.points) return null;
+  const fromEnd = fromBest.along <= polylineLengthMeters(fromBest.points) / 2 ? fromBest.points[0] : fromBest.points.at(-1);
+  const toEnd = toBest.along <= polylineLengthMeters(toBest.points) / 2 ? toBest.points[0] : toBest.points.at(-1);
+  if (placementDistanceMeters(fromEnd[0], fromEnd[1], toEnd[0], toEnd[1]) > OSM_JOIN_METERS) return null;
+  const first = sliceAlong(fromBest.points, fromBest.along, fromEnd === fromBest.points[0] ? 0 : polylineLengthMeters(fromBest.points));
+  const second = sliceAlong(toBest.points, toEnd === toBest.points[0] ? 0 : polylineLengthMeters(toBest.points), toBest.along);
+  if (!first || !second) return null;
+  return first.concat(second.slice(1));
+}
+
+/** Prefer Radar trackPath, then the OSM extract. Never invent a path. */
+function motionTrackPath(previous, next, osmFeatures) {
+  const from = displayPosition(previous), to = displayPosition(next);
+  if (!from || !to) return null;
+  if (canDrawRadarSnap(next) && Array.isArray(next.track_path)) {
+    const decoded = decodeRadarTrackPath(next.snapped_latitude, next.snapped_longitude, next.track_path);
+    const fitted = pathFitsEndpoints(decoded, from, to, TRACK_PATH_MATCH_METERS);
+    if (fitted) return fitted;
+  }
+  return osmFollowPath(osmFeatures, from, to, SHORT_SNAP_METERS);
+}
+
+function sampleTrackPath(path, fraction) {
+  if (!Array.isArray(path) || path.length < 2) return null;
+  const clamped = Math.min(1, Math.max(0, fraction));
+  const point = pointAtAlong(path, polylineLengthMeters(path) * clamped);
+  return point ? { latitude: point[0], longitude: point[1] } : null;
+}
+
+function parseRadarPlacement(row, type) {
+  const fix_source = radarFixSource(row?.fixSource);
+  let snap_state = radarSnapState(row?.snapState);
+  let snapped_latitude = null, snapped_longitude = null, bearing = null;
+  const snapped = row?.snapped;
+  if (snap_state === 'snapped' && snapped && Number.isFinite(snapped.lat) && Number.isFinite(snapped.lon)
+      && snapped.lat >= -90 && snapped.lat <= 90 && snapped.lon >= -180 && snapped.lon <= 180) {
+    snapped_latitude = snapped.lat;
+    snapped_longitude = snapped.lon;
+    if (Number.isFinite(snapped.bearing)) bearing = snapped.bearing;
+  } else if (snap_state === 'snapped') {
+    snap_state = 'unsnapped';
+  }
+  const track_path = Array.isArray(row?.trackPath) && row.trackPath.length <= 800 && row.trackPath.every(Number.isInteger)
+    ? row.trackPath.slice() : null;
+  const track_tail_m = Number.isInteger(row?.trackTailM) && row.trackTailM >= 0 && row.trackTailM <= 20000 ? row.trackTailM : null;
+  const speed_kmh = Number.isFinite(row?.speedKmh) && row.speedKmh >= 0 && row.speedKmh <= 450 ? row.speedKmh : null;
+  let time_basis = type === 'commuter' ? 'feed' : 'vehicle';
+  if (fix_source === 'gps') time_basis = 'vehicle';
+  else if (fix_source === 'feed') time_basis = 'feed';
+  else if (fix_source === 'synthetic') time_basis = 'synthetic';
+  return {
+    fix_source, snap_state, snapped_latitude, snapped_longitude, bearing,
+    track_path, track_tail_m, speed_kmh, time_basis,
+  };
+}
+
 // --- live-source.js ---
 // A static host such as GitHub Pages cannot run servidor.py. Prefer our
 // same-origin API when present, otherwise consume the attributed public
 // RadarDeTrenes API directly in the browser (never a generic CORS proxy).
+
 
 
 const RADAR_BROWSER_URL='https://radardetrenes.com/api/v1/fleet?type=all';
@@ -3219,13 +3540,18 @@ function parseRadarBrowserFleet(payload) {
     const latitude=row.latitude,longitude=row.longitude;
     if(!identifier || !label || !timestamp || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude< -90 || latitude>90 || longitude< -180 || longitude>180) {invalid[type]++;continue;}
     const trip=radarBrowserText(row.tripId,100);
+    const placement=parseRadarPlacement(row,type);
+    const fixTime=Number.isFinite(row.fixTime) && row.fixTime>0 ? row.fixTime/1000 : null;
+    const observed=placement.fix_source==='gps' && fixTime ? fixTime : timestamp;
     // Radar's raw identifier is not guaranteed to be globally unique across
     // service types. Keep identities distinct before maps, matching or UI use.
-    const entry={id:`radar:${type}:${identifier}`,label,trip_id:trip,trip_ids:trip?[trip]:[],latitude,longitude,observed_at:timestamp,
-      // The independent commuter feed currently appears to stamp positions at
-      // aggregation time. Until an individual GPS time can be verified, do not
-      // animate its points or present that time as an exact GPS measurement.
-      time_basis:type==='commuter'?'feed':'vehicle',speed_mps:null,bearing:null,
+    const entry={id:`radar:${type}:${identifier}`,label,trip_id:trip,trip_ids:trip?[trip]:[],latitude,longitude,observed_at:observed,
+      // time_basis follows fixSource: gps keeps an individual time, feed has
+      // only the aggregation time, synthetic is not a train report.
+      time_basis:placement.time_basis,speed_mps:placement.speed_kmh===null?null:placement.speed_kmh/3.6,
+      bearing:placement.bearing,fix_source:placement.fix_source,snap_state:placement.snap_state,
+      snapped_latitude:placement.snapped_latitude,snapped_longitude:placement.snapped_longitude,
+      track_path:placement.track_path,track_tail_m:placement.track_tail_m,speed_kmh:placement.speed_kmh,
       service_name:radarBrowserText(row.productName,100)||null,product_category:radarBrowserText(row.productCategory,30),
       origin:radarBrowserText(row.originName),destination:radarBrowserText(row.destinationName),
       origin_code:radarBrowserText(row.originCode,30),destination_code:radarBrowserText(row.destinationCode,30),
@@ -3247,6 +3573,10 @@ function parseRadarBrowserFleet(payload) {
       if(entry.next_station!==previous.next_station)previous.next_station='';
       if(entry.delay_minutes!==previous.delay_minutes)previous.delay_minutes=null;
       previous.reported_stale ||= entry.reported_stale;
+      if(entry.fix_source!==previous.fix_source)previous.fix_source=null;
+      if(entry.snap_state!==previous.snap_state || entry.snapped_latitude!==previous.snapped_latitude || entry.snapped_longitude!==previous.snapped_longitude) {
+        previous.snap_state=null;previous.snapped_latitude=null;previous.snapped_longitude=null;previous.track_path=null;
+      }
     }
   }
   const valid=[],ambiguous=[];
@@ -3356,6 +3686,7 @@ function fetchRadarPositions(scope,options={}) {return sharedLiveSource.get(scop
 // The straight interpolation is a visual estimate, not a railway route or
 // an extrapolation. When a source expires the caller removes its markers.
 
+
 /** Static SVG markup; no text from the data source is inserted as HTML. */
 function liveIconKind(vehicle) {
   return vehicle.source==='cercanias' ? 'C' : isExpressService(vehicle.service_name) ? 'AV' : 'R';
@@ -3377,7 +3708,10 @@ const MOTION_NOISE_METERS=120;
 function liveMotionKey(vehicle) {
   return JSON.stringify([vehicle.source,vehicle.source_provider || 'renfe-gtfs',vehicle.id]);
 }
-function samePosition(a,b) {return a.latitude===b.latitude && a.longitude===b.longitude;}
+function samePosition(a,b) {
+  const pa=displayPosition(a), pb=displayPosition(b);
+  return Boolean(pa && pb && pa.latitude===pb.latitude && pa.longitude===pb.longitude);
+}
 function sameTrip(a,b) {
   if (a.trip_id && b.trip_id && a.trip_id!==b.trip_id) return false;
   if (a.origin_code && b.origin_code && a.origin_code!==b.origin_code) return false;
@@ -3391,27 +3725,34 @@ function motionDistanceMeters(a,b) {
   return 6371000*2*Math.asin(Math.min(1,Math.sqrt(h)));
 }
 /** Returns a segment only when both fixes and a plausible interval are known. */
-function makeMotionSegment(previous,next,start,monotonicNow) {
-  if (!previous || !next || previous.time_basis!=='vehicle' || next.time_basis!=='vehicle' || !sameTrip(previous,next)) return null;
+function makeMotionSegment(previous,next,start,monotonicNow,osmFeatures) {
+  if (!previous || !next || !isGpsObservation(previous) || !isGpsObservation(next) || !sameTrip(previous,next)) return null;
   const seconds=next.observed_at-previous.observed_at;
   if (!Number.isFinite(seconds) || seconds<=0 || seconds>MOTION_MAX_GAP_SECONDS || samePosition(previous,next)) return null;
   if (!Number.isFinite(start?.latitude) || !Number.isFinite(start?.longitude) || !Number.isFinite(monotonicNow)) return null;
-  const distance=motionDistanceMeters(previous,next), visibleDistance=motionDistanceMeters(start,next);
+  const from=displayPosition(previous), to=displayPosition(next);
+  if (!from || !to) return null;
+  const distance=motionDistanceMeters(from,to), visibleDistance=motionDistanceMeters(start,to);
   const limit=MOTION_NOISE_METERS+MOTION_MAX_SPEED_MPS*seconds;
   if (!Number.isFinite(distance) || !Number.isFinite(visibleDistance) || distance>limit || visibleDistance>limit) return null;
-  return {from:{latitude:start.latitude,longitude:start.longitude},to:{latitude:next.latitude,longitude:next.longitude},
-          startedAt:monotonicNow,duration:Math.max(1000,Math.min(MOTION_MAX_DURATION_MS,seconds*1000))};
+  const path=motionTrackPath(previous,next,osmFeatures);
+  return {from:{latitude:start.latitude,longitude:start.longitude},to:{latitude:to.latitude,longitude:to.longitude},
+          path,startedAt:monotonicNow,duration:Math.max(1000,Math.min(MOTION_MAX_DURATION_MS,seconds*1000))};
 }
-/** Linear geographic estimate, clamped to already received endpoints. */
+/** Track estimate when a path exists; otherwise a linear estimate. Never past the last fix. */
 function sampleMotion(segment,monotonicNow) {
   const fraction=Math.min(1,Math.max(0,(monotonicNow-segment.startedAt)/segment.duration));
+  if (segment.path) {
+    const point=sampleTrackPath(segment.path,fraction);
+    if (point) return {...point,fraction,estimated:fraction<1};
+  }
   return {latitude:segment.from.latitude+(segment.to.latitude-segment.from.latitude)*fraction,
           longitude:segment.from.longitude+(segment.to.longitude-segment.from.longitude)*fraction,
           fraction,estimated:fraction<1};
 }
 
 /** Stable Leaflet markers; no new/fake trains and no extrapolation past a fix. */
-function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible,isEnabled}) {
+function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible,isEnabled,osmFeatures}) {
   const entries=new Map();let request=null;
   const enabled=()=>Boolean(isEnabled());
   const visible=()=>!document.hidden && Boolean(isVisible());
@@ -3446,7 +3787,7 @@ function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible,isEnab
   function setEnabled(value) {
     if (!value) {
       if(request!==null){cancelAnimationFrame(request);request=null;}
-      for(const entry of entries.values()) {entry.segment=null;if(!entry.conflicted)put(entry,entry.last,false);}
+      for(const entry of entries.values()) {entry.segment=null;if(!entry.conflicted)put(entry,displayPosition(entry.last)||entry.last,false);}
     } else resume();
   }
   function update(vehicles) {
@@ -3457,7 +3798,7 @@ function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible,isEnab
       seen.add(key);let entry=entries.get(key);
       if (!entry) {
         const marker=createMarker(vehicle);entry={marker,last:vehicle,segment:null,conflicted:false};entries.set(key,entry);
-        marker.addTo(layer);setState(entry,false);continue;
+        marker.addTo(layer);put(entry,displayPosition(vehicle)||vehicle,false);continue;
       }
       const prior=entry.last;
       const previousTime=Number(prior.observed_at),nextTime=Number(vehicle.observed_at);
@@ -3470,10 +3811,12 @@ function createLiveMotionLayer({layer,createMarker,updateMarker,isVisible,isEnab
       if (nextTime>previousTime) {
         const p=entry.segment ? sampleMotion(entry.segment,now) : entry.marker.getLatLng();
         const start={latitude:p.latitude ?? p.lat,longitude:p.longitude ?? p.lng};
-        const segment=enabled() && !entry.conflicted ? makeMotionSegment(prior,vehicle,start,now) : null;
+        const features=typeof osmFeatures==='function' ? osmFeatures() : osmFeatures;
+        const segment=enabled() && !entry.conflicted ? makeMotionSegment(prior,vehicle,start,now,features) : null;
         entry.last=vehicle;entry.conflicted=false;entry.segment=segment;
         if (!layer.hasLayer(entry.marker))entry.marker.addTo(layer);
-        if(segment)put(entry,start,true);else put(entry,vehicle,false);
+        const shown=displayPosition(vehicle) || vehicle;
+        if(segment)put(entry,start,true);else put(entry,shown,false);
       } else if (!entry.conflicted) {
         // Same fix; retain the segment (and do not restart the animation).
         entry.last=vehicle;
@@ -4422,6 +4765,7 @@ function bindPopupOverlayGuard(map) {
 
 
 
+
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
   service:{color:'#a8b9ac',weight:1.05,opacity:.58,pane:'nat-service'},
@@ -4545,15 +4889,27 @@ function nationalTrackPopup(feature) {
   const tags={railway:feature[5],name:feature[2],ref:feature[3],maxspeed:feature[4],...(feature[7] || {})};
   return infrastructureTrackPopup({id:feature[0],tags,name:feature[2],groupLabel:groups[feature[1]] || t('track.osm')});
 }
+function nationalFixSourceLabel(vehicle) {
+  if (vehicle.fix_source==='gps') return t('popup.fixGps');
+  if (vehicle.fix_source==='feed') return t('popup.fixFeed');
+  if (vehicle.fix_source==='synthetic') return t('popup.fixSynthetic');
+  return t('popup.fixUnknown');
+}
 function nationalLivePopup(vehicle) {
   const popup=document.createElement('div'); popup.className='national-popup';
   const source=vehicle.source_provider==='radar' ? t('popup.radar') :
     vehicle.source==='cercanias' ? t('popup.commuter') : t('popup.long');
   popup.append(nationalTextElement('small',source));
   popup.append(nationalTextElement('strong',`${vehicle.service_name ? vehicle.service_name+' · ' : ''}${vehicle.label || vehicle.id || t('popup.vehicle')}`));
-  const basis=vehicle.time_basis==='feed' ? t('popup.feedTime') : t('popup.lastGps');
+  popup.append(nationalTextElement('p',nationalFixSourceLabel(vehicle)));
+  const basis=vehicle.fix_source==='synthetic' || vehicle.time_basis==='synthetic' ? t('popup.syntheticTime')
+    : vehicle.time_basis==='feed' || vehicle.fix_source==='feed' ? t('popup.feedTime')
+    : isGpsObservation(vehicle) ? t('popup.lastGps') : t('popup.publishedTime');
   popup.append(nationalTextElement('p',`${basis}: ${nationalDisplayTime(vehicle.observed_at)}`));
   popup.append(nationalTextElement('p',t('popup.lastPoint',{lat:vehicle.latitude.toFixed(5),lon:vehicle.longitude.toFixed(5)})));
+  const shown=displayPosition(vehicle);
+  if (shown?.projected) popup.append(nationalTextElement('p',t('popup.projected',{lat:shown.latitude.toFixed(5),lon:shown.longitude.toFixed(5)})));
+  if (vehicle.snap_state && vehicle.snap_state!=='snapped') popup.append(nationalTextElement('p',t('popup.unsnapped',{state:vehicle.snap_state})));
   if (vehicle.origin || vehicle.destination) popup.append(nationalTextElement('p',t('popup.route',{origin:vehicle.origin || '—',destination:vehicle.destination || '—'})));
   if (vehicle.trip_id) popup.append(nationalTextElement('p',t('popup.trip',{id:vehicle.trip_id})));
   if (vehicle.service_name) popup.append(nationalTextElement('p',vehicle.source_provider==='radar' ? t('popup.radarType') : t('popup.gtfsType')));
@@ -4562,7 +4918,8 @@ function nationalLivePopup(vehicle) {
 }
 function nationalVehicleMarker(vehicle) {
   const commuter=vehicle.source==='cercanias';
-  const marker=L.marker([vehicle.latitude,vehicle.longitude],{
+  const shown=displayPosition(vehicle) || vehicle;
+  const marker=L.marker([shown.latitude,shown.longitude],{
     icon:createLiveTrainIcon(vehicle,'national'),zIndexOffset:2000,
     title:t('popup.trainTitle',{service:vehicle.service_name || (commuter ? 'Cercanías' : 'AV / LD / MD'),label:vehicle.label || vehicle.id}),
     alt:t('popup.trainAlt',{label:vehicle.label || vehicle.id}),
@@ -4592,10 +4949,12 @@ async function initializeNationalMap(setupBasemap) {
   const selectedRenderer=L.svg({pane:'nat-selected',padding:.5});
   const stationLayer=L.layerGroup().addTo(map),liveLayer=L.layerGroup().addTo(map),trainClusterLayer=L.layerGroup().addTo(map);
   let selectedTrack=null, selectedTrackFeature=null;
+  let dataset=null, featureIndex=null, livePayload=null, liveReceivedAt=0, liveBusy=false, lastLiveKey='';
+  let lastRequestAt=0,liveTimer=null;
   const nationalAnimate=nationalEl('nationalAnimate');
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)nationalAnimate.checked=false;
   const nationalMotion=createLiveMotionLayer({layer:liveLayer,createMarker:nationalVehicleMarker,updateMarker:updateNationalLiveMarker,
-    isVisible:()=>!nationalEl('nationalView').hidden,isEnabled:()=>nationalAnimate.checked});
+    isVisible:()=>!nationalEl('nationalView').hidden,isEnabled:()=>nationalAnimate.checked,osmFeatures:()=>dataset?.features});
   nationalAnimate.addEventListener('change',()=>nationalMotion.setEnabled(nationalAnimate.checked));
   const limitations=initializeLimitations(map);
   const cancellations=initializeCancellations(map);
@@ -4650,8 +5009,6 @@ async function initializeNationalMap(setupBasemap) {
   window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
     if (selectedTrackFeature) showSelectedTrack(selectedTrackFeature);
   });
-  let dataset=null, featureIndex=null, livePayload=null, liveReceivedAt=0, liveBusy=false, lastLiveKey='';
-  let lastRequestAt=0,liveTimer=null;
   const isVisible=key=>Boolean(nationalEl(`nationalLayer-${key}`)?.checked);
   const setRegion=key=>{
     const region=NATIONAL_REGIONS[key]; if (!region) return;
@@ -4812,7 +5169,7 @@ async function initializeNationalMap(setupBasemap) {
     updateSourceStatus();
     const options={longDistance:nationalEl('nationalLongDistance').checked,commuter:nationalEl('nationalCommuter').checked,expressOnly:nationalEl('nationalExpressOnly').checked};
     const selected=selectNationalVehicles(summary,options);
-    const key=JSON.stringify(selected.map(v=>[v.source,v.source_provider,v.id,v.label,v.latitude,v.longitude,v.observed_at,v.time_basis,v.service_name,v.trip_id,v.origin,v.destination,v.origin_code,v.destination_code]));
+    const key=JSON.stringify(selected.map(v=>[v.source,v.source_provider,v.id,v.label,v.latitude,v.longitude,v.observed_at,v.time_basis,v.fix_source,v.snap_state,v.snapped_latitude,v.snapped_longitude,v.service_name,v.trip_id,v.origin,v.destination,v.origin_code,v.destination_code]));
     if (key!==lastLiveKey) {
       const state=nationalMotion.update(selected);
       nationalEl('nationalMotionStatus').textContent=state.suppressed
@@ -5569,8 +5926,9 @@ function mergeLineCirculations(live, scheduled, matches = new Map()) {
 
 
 
+
 const SNAP_STATION_METERS = 2500;
-const SNAP_GPS_METERS = 1800;
+const SNAP_GPS_METERS = SHORT_SNAP_METERS;
 const JOIN_METERS = 80;
 const MAX_PATH_RATIO = 4;
 const MAX_PATH_EXTRA_METERS = 8000;
@@ -6077,6 +6435,11 @@ function sameFocusTrip(previous, next) {
 }
 
 function focusGpsPair(vehicle) {
+  const shown = displayPosition(vehicle);
+  return shown ? [shown.latitude, shown.longitude] : null;
+}
+
+function focusObservedGps(vehicle) {
   return vehicle && Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
     ? [vehicle.latitude, vehicle.longitude] : null;
 }
@@ -6085,7 +6448,7 @@ function focusGpsPair(vehicle) {
  * past the latest observation. When both fixes sit near the drawn track, the
  * estimate follows that track instead of cutting the chord. */
 function makeFocusGpsMotion({ previous, next, path, fromPoint, monotonicNow } = {}) {
-  if (!previous || !next || previous.time_basis !== 'vehicle' || next.time_basis !== 'vehicle' || !sameFocusTrip(previous, next)) return null;
+  if (!previous || !next || !isGpsObservation(previous) || !isGpsObservation(next) || !sameFocusTrip(previous, next)) return null;
   const seconds = next.observed_at - previous.observed_at;
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > FOCUS_MOTION_MAX_GAP_SECONDS || !Number.isFinite(monotonicNow)) return null;
   const prevGps = focusGpsPair(previous), nextGps = focusGpsPair(next);
@@ -6098,6 +6461,27 @@ function makeFocusGpsMotion({ previous, next, path, fromPoint, monotonicNow } = 
   const visibleDistance = focusDistanceMeters(start[0], start[1], nextGps[0], nextGps[1]);
   if (!Number.isFinite(visibleDistance) || visibleDistance > limit) return null;
   const duration = Math.max(1000, Math.min(FOCUS_MOTION_MAX_DURATION_MS, seconds * 1000));
+  const radarPath = canDrawRadarSnap(next) && Array.isArray(next.track_path)
+    ? decodeRadarTrackPath(next.snapped_latitude, next.snapped_longitude, next.track_path) : null;
+  if (radarPath?.length > 1) {
+    const fromRadar = nearestPointOnPolyline(radarPath, start[0], start[1]);
+    const toRadar = nearestPointOnPolyline(radarPath, nextGps[0], nextGps[1]);
+    if (fromRadar.distance <= 80 && toRadar.distance <= 80) {
+      const pathDistance = Math.abs(toRadar.along - fromRadar.along);
+      if (pathDistance > 0 && pathDistance <= limit && pathDistance <= gpsDistance * FOCUS_MOTION_MAX_PATH_RATIO + FOCUS_MOTION_MAX_PATH_EXTRA_METERS) {
+        return {
+          kind: 'path',
+          pathPoints: radarPath,
+          fromAlong: fromRadar.along,
+          toAlong: toRadar.along,
+          from: start,
+          to: toRadar.point,
+          startedAt: monotonicNow,
+          duration,
+        };
+      }
+    }
+  }
   const canSnap = Boolean(path?.points?.length && path.source !== 'none');
   if (canSnap) {
     const fromSnap = nearestFocusPointOnPath(path.points, start[0], start[1]);
@@ -6150,30 +6534,51 @@ function sampleFocusGpsMotion(segment, monotonicNow) {
 }
 
 function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
-  const gps = vehicle && Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
-    ? [vehicle.latitude, vehicle.longitude] : null;
+  const published = focusObservedGps(vehicle);
+  const gps = published;
+  if (vehicle?.fix_source === 'synthetic' && published) {
+    return {
+      point: published,
+      gps: published,
+      basis: 'synthetic',
+      snapped: false,
+      snapMeters: Infinity,
+      sourceLabel: t('focus.synthetic'),
+    };
+  }
+  if (canDrawRadarSnap(vehicle)) {
+    const point = [vehicle.snapped_latitude, vehicle.snapped_longitude];
+    return {
+      point,
+      gps: published,
+      basis: isGpsObservation(vehicle) ? 'gps' : 'feed',
+      snapped: true,
+      snapMeters: published ? focusDistanceMeters(published[0], published[1], point[0], point[1]) : 0,
+      sourceLabel: t('focus.radarSnapped'),
+    };
+  }
   if (gps && path?.points?.length) {
     const snapped = nearestFocusPointOnPath(path.points, gps[0], gps[1]);
     const onTrack = snapped.distance <= SNAP_GPS_METERS && path.source !== 'none';
     return {
       point: onTrack ? snapped.point : gps,
       gps,
-      basis: 'gps',
+      basis: isGpsObservation(vehicle) ? 'gps' : (vehicle?.time_basis === 'feed' ? 'feed' : 'gps'),
       snapped: onTrack,
       snapMeters: snapped.distance,
       sourceLabel: onTrack
-        ? t('focus.gpsSnapped', { path: focusPathSourceLabel(path) })
-        : t('focus.gpsOff'),
+        ? t(isGpsObservation(vehicle) ? 'focus.gpsSnapped' : 'focus.feedSnapped', { path: focusPathSourceLabel(path) })
+        : t(isGpsObservation(vehicle) ? 'focus.gpsOff' : 'focus.feedOff'),
     };
   }
   if (gps) {
     return {
       point: gps,
       gps,
-      basis: 'gps',
+      basis: isGpsObservation(vehicle) ? 'gps' : (vehicle?.fix_source === 'feed' || vehicle?.time_basis === 'feed' ? 'feed' : 'gps'),
       snapped: false,
       snapMeters: Infinity,
-      sourceLabel: t('focus.gps'),
+      sourceLabel: t(isGpsObservation(vehicle) ? 'focus.gps' : 'focus.feed'),
     };
   }
   if (!path?.points?.length || !progress || progress.status === 'unknown') {
@@ -6342,6 +6747,7 @@ function liveIdForJourney(matches,journeyKey) {
 }
 
 // --- timetable-ui.js ---
+
 
 
 
@@ -6584,7 +6990,7 @@ async function initializeTimetableView(setupBasemap) {
   function focusTrackWorker() {
     if(focusWorker)return focusWorker;
     try {
-      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=33',import.meta.url),{type:'module'});
+      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=34',import.meta.url),{type:'module'});
       focusWorker.onmessage=event=>{
         const waiter=focusWorkerWaiters.get(event.data?.id);
         if(!waiter)return;
@@ -7136,7 +7542,8 @@ async function initializeTimetableView(setupBasemap) {
     const stops=state.index?.metadata?.stops || [],origin=timetableBoardCode(vehicle.origin_code),destination=timetableBoardCode(vehicle.destination_code);
     const start=!vehicle.route_ambiguous && origin ? stops.find(s=>timetableBoardCode(s[0])===origin) : null;
     const end=!vehicle.route_ambiguous && destination ? stops.find(s=>timetableBoardCode(s[0])===destination) : null;
-    const points=[[vehicle.latitude,vehicle.longitude]];
+    const shown=displayPosition(vehicle) || vehicle;
+    const points=[[shown.latitude,shown.longitude]];
     if(start && end && [start[2],start[3],end[2],end[3]].every(Number.isFinite)) {
       const endpoints=[[start[2],start[3]],[end[2],end[3]]];
       const tracked=drawCorridor(endpoints,'',`current:${vehicle.id}`,ready=>{
@@ -7193,16 +7600,17 @@ async function initializeTimetableView(setupBasemap) {
     const selectedVehicle=live.vehicles.find(v=>v.id===live.selectedId);
     if(selectedVehicle && !vehicles.some(v=>v.id===selectedVehicle.id))vehicles.push(selectedVehicle);
     for(const vehicle of vehicles) {
-      const selected=vehicle.id===live.selectedId,commuter=vehicle.time_basis==='feed';
+      const selected=vehicle.id===live.selectedId,commuter=!isGpsObservation(vehicle);
       const following=Boolean(live.selectedId);
       if(selected && state.focus.active)continue;
+      const shown=displayPosition(vehicle) || vehicle;
       const marker=selected
-        ? L.marker([vehicle.latitude,vehicle.longitude],{
+        ? L.marker([shown.latitude,shown.longitude],{
             icon:selectedTrainIcon(),keyboard:true,zIndexOffset:900,
             title:t('current.selectedTitle',{name:currentName(vehicle)}),
             alt:t('current.selectedAlt'),
           }).addTo(currentLayer)
-        : L.circleMarker([vehicle.latitude,vehicle.longitude],{
+        : L.circleMarker([shown.latitude,shown.longitude],{
             radius:following?3:4,weight:1,
             color:'#d7e4ea',
             fillColor:commuter?'#338d82':'#367eb7',
@@ -7212,7 +7620,8 @@ async function initializeTimetableView(setupBasemap) {
       if(selected){marker.__vialabSelectedTrain=true;marker.setZIndexOffset?.(900);}
       const tooltip=timetableNode('div');
       tooltip.append(timetableNode('strong',currentName(vehicle)),timetableNode('span',` · ${currentRoute(vehicle)}`));
-      tooltip.append(timetableNode('small',commuter?t('current.feedTime'):t('current.vehicleTime')));
+      tooltip.append(timetableNode('small',vehicle.fix_source==='synthetic'?t('current.synthetic'):commuter?t('current.feedTime'):t('current.vehicleTime')));
+      if(shown.projected)tooltip.append(timetableNode('small',t('current.projected')));
       marker.bindTooltip(tooltip);marker.on('click',()=>selectCurrent(vehicle.id));
     }
   }
@@ -7330,7 +7739,7 @@ async function initializeTimetableView(setupBasemap) {
   }
   function updateFocusButtons() {
     const enabled=focusAvailable();
-    for(const id of ['timetableLineFocus','timetableMapFocus','timetableJourneyFocus']) {
+    for(const id of ['timetableMapFocus']) {
       const button=timetableElement(id);if(!button)continue;
       button.disabled=!enabled;
       button.setAttribute('aria-pressed',String(state.focus.active));
@@ -7576,7 +7985,7 @@ async function initializeTimetableView(setupBasemap) {
     updateFocusMarkers();
     if(fit) {
       const vehicles=focusFollowedVehicles();
-      const focusPoints=vehicles.map(vehicle=>[vehicle.latitude,vehicle.longitude]).filter(point=>point.every(Number.isFinite));
+      const focusPoints=vehicles.map(vehicle=>{const shown=displayPosition(vehicle);return shown?[shown.latitude,shown.longitude]:null;}).filter(point=>point&&point.every(Number.isFinite));
       const boundsPoints=path.points.length?path.points:focusPoints;
       scheduleTimetableMapRefresh(()=>{
         if(mapIsZooming())return;
@@ -7654,7 +8063,7 @@ async function initializeTimetableView(setupBasemap) {
     state.focus.restore?.focus?.({preventScroll:true});
     state.focus.restore=null;
   }
-  for(const id of ['timetableLineFocus','timetableMapFocus','timetableJourneyFocus'])timetableElement(id)?.addEventListener('click',enterFocusMode);
+  timetableElement('timetableMapFocus')?.addEventListener('click',enterFocusMode);
   timetableElement('timetableFocusExit')?.addEventListener('click',exitFocusMode);
   timetableElement('timetableFocusToggle')?.addEventListener('click',()=>setFocusCollapsed(!state.focus.collapsed));
   function refreshFocusData() {
@@ -7789,6 +8198,24 @@ async function initializeTimetableView(setupBasemap) {
 
 initializeI18n();
 initializeTheme();
+
+function bindNationalLayersSheet() {
+  const toggle = document.getElementById('nationalLayersToggle');
+  const sidebar = document.getElementById('nationalSidebar');
+  if (!toggle || !sidebar) return;
+  const mobile = window.matchMedia('(max-width:650px)');
+  const setOpen = open => {
+    sidebar.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = t(open ? 'national.layersClose' : 'national.layersOpen');
+  };
+  toggle.addEventListener('click', () => setOpen(!sidebar.classList.contains('is-open')));
+  mobile.addEventListener?.('change', () => { if (!mobile.matches) setOpen(false); });
+  window.addEventListener('vialab:langchange', () => {
+    toggle.textContent = t(sidebar.classList.contains('is-open') ? 'national.layersClose' : 'national.layersOpen');
+  });
+}
+bindNationalLayersSheet();
 
 const $ = id => document.getElementById(id);
 const BASE_ATTRIBUTION = '<a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';

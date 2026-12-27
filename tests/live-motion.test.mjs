@@ -16,6 +16,8 @@ test('no interpola sin hora GPS individual, con saltos, pausas largas o cambio d
   const a=v(),b=v({latitude:40.001,observed_at:1030});
   assert.equal(makeMotionSegment({...a,time_basis:'feed'},b,a,0),null);
   assert.equal(makeMotionSegment(a,{...b,time_basis:'feed'},a,0),null);
+  assert.equal(makeMotionSegment({...a,fix_source:'synthetic',time_basis:'synthetic'},b,a,0),null);
+  assert.equal(makeMotionSegment(a,{...b,fix_source:'feed',time_basis:'feed'},a,0),null);
   assert.equal(makeMotionSegment(a,{...b,latitude:41},a,0),null);
   // Even if the last GPS pair is plausible, an interrupted animation may
   // still be too far behind to safely cover the visible segment in time.

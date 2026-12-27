@@ -228,8 +228,8 @@ try {
   const lineValues = await page.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
   const sevilla = lineValues.find(label => label.includes('Sevilla') || label.includes('San Bernardo') || label.startsWith('C1'));
   await page.locator('#timetableLineSelect').selectOption({ label: sevilla });
-  await page.locator('#timetableLineFocus:not([disabled])').waitFor({ timeout: 15000 });
-  await page.locator('#timetableLineFocus').click();
+  await page.locator('#timetableMapFocus:not([disabled])').waitFor({ timeout: 15000 });
+  await page.locator('#timetableMapFocus').click();
   await page.locator('#timetableFocus:not([hidden])').waitFor({ timeout: 10000 });
   const desktopMap = await boxes(page, '.timetable-map-wrap');
   assert.ok(desktopMap.width >= 1270 && desktopMap.height >= 790, 'el modo foco debe ocupar el viewport de escritorio');
@@ -254,8 +254,8 @@ try {
 
   await page.locator('#timetableTabTimeline').click();
   await page.locator('#timetableResults .timetable-result').filter({ hasText: '01307' }).click();
-  await page.locator('#timetableJourneyFocus:not([disabled])').waitFor({ timeout: 15000 });
-  await page.locator('#timetableJourneyFocus').click();
+  await page.locator('#timetableMapFocus:not([disabled])').waitFor({ timeout: 15000 });
+  await page.locator('#timetableMapFocus').click();
   await page.locator('#timetableFocus:not([hidden])').waitFor({ timeout: 10000 });
   await page.locator('#timetableFocusNext').filter({ hasText: /Próxima parada|Siguiente parada|Salida/ }).waitFor({ timeout: 15000 });
   assert.match(await page.locator('#timetableFocusBasis').innerText(), /GPS publicada|horario publicado|tablón actual/);
@@ -300,7 +300,8 @@ try {
   await mobile.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
   const mobileLines = await mobile.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
   await mobile.locator('#timetableLineSelect').selectOption({ label: mobileLines.find(label => label.startsWith('C1') || label.includes('Sevilla')) });
-  await mobile.locator('#timetableLineFocus:not([disabled])').click();
+  await mobile.locator('#timetableTabMap').click();
+  await mobile.locator('#timetableMapFocus:not([disabled])').click();
   await mobile.locator('#timetableFocus:not([hidden])').waitFor({ timeout: 10000 });
   const mobileMap = await boxes(mobile, '.timetable-map-wrap');
   assert.ok(mobileMap.width >= 380 && mobileMap.height >= 830, 'el modo foco móvil debe ocupar 390×844');
@@ -346,7 +347,8 @@ try {
     await page.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
     const labels = await page.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
     await page.locator('#timetableLineSelect').selectOption({ label: labels.find(label => label.startsWith('C1') || label.includes('Sevilla')) });
-    await page.locator('#timetableLineFocus:not([disabled])').click();
+    if (viewport.mobile) await page.locator('#timetableTabMap').click();
+    await page.locator('#timetableMapFocus:not([disabled])').click();
     await page.locator('#timetableFocus:not([hidden])').waitFor({ timeout: 10000 });
     await page.clock.resume();
     if (viewport.mobile) await page.locator('#timetableFocusToggle').click();

@@ -3,6 +3,7 @@
 // RadarDeTrenes API directly in the browser (never a generic CORS proxy).
 import { LIVE_POLL_MS, recentTimestamp } from './realtime.js?v=12';
 import { shouldUseLocalApi, markLocalApiMissing } from './host.js?v=35';
+import { parseRadarPlacement } from './live-placement.js?v=1';
 
 export const RADAR_BROWSER_URL='https://radardetrenes.com/api/v1/fleet?type=all';
 const RADAR_BROWSER_MAX_TRAINS=20000;
@@ -43,13 +44,18 @@ export function parseRadarBrowserFleet(payload) {
     const latitude=row.latitude,longitude=row.longitude;
     if(!identifier || !label || !timestamp || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude< -90 || latitude>90 || longitude< -180 || longitude>180) {invalid[type]++;continue;}
     const trip=radarBrowserText(row.tripId,100);
+    const placement=parseRadarPlacement(row,type);
+    const fixTime=Number.isFinite(row.fixTime) && row.fixTime>0 ? row.fixTime/1000 : null;
+    const observed=placement.fix_source==='gps' && fixTime ? fixTime : timestamp;
     // Radar's raw identifier is not guaranteed to be globally unique across
     // service types. Keep identities distinct before maps, matching or UI use.
-    const entry={id:`radar:${type}:${identifier}`,label,trip_id:trip,trip_ids:trip?[trip]:[],latitude,longitude,observed_at:timestamp,
-      // The independent commuter feed currently appears to stamp positions at
-      // aggregation time. Until an individual GPS time can be verified, do not
-      // animate its points or present that time as an exact GPS measurement.
-      time_basis:type==='commuter'?'feed':'vehicle',speed_mps:null,bearing:null,
+    const entry={id:`radar:${type}:${identifier}`,label,trip_id:trip,trip_ids:trip?[trip]:[],latitude,longitude,observed_at:observed,
+      // time_basis follows fixSource: gps keeps an individual time, feed has
+      // only the aggregation time, synthetic is not a train report.
+      time_basis:placement.time_basis,speed_mps:placement.speed_kmh===null?null:placement.speed_kmh/3.6,
+      bearing:placement.bearing,fix_source:placement.fix_source,snap_state:placement.snap_state,
+      snapped_latitude:placement.snapped_latitude,snapped_longitude:placement.snapped_longitude,
+      track_path:placement.track_path,track_tail_m:placement.track_tail_m,speed_kmh:placement.speed_kmh,
       service_name:radarBrowserText(row.productName,100)||null,product_category:radarBrowserText(row.productCategory,30),
       origin:radarBrowserText(row.originName),destination:radarBrowserText(row.destinationName),
       origin_code:radarBrowserText(row.originCode,30),destination_code:radarBrowserText(row.destinationCode,30),
@@ -71,6 +77,10 @@ export function parseRadarBrowserFleet(payload) {
       if(entry.next_station!==previous.next_station)previous.next_station='';
       if(entry.delay_minutes!==previous.delay_minutes)previous.delay_minutes=null;
       previous.reported_stale ||= entry.reported_stale;
+      if(entry.fix_source!==previous.fix_source)previous.fix_source=null;
+      if(entry.snap_state!==previous.snap_state || entry.snapped_latitude!==previous.snapped_latitude || entry.snapped_longitude!==previous.snapped_longitude) {
+        previous.snap_state=null;previous.snapped_latitude=null;previous.snapped_longitude=null;previous.track_path=null;
+      }
     }
   }
   const valid=[],ambiguous=[];

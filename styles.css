@@ -586,3 +586,27 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
   #timetableView.is-focus .timetable-focus-panel{bottom:max(8px,env(safe-area-inset-bottom))}
   #timetableView.is-focus .leaflet-control-zoom{margin-top:max(8px,env(safe-area-inset-top))!important;margin-right:max(8px,env(safe-area-inset-right))!important}
 }
+
+/* Compact Spain/Itineraries menus: trains and track layers first. */
+.national-intro{padding-bottom:8px}
+.national-intro p{max-width:none}
+.national-more,.timetable-more-info{border-top:1px solid var(--line);padding:12px 0 4px}
+.national-more>summary,.timetable-more-info>summary{cursor:pointer;font-size:12px;font-weight:800;letter-spacing:.08em;color:#425b53}
+.national-layers-toggle{display:none}
+.timetable-more-info{margin:0 0 8px}
+.timetable-layout[data-tab="current"] #timetablePanelTimeline,
+.timetable-layout[data-tab="timeline"] #timetablePanelCurrent{display:none}
+html[data-theme="dark"] .national-more>summary,html[data-theme="dark"] .timetable-more-info>summary{color:#c9dcd2}
+@media(max-width:650px){
+  .topbar{position:sticky;top:0;z-index:80}
+  .national-view{display:flex;flex-direction:column;height:calc(100dvh - 57px);min-height:0;overflow:hidden}
+  .national-view>.national-map-panel{order:1;flex:1;min-height:0;padding:10px 12px 68px}
+  .national-view .national-map-wrap{flex:1;min-height:0;height:auto}
+  .national-view .national-map-wrap #nationalMap{height:100%;min-height:0}
+  .national-view .national-map-card,.national-view .national-legend,.national-view .source-status,.national-view .national-bottom,.national-view .ltv-map-status{display:none}
+  .national-layers-toggle{display:inline-flex;align-items:center;justify-content:center;position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1300;min-height:44px;padding:10px 16px;border:0;border-radius:999px;background:#205c50;color:#fff;font-size:13px;font-weight:800;box-shadow:0 8px 24px #13261f55}
+  .national-view .national-sidebar{display:none;position:fixed;left:0;right:0;bottom:64px;z-index:1250;max-height:calc(72dvh - 64px);overflow:auto;border-radius:16px;padding:16px 16px 20px;box-shadow:0 -12px 32px #13261f33;background:#fff}
+  .national-view .national-sidebar.is-open{display:block}
+  html[data-theme="dark"] .national-view .national-sidebar{background:#14211e}
+  #nationalView[hidden] .national-layers-toggle,#nationalView[hidden] .national-sidebar{display:none!important}
+}

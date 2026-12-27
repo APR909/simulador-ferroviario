@@ -1,10 +1,28 @@
-import { initializeNationalMap } from './national.js?v=35';
-import { initializeTimetableView } from './timetable-ui.js?v=34';
+import { initializeNationalMap } from './national.js?v=36';
+import { initializeTimetableView } from './timetable-ui.js?v=35';
 import { initializeTheme } from './theme.js?v=12';
 import { initializeI18n, t } from './i18n.js';
 
 initializeI18n();
 initializeTheme();
+
+function bindNationalLayersSheet() {
+  const toggle = document.getElementById('nationalLayersToggle');
+  const sidebar = document.getElementById('nationalSidebar');
+  if (!toggle || !sidebar) return;
+  const mobile = window.matchMedia('(max-width:650px)');
+  const setOpen = open => {
+    sidebar.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = t(open ? 'national.layersClose' : 'national.layersOpen');
+  };
+  toggle.addEventListener('click', () => setOpen(!sidebar.classList.contains('is-open')));
+  mobile.addEventListener?.('change', () => { if (!mobile.matches) setOpen(false); });
+  window.addEventListener('vialab:langchange', () => {
+    toggle.textContent = t(sidebar.classList.contains('is-open') ? 'national.layersClose' : 'national.layersOpen');
+  });
+}
+bindNationalLayersSheet();
 
 const $ = id => document.getElementById(id);
 const BASE_ATTRIBUTION = '<a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';
