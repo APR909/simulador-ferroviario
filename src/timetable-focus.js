@@ -500,6 +500,93 @@ export function estimateFocusProgress(stops, now = Date.now()) {
   return { status: 'enroute', fromIndex: stops.length - 2, toIndex: stops.length - 1, fraction: 1, nextIndex: stops.length - 1, remainingMs: 0, dwell: false };
 }
 
+const FOCUS_MOTION_MAX_DURATION_MS = 30000;
+const FOCUS_MOTION_MAX_GAP_SECONDS = 90;
+const FOCUS_MOTION_MAX_SPEED_MPS = 120;
+const FOCUS_MOTION_NOISE_METERS = 120;
+const FOCUS_MOTION_MAX_PATH_RATIO = 4;
+const FOCUS_MOTION_MAX_PATH_EXTRA_METERS = 800;
+
+function sameFocusTrip(previous, next) {
+  if (previous.trip_id && next.trip_id && previous.trip_id !== next.trip_id) return false;
+  if (previous.origin_code && next.origin_code && previous.origin_code !== next.origin_code) return false;
+  if (previous.destination_code && next.destination_code && previous.destination_code !== next.destination_code) return false;
+  return true;
+}
+
+function focusGpsPair(vehicle) {
+  return vehicle && Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
+    ? [vehicle.latitude, vehicle.longitude] : null;
+}
+
+/** Visual motion between two already received GPS fixes. Never extrapolates
+ * past the latest observation. When both fixes sit near the drawn track, the
+ * estimate follows that track instead of cutting the chord. */
+export function makeFocusGpsMotion({ previous, next, path, fromPoint, monotonicNow } = {}) {
+  if (!previous || !next || previous.time_basis !== 'vehicle' || next.time_basis !== 'vehicle' || !sameFocusTrip(previous, next)) return null;
+  const seconds = next.observed_at - previous.observed_at;
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > FOCUS_MOTION_MAX_GAP_SECONDS || !Number.isFinite(monotonicNow)) return null;
+  const prevGps = focusGpsPair(previous), nextGps = focusGpsPair(next);
+  if (!prevGps || !nextGps) return null;
+  if (prevGps[0] === nextGps[0] && prevGps[1] === nextGps[1]) return null;
+  const gpsDistance = focusDistanceMeters(prevGps[0], prevGps[1], nextGps[0], nextGps[1]);
+  const limit = FOCUS_MOTION_NOISE_METERS + FOCUS_MOTION_MAX_SPEED_MPS * seconds;
+  if (!Number.isFinite(gpsDistance) || gpsDistance > limit) return null;
+  const start = Array.isArray(fromPoint) && fromPoint.every(Number.isFinite) ? fromPoint : prevGps;
+  const visibleDistance = focusDistanceMeters(start[0], start[1], nextGps[0], nextGps[1]);
+  if (!Number.isFinite(visibleDistance) || visibleDistance > limit) return null;
+  const duration = Math.max(1000, Math.min(FOCUS_MOTION_MAX_DURATION_MS, seconds * 1000));
+  const canSnap = Boolean(path?.points?.length && path.source !== 'none');
+  if (canSnap) {
+    const fromSnap = nearestFocusPointOnPath(path.points, start[0], start[1]);
+    const toSnap = nearestFocusPointOnPath(path.points, nextGps[0], nextGps[1]);
+    const prevSnap = nearestFocusPointOnPath(path.points, prevGps[0], prevGps[1]);
+    const snapped = fromSnap.distance <= SNAP_GPS_METERS && toSnap.distance <= SNAP_GPS_METERS && prevSnap.distance <= SNAP_GPS_METERS;
+    if (snapped) {
+      const pathDistance = Math.abs(toSnap.along - fromSnap.along);
+      if (pathDistance > 0 && pathDistance <= limit && pathDistance <= gpsDistance * FOCUS_MOTION_MAX_PATH_RATIO + FOCUS_MOTION_MAX_PATH_EXTRA_METERS) {
+        return {
+          kind: 'path',
+          pathPoints: path.points,
+          fromAlong: fromSnap.along,
+          toAlong: toSnap.along,
+          from: start,
+          to: toSnap.point,
+          startedAt: monotonicNow,
+          duration,
+        };
+      }
+      return null;
+    }
+  }
+  return {
+    kind: 'gps',
+    from: start,
+    to: nextGps,
+    startedAt: monotonicNow,
+    duration,
+  };
+}
+
+export function sampleFocusGpsMotion(segment, monotonicNow) {
+  if (!segment || !Number.isFinite(monotonicNow) || !Number.isFinite(segment.startedAt) || !Number.isFinite(segment.duration) || segment.duration <= 0) return null;
+  const fraction = Math.min(1, Math.max(0, (monotonicNow - segment.startedAt) / segment.duration));
+  if (segment.kind === 'path') {
+    const along = segment.fromAlong + (segment.toAlong - segment.fromAlong) * fraction;
+    const point = focusPointAtAlong(segment.pathPoints, along);
+    return point ? { point, fraction, estimated: fraction < 1 } : null;
+  }
+  if (!Array.isArray(segment.from) || !Array.isArray(segment.to)) return null;
+  return {
+    point: [
+      segment.from[0] + (segment.to[0] - segment.from[0]) * fraction,
+      segment.from[1] + (segment.to[1] - segment.from[1]) * fraction,
+    ],
+    fraction,
+    estimated: fraction < 1,
+  };
+}
+
 export function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
   const gps = vehicle && Number.isFinite(vehicle.latitude) && Number.isFinite(vehicle.longitude)
     ? [vehicle.latitude, vehicle.longitude] : null;

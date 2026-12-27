@@ -80,7 +80,9 @@ function controlVisible(box, viewport) {
 async function assertFocusControls(page, viewport, label) {
   const selectors = [
     '#timetableFocusExit',
+    '#timetableFocusRefreshHud',
     '#timetableFocusToggle',
+    '#timetableFocusRefresh',
     '.timetable-map-wrap .leaflet-control-zoom-in',
     '.timetable-map-wrap .leaflet-control-zoom-out',
   ];
@@ -237,6 +239,7 @@ try {
   assert.equal(await page.locator('#timetableFocusBody').isVisible(), false);
   await page.locator('#timetableFocusToggle').click();
   assert.equal(await page.locator('#timetableFocusRefresh').isVisible(), true);
+  assert.equal(await page.locator('#timetableFocusRefreshHud').isVisible(), true);
   await page.keyboard.press('Escape');
   await page.locator('#timetableFocus').waitFor({ state: 'hidden', timeout: 5000 });
   await page.waitForTimeout(250);
@@ -269,6 +272,13 @@ try {
     return longest;
   });
   assert.ok(routePoints > 8, 'el modo foco debe dibujar un trazado continuo, no solo la cuerda entre paradas');
+  const dashed = await page.evaluate(() => [...document.querySelectorAll('#timetableMap path')].filter(path => path.getAttribute('stroke-dasharray')).length);
+  assert.equal(dashed, 0, 'el modo foco no debe dejar la cuerda discontinua de estaciones');
+  assert.equal(await page.locator('#timetableFocusRefreshHud').isVisible(), true);
+  await page.locator('#timetableFocusRefreshHud').click();
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('#timetableFocus:not([hidden])').count(), 1);
+  assert.ok(await page.locator('#timetableMap .timetable-selected-train').count() >= 1, 'tras actualizar, el tren seguido debe seguir en el mapa');
   await page.locator('#timetableFocusExit').click();
   await page.locator('#timetableFocus').waitFor({ state: 'hidden', timeout: 5000 });
   assert.deepEqual(errors.filter(message => !/Failed to load resource|net::ERR|openfreemap|WebGL/i.test(message)), []);
@@ -297,11 +307,14 @@ try {
   assert.equal(await mobile.locator('#timetableFocusToggle').getAttribute('aria-expanded'), 'false');
   await mobile.locator('#timetableFocusToggle').click();
   assert.equal(await mobile.locator('#timetableFocusRefresh').isVisible(), true);
+  assert.equal(await mobile.locator('#timetableFocusRefreshHud').isVisible(), true);
   const exitBox = await boxes(mobile, '#timetableFocusExit');
   const zoomBox = await boxes(mobile, '.timetable-map-wrap .leaflet-control-zoom');
   const refreshBox = await boxes(mobile, '#timetableFocusRefresh');
+  const refreshHudBox = await boxes(mobile, '#timetableFocusRefreshHud');
   assert.equal(overlap(exitBox, zoomBox), false, 'Salir no debe tapar el zoom');
   assert.equal(overlap(refreshBox, zoomBox), false, 'Actualizar ahora no debe tapar el zoom');
+  assert.equal(overlap(refreshHudBox, zoomBox), false, 'Actualizar ahora de la barra no debe tapar el zoom');
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   await mobile.locator('#timetableFocusExit').click();
   await mobile.locator('#timetableFocus').waitFor({ state: 'hidden', timeout: 5000 });

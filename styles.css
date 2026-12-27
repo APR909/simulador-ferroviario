@@ -530,9 +530,10 @@ html[data-theme="light"] .timetable-selected-train{color:#d4842c;filter:drop-sha
 .timetable-line .timetable-focus-enter{width:100%;margin:10px 0 4px}
 .timetable-focus-ui[hidden]{display:none}
 .timetable-focus-ui{position:absolute;inset:0;z-index:1100;pointer-events:none}
-.timetable-focus-top,.timetable-focus-panel,.timetable-focus-exit,.timetable-focus-panel button{pointer-events:auto}
+.timetable-focus-top,.timetable-focus-panel,.timetable-focus-exit,.timetable-focus-refresh,.timetable-focus-panel button{pointer-events:auto}
 .timetable-focus-top{position:absolute;top:12px;left:12px;right:62px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
-.timetable-focus-exit,.timetable-focus-panel-head button{border:1px solid #d5e4d8;border-radius:6px;background:#fffffff2;color:#215e4d;font-size:12px;font-weight:800;padding:8px 11px;min-height:40px}
+.timetable-focus-exit,.timetable-focus-refresh,.timetable-focus-panel-head button{border:1px solid #d5e4d8;border-radius:6px;background:#fffffff2;color:#215e4d;font-size:12px;font-weight:800;padding:8px 11px;min-height:40px}
+.timetable-focus-refresh:disabled{opacity:.55;cursor:wait}
 .timetable-focus-next{margin:0;flex:1;min-width:180px;background:#fffffff2;border:1px solid #deebe1;border-radius:6px;padding:8px 10px;color:#215e4d;font-size:13px;font-weight:800;line-height:1.35;box-shadow:0 3px 14px #344e3b1c}
 .timetable-focus-panel{position:absolute;left:12px;top:92px;bottom:48px;width:min(340px,calc(100% - 78px));display:flex;flex-direction:column;background:#fffffff4;border:1px solid #d5e4d8;border-radius:8px;box-shadow:0 8px 28px #1d3a2c33;overflow:hidden}
 .timetable-focus-panel-head{display:flex;gap:8px;padding:8px;border-bottom:1px solid #e4eee6}
@@ -567,7 +568,7 @@ body.is-timetable-focus .topbar,body.is-timetable-focus .skip-link{visibility:hi
 #timetableMap.leaflet-container{touch-action:none}
 html[data-theme="dark"] .timetable-focus-enter{background:#284b3a;border-color:#5a896d;color:#e0f5e7}
 html[data-theme="dark"] .timetable-focus-enter:hover:not(:disabled){background:#38634d}
-html[data-theme="dark"] .timetable-focus-exit,html[data-theme="dark"] .timetable-focus-panel-head button,html[data-theme="dark"] .timetable-focus-next,html[data-theme="dark"] .timetable-focus-panel{background:#1a3028f2;border-color:#446455;color:#d9f5e6}
+html[data-theme="dark"] .timetable-focus-exit,html[data-theme="dark"] .timetable-focus-refresh,html[data-theme="dark"] .timetable-focus-panel-head button,html[data-theme="dark"] .timetable-focus-next,html[data-theme="dark"] .timetable-focus-panel{background:#1a3028f2;border-color:#446455;color:#d9f5e6}
 html[data-theme="dark"] .timetable-focus-basis,html[data-theme="dark"] .timetable-focus-segment,html[data-theme="dark"] .timetable-focus-stop small{color:#b7d3c1}
 html[data-theme="dark"] .timetable-focus-stop,html[data-theme="dark"] .timetable-focus-train{background:#172b22;border-color:#405e4d;color:#d5eadc}
 html[data-theme="dark"] .timetable-focus-stop strong{color:#e7f7ee}
