@@ -21,6 +21,7 @@ from cancelaciones import EXPRESS, MAX_MEMBER_BYTES, STATIC_DATASET, TRIP_UPDATE
 from servidor import STATIC_GTFS_URL, STATIC_MAX_RESPONSE_BYTES  # noqa: E402
 
 TARGET = ROOT / 'data' / 'cancelaciones-catalogo.json'
+WORKER_CATALOG = ROOT / 'workers' / 'live-proxy' / 'src' / 'bundled-catalog.js'
 MAX_TRIPS = 20_000
 MAX_KNOWN = 50_000
 MAX_STOPS = 5_000
@@ -187,6 +188,15 @@ def build_catalog(body, generated_at=None):
         }
 
 
+def write_worker_catalog(catalog, path=WORKER_CATALOG):
+    """Keep a JS module fallback for Worker uploads that cannot take JSON modules."""
+    path.write_text(
+        '// Generated from data/cancelaciones-catalogo.json. Do not edit by hand.\n'
+        'export default ' + json.dumps(catalog, ensure_ascii=False, separators=(',', ':')) + ';\n',
+        encoding='utf-8',
+    )
+
+
 def valid_catalog(payload):
     return (isinstance(payload, dict) and payload.get('kind') == 'renfe-av-cancellation-catalog'
             and isinstance(payload.get('trips'), dict) and payload['trips']
@@ -208,6 +218,8 @@ def main():
     temporary = args.output.with_suffix('.json.tmp')
     temporary.write_text(json.dumps(catalog, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     temporary.replace(args.output)
+    if args.output.resolve() == TARGET.resolve():
+        write_worker_catalog(catalog)
     print(f"Guardados {len(catalog['trips'])} viajes AV y {len(catalog['known_trips'])} trip_id en {args.output}")
     print('Origen de los datos: Renfe Operadora · CC BY 4.0')
 

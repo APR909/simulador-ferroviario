@@ -2,7 +2,7 @@
 // same-origin API when present, otherwise consume the attributed public
 // RadarDeTrenes API directly in the browser (never a generic CORS proxy).
 import { LIVE_POLL_MS, recentTimestamp } from './realtime.js?v=12';
-import { shouldUseLocalApi, markLocalApiMissing } from './host.js';
+import { shouldUseLocalApi, markLocalApiMissing } from './host.js?v=35';
 
 export const RADAR_BROWSER_URL='https://radardetrenes.com/api/v1/fleet?type=all';
 const RADAR_BROWSER_MAX_TRAINS=20000;

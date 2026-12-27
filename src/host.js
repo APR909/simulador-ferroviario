@@ -1,6 +1,6 @@
 // GitHub Pages and other static hosts cannot run servidor.py. Detect that
 // without requesting /api/* so the published site does not log 404s.
-// A public Cloudflare Worker may later supply the same JSON; its URL is not a secret.
+// A public Cloudflare Worker can supply the same JSON; its URL is not a secret.
 let localApiMissing = false;
 
 export function markLocalApiMissing() {

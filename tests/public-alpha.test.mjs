@@ -29,6 +29,15 @@ test('España e Itinerarios reutilizan la misma carga del extracto OSM nacional'
   assert.match(timetable, /loadSpainNetwork\(/);
 });
 
+test('la publicación de Pages puede inyectar el Worker público en index y simulador', async () => {
+  const workflow = await read('../.github/workflows/publicar-pages.yml');
+  assert.match(workflow, /https:\/\/vialab-live\.vialab-live\.workers\.dev/);
+  assert.match(workflow, /index\.html', 'simulador\.html'/);
+  const readme = await read('../README.md');
+  assert.match(readme, /https:\/\/vialab-live\.vialab-live\.workers\.dev/);
+  assert.doesNotMatch(readme, /vialab-live\.<subdominio>\.workers\.dev/);
+});
+
 test('el aviso de independencia es visible y las atribuciones se conservan', async () => {
   const html = await read('../index.html');
   assert.match(html, /Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif/);

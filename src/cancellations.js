@@ -1,6 +1,6 @@
 // GTFS-RT reported trip cancellations, located at the scheduled ORIGIN only.
 // These are not incident causes or coordinates of an infrastructure failure.
-import { shouldUseLocalApi, markLocalApiMissing, liveApiUrl } from './host.js?v=34';
+import { shouldUseLocalApi, markLocalApiMissing, liveApiUrl } from './host.js?v=35';
 import { t, localeTag, formatLocaleNumber } from './i18n.js';
 
 export const CANCELLATION_POLL_MS=30000;

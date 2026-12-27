@@ -164,7 +164,25 @@ test('el Worker solo sirve rutas fijas y no reenvía URL del cliente', async () 
   assert.ok(requested.every(url => !url.includes('evil.example')));
   const missing = await handleRequest(new Request('https://worker.test/proxy?url=https://evil.example/'), {}, { fetchImpl, clock: () => NOW });
   assert.equal(missing.status, 404);
+  const local = await handleRequest(new Request('https://worker.test/health', {
+    headers: { Origin: 'http://127.0.0.1:8001' },
+  }), {}, { fetchImpl, clock: () => NOW });
+  assert.equal(local.headers.get('Access-Control-Allow-Origin'), 'http://127.0.0.1:8001');
+  assert.equal(local.headers.get('Cache-Control'), 'no-store');
+  const deniedOrigin = await handleRequest(new Request('https://worker.test/health', {
+    headers: { Origin: 'http://localhost:8080' },
+  }), {}, { fetchImpl, clock: () => NOW });
+  assert.equal(deniedOrigin.headers.get('Access-Control-Allow-Origin'), null);
   resetWorkerState();
+});
+
+test('el Worker empaqueta el catálogo de respaldo como módulo JavaScript', async () => {
+  const source = await import('node:fs/promises').then(fs => fs.readFile(new URL('../workers/live-proxy/src/index.js', import.meta.url), 'utf8'));
+  assert.match(source, /from '\.\/bundled-catalog\.js'/);
+  assert.doesNotMatch(source, /with \{ type: 'json' \}/);
+  const catalog = (await import('../workers/live-proxy/src/bundled-catalog.js')).default;
+  assert.equal(catalog.kind, 'renfe-av-cancellation-catalog');
+  assert.ok(Object.keys(catalog.trips).length > 0);
 });
 
 test('si Pages aún no publica el catálogo, el Worker usa la copia incluida', async () => {

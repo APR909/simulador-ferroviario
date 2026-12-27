@@ -104,19 +104,23 @@ jobs:
           import json, os
           from pathlib import Path
           from urllib.parse import urlparse
-          path = Path('public/index.html')
-          text = path.read_text(encoding='utf-8')
           needle = '<script>try { document.documentElement.dataset.theme'
-          insert = '<script>window.VIALAB_STATIC_HOST = true;</script>\n  ' + needle
-          proxy = os.environ.get('VIALAB_LIVE_PROXY', '').strip()
-          if proxy:
-              parsed = urlparse(proxy)
-              if parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password:
-                  raise SystemExit('VIALAB_LIVE_PROXY debe ser un origen HTTPS público.')
-              insert = '<script>window.VIALAB_LIVE_PROXY = ' + json.dumps(parsed.scheme + '://' + parsed.netloc) + ';</script>\n  ' + insert
-          if needle not in text:
-              raise SystemExit('No se pudo marcar la publicación estática.')
-          path.write_text(text.replace(needle, insert, 1), encoding='utf-8')
+          default_proxy = 'https://vialab-live.vialab-live.workers.dev'
+          proxy = os.environ.get('VIALAB_LIVE_PROXY', '').strip() or default_proxy
+          parsed = urlparse(proxy)
+          if parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password:
+              raise SystemExit('VIALAB_LIVE_PROXY debe ser un origen HTTPS público.')
+          origin = parsed.scheme + '://' + parsed.netloc
+          insert = (
+              '<script>window.VIALAB_LIVE_PROXY = ' + json.dumps(origin) + ';</script>\n  '
+              '<script>window.VIALAB_STATIC_HOST = true;</script>\n  ' + needle
+          )
+          for name in ('index.html', 'simulador.html'):
+              path = Path('public') / name
+              text = path.read_text(encoding='utf-8')
+              if needle not in text:
+                  raise SystemExit(f'No se pudo marcar la publicación estática en {name}.')
+              path.write_text(text.replace(needle, insert, 1), encoding='utf-8')
           PY
         env:
           VIALAB_LIVE_PROXY: ${{ vars.VIALAB_LIVE_PROXY }}
