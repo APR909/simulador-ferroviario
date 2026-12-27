@@ -7,10 +7,10 @@ Worker gratuito de Cloudflare que sirve los mismos JSON que `servidor.py` en:
 
 GitHub Pages no puede leer el GTFS-RT de Renfe porque ese feed no envía CORS. Las posiciones siguen viniendo de RadarDeTrenes. Este Worker no acepta URL del cliente ni guarda secretos.
 
-No desplegar desde CI. El titular de la cuenta Cloudflare lo publica a mano cuando tenga cuenta y `wrangler login`.
+Está publicado en `https://vialab-live.vialab-live.workers.dev`. No se despliega desde CI. Para volver a publicarlo:
 
 ```bash
 npx wrangler deploy --config workers/live-proxy/wrangler.toml
 ```
 
-Después hay que copiar la URL pública `https://vialab-live.<subdominio>.workers.dev` en la variable de repositorio `VIALAB_LIVE_PROXY` y volver a publicar Pages.
+El catálogo de respaldo va en `src/bundled-catalog.js`, no como módulo JSON, para que una subida por API pueda empaquetar el Worker. El flujo de Pages inyecta esa URL pública; `VIALAB_LIVE_PROXY` solo hace falta si el origen cambia.

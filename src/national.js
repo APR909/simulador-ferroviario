@@ -1,9 +1,9 @@
 import { LIVE_POLL_MS, summarizeLive, isExpressService } from './realtime.js?v=12';
-import { fetchLivePositions } from './live-source.js?v=17';
+import { fetchLivePositions } from './live-source.js?v=18';
 import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live-motion.js?v=12';
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=27';
-import { initializeLimitations } from './limitations.js?v=34';
-import { initializeCancellations } from './cancellations.js?v=34';
+import { initializeLimitations } from './limitations.js?v=35';
+import { initializeCancellations } from './cancellations.js?v=35';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
 import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';

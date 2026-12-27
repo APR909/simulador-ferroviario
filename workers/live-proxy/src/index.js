@@ -7,9 +7,9 @@ import {
 import {
   CACHE_SECONDS as LTV_CACHE_SECONDS, collectLimitations, presentLimitations,
 } from './limitations.js';
-import bundledCatalog from '../../../data/cancelaciones-catalogo.json' with { type: 'json' };
+import bundledCatalog from './bundled-catalog.js';
 
-const USER_AGENT = 'ViaLab-Espana/0.16 (educational live proxy)';
+const USER_AGENT = 'ViaLab-Espana/0.16.2 (educational live proxy)';
 const MAX_JSON_BYTES = 8_000_000;
 const ALLOWED_ORIGINS = new Set([
   'https://apr909.github.io',

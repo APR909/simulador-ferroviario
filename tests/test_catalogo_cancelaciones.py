@@ -41,6 +41,19 @@ class CatalogoCancelacionesTests(unittest.TestCase):
         self.assertEqual(payload['stops']['a']['lat'], '40.4')
         self.assertNotIn('t-md', payload['trips'])
 
+    def test_el_modulo_js_del_worker_exporta_el_mismo_catalogo(self):
+        payload = catalogo.build_catalog(gtfs_zip(), generated_at=1793394000)
+        destino = ROOT / 'tests' / '_catalogo_worker.js'
+        try:
+            catalogo.write_worker_catalog(payload, destino)
+            texto = destino.read_text(encoding='utf-8')
+            self.assertTrue(texto.startswith('// Generated from data/cancelaciones-catalogo.json.'))
+            self.assertIn('export default {', texto)
+            self.assertIn('"kind":"renfe-av-cancellation-catalog"', texto)
+        finally:
+            if destino.exists():
+                destino.unlink()
+
 
 if __name__ == '__main__':
     unittest.main()
