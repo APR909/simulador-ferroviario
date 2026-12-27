@@ -1308,7 +1308,7 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
       <svg class="theme-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2m12.4 0h2M4.2 4.2l1.4 1.4m8.8 8.8 1.4 1.4m0-11.6-1.4 1.4m-8.8 8.8-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       <span id="themeLabel">Oscuro</span>
     </button>
-    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> <span data-i18n="badge.sources">VÍAS OSM · DATOS RENFE Y ADIF</span></span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full" data-i18n="feedback.full">Informar de un fallo</span><span class="feedback-short" data-i18n="feedback.short">Fallos</span></a><span class="version">v 0.16.0</span></div>
+    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> <span data-i18n="badge.sources">VÍAS OSM · DATOS RENFE Y ADIF</span></span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full" data-i18n="feedback.full">Informar de un fallo</span><span class="feedback-short" data-i18n="feedback.short">Fallos</span></a><span class="version">v 0.16.1</span></div>
   </header>
 
   <div class="app-layout view national-view" id="nationalView">
@@ -5608,39 +5608,97 @@ function nodeKey(point) {
   return `${point[0].toFixed(5)},${point[1].toFixed(5)}`;
 }
 
+// ~220 m cells. Gap joins look at 80 m; station snaps look at 2.5 km.
+const INDEX_CELL_DEG = 0.002;
+
+function cellCoord(value) {
+  return Math.floor(value / INDEX_CELL_DEG);
+}
+
+function createNodeIndex() {
+  return { cells: new Map() };
+}
+
+function indexAdd(index, key, point) {
+  const cell = `${cellCoord(point[0])},${cellCoord(point[1])}`;
+  if (!index.cells.has(cell)) index.cells.set(cell, []);
+  index.cells.get(cell).push(key);
+}
+
+function indexQuery(graph, lat, lon, meters) {
+  const padLat = meters / 110540 + INDEX_CELL_DEG;
+  const padLon = meters / (111320 * Math.max(0.2, Math.cos(lat * Math.PI / 180))) + INDEX_CELL_DEG;
+  const y0 = cellCoord(lat - padLat), y1 = cellCoord(lat + padLat);
+  const x0 = cellCoord(lon - padLon), x1 = cellCoord(lon + padLon);
+  const keys = [];
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const bucket = graph.index.cells.get(`${y},${x}`);
+      if (bucket) keys.push(...bucket);
+    }
+  }
+  return keys;
+}
+
 function addEdge(graph, a, b) {
   if (!a || !b) return;
   const ka = nodeKey(a), kb = nodeKey(b);
   if (ka === kb) return;
-  if (!graph.nodes.has(ka)) graph.nodes.set(ka, a);
-  if (!graph.nodes.has(kb)) graph.nodes.set(kb, b);
+  if (!graph.nodes.has(ka)) {
+    graph.nodes.set(ka, a);
+    indexAdd(graph.index, ka, a);
+  }
+  if (!graph.nodes.has(kb)) {
+    graph.nodes.set(kb, b);
+    indexAdd(graph.index, kb, b);
+  }
   const meters = focusDistanceMeters(a[0], a[1], b[0], b[1]);
   if (!graph.edges.has(ka)) graph.edges.set(ka, []);
   if (!graph.edges.has(kb)) graph.edges.set(kb, []);
   graph.edges.get(ka).push({ to: kb, meters });
   graph.edges.get(kb).push({ to: ka, meters });
+  graph.components = null;
 }
 
 function bridgeCorridorGaps(graph, endpoints) {
-  const nodes = [...graph.nodes.entries()];
+  const seen = new Set();
   for (const endpoint of endpoints) {
     if (!endpoint) continue;
-    for (const [, point] of nodes) {
+    const endpointKey = nodeKey(endpoint);
+    if (seen.has(endpointKey)) continue;
+    seen.add(endpointKey);
+    // Only nearby nodes can close an 80 m OSM gap. Scanning the whole
+    // corridor made long lines freeze the page for tens of seconds.
+    for (const key of indexQuery(graph, endpoint[0], endpoint[1], JOIN_METERS)) {
+      if (key === endpointKey) continue;
+      const point = graph.nodes.get(key);
       const meters = focusDistanceMeters(endpoint[0], endpoint[1], point[0], point[1]);
-      if (meters > 0 && meters <= JOIN_METERS) addEdge(graph, endpoint, point);
+      if (meters > 0 && meters <= JOIN_METERS && !hasTrackEdge(graph, endpointKey, key)) addEdge(graph, endpoint, point);
     }
   }
 }
 
-function buildTrackGraph(features) {
-  const graph = { nodes: new Map(), edges: new Map() };
-  const endpoints = [];
+function hasTrackEdge(graph, fromKey, toKey) {
+  return (graph.edges.get(fromKey) || []).some(edge => edge.to === toKey);
+}
+
+function createTrackGraph() {
+  return { nodes: new Map(), edges: new Map(), index: createNodeIndex(), components: null };
+}
+
+function appendTrackFeatures(graph, features, endpoints) {
   for (const feature of features || []) {
     const line = feature?.[6];
     if (!Array.isArray(line) || line.length < 2) continue;
     for (let i = 1; i < line.length; i++) addEdge(graph, line[i - 1], line[i]);
     endpoints.push(line[0], line.at(-1));
   }
+}
+
+function buildTrackGraph(features) {
+  const graph = createTrackGraph();
+  const endpoints = [];
+  appendTrackFeatures(graph, features, endpoints);
   // OSM ways often stop short of the next way. Bridge those small gaps so the
   // corridor stays one path instead of leaving floating fragments.
   bridgeCorridorGaps(graph, endpoints);
@@ -5649,7 +5707,8 @@ function buildTrackGraph(features) {
 
 function nearestGraphNode(graph, lat, lon, maxMeters) {
   let best = null, bestDistance = maxMeters;
-  for (const [key, point] of graph.nodes) {
+  for (const key of indexQuery(graph, lat, lon, maxMeters)) {
+    const point = graph.nodes.get(key);
     const distance = focusDistanceMeters(lat, lon, point[0], point[1]);
     if (distance <= bestDistance) {
       best = key;
@@ -5657,6 +5716,29 @@ function nearestGraphNode(graph, lat, lon, maxMeters) {
     }
   }
   return best;
+}
+
+function graphComponents(graph) {
+  if (graph.components) return graph.components;
+  const parent = new Map();
+  const find = key => {
+    let current = key;
+    while (parent.get(current) !== current) {
+      const next = parent.get(current);
+      parent.set(current, parent.get(next) ?? next);
+      current = parent.get(current);
+    }
+    return current;
+  };
+  for (const key of graph.nodes.keys()) parent.set(key, key);
+  for (const [from, edges] of graph.edges) {
+    for (const edge of edges || []) {
+      const left = find(from), right = find(edge.to);
+      if (left !== right) parent.set(left, right);
+    }
+  }
+  graph.components = { find };
+  return graph.components;
 }
 
 function heapPush(heap, item) {
@@ -5748,27 +5830,48 @@ function corridorWidths(kind) {
   return kind === 'commuter' || kind === 'Cercanías' ? COMMUTER_CORRIDOR_WIDTHS_METERS : CORRIDOR_WIDTHS_METERS;
 }
 
+/** OSM ways the focus stitcher may use, already limited to the widest corridor. */
+function focusCorridorFeatures(stops, features, { kind = '' } = {}) {
+  const points = (stops || []).filter(point => Array.isArray(point) && point.every(Number.isFinite));
+  if (points.length < 2) return [];
+  const groups = preferCorridorGroups(points, kind);
+  if (!groups.length) return [];
+  return corridorFeatures(features || [], points, { groups, maxMeters: corridorWidths(kind).at(-1) });
+}
+
 function stopsConnectOnGraph(stops, graph) {
   if (!graph.nodes.size) return false;
+  const { find } = graphComponents(graph);
   for (let i = 1; i < stops.length; i++) {
     const start = nearestGraphNode(graph, stops[i - 1][0], stops[i - 1][1], SNAP_STATION_METERS);
     const end = nearestGraphNode(graph, stops[i][0], stops[i][1], SNAP_STATION_METERS);
-    if (!shortestTrackPath(graph, start, end)) return false;
+    if (!start || !end || find(start) !== find(end)) return false;
   }
   return true;
 }
 
-function nearbyCorridorFeatures(stops, features, kind) {
+function nearbyCorridorGraph(stops, features, kind) {
   const groups = preferCorridorGroups(stops, kind);
-  if (!groups.length) return [];
-  let nearby = [];
+  const graph = createTrackGraph();
+  if (!groups.length) return graph;
+  const seen = new Set();
+  const endpoints = [];
   // A straight station chord can sit far from the real railway. Widen the
-  // corridor until consecutive stops connect, then stitch that OSM path.
+  // corridor until consecutive stops connect, adding only the new OSM ways
+  // instead of rebuilding the graph from scratch at every width.
   for (const maxMeters of corridorWidths(kind)) {
-    nearby = corridorFeatures(features || [], stops, { groups, maxMeters });
-    if (stopsConnectOnGraph(stops, buildTrackGraph(nearby))) break;
+    const nearby = corridorFeatures(features || [], stops, { groups, maxMeters });
+    const fresh = [];
+    for (const feature of nearby) {
+      if (seen.has(feature)) continue;
+      seen.add(feature);
+      fresh.push(feature);
+    }
+    appendTrackFeatures(graph, fresh, endpoints);
+    bridgeCorridorGaps(graph, endpoints);
+    if (stopsConnectOnGraph(stops, graph)) break;
   }
-  return nearby;
+  return graph;
 }
 
 /** Stitch OSM ways between consecutive stops. Gaps fall back to the chord. */
@@ -5777,8 +5880,7 @@ function buildFocusTrackPath(stops, features, { kind = '' } = {}) {
   if (points.length < 2) {
     return { points, source: 'none', segments: [], stopAlong: [], length: 0 };
   }
-  const nearby = nearbyCorridorFeatures(points, features, kind);
-  const graph = buildTrackGraph(nearby);
+  const graph = nearbyCorridorGraph(points, features, kind);
   const path = [];
   const segments = [];
   for (let i = 1; i < points.length; i++) {
@@ -6328,7 +6430,9 @@ async function initializeTimetableView(setupBasemap) {
     if(state.line.board)scheduleLineExpiry();
     updateLineRefreshButton();
   }
+  let routeDrawToken=0;
   function clearRouteDrawing() {
+    routeDrawToken++;
     drawing.clearLayers();
     trackLayer.clearLayers();
   }
@@ -6336,23 +6440,81 @@ async function initializeTimetableView(setupBasemap) {
     return document.documentElement.dataset.theme==='dark' ? '#7ddec0' : '#1f7a68';
   }
   const corridorPathCache=new Map();
-  function cachedTrackPath(points,kind='') {
-    const key=[kind, spainNetwork?.features?.length || 0, points.map(point=>point.join(',')).join(';')].join('|');
-    if(corridorPathCache.has(key))return corridorPathCache.get(key);
-    const path=buildFocusTrackPath(points,spainNetwork?.features || [],{kind});
+  const corridorPathPending=new Map();
+  const EMPTY_FOCUS_PATH={points:[],source:'none',segments:[],stopAlong:[],length:0};
+  let focusWorker=null,focusWorkerSeq=0;
+  const focusWorkerWaiters=new Map();
+  function trackPathKey(points,kind='') {
+    return [kind, spainNetwork?.features?.length || 0, points.map(point=>point.join(',')).join(';')].join('|');
+  }
+  function rememberTrackPath(key,path) {
     corridorPathCache.set(key,path);
     if(corridorPathCache.size>24)corridorPathCache.delete(corridorPathCache.keys().next().value);
     return path;
   }
-  function drawCorridor(points,kind='',pulseKey='') {
-    if(!spainNetwork?.features || points.length<2)return false;
-    const path=cachedTrackPath(points,kind);
+  function focusTrackWorker() {
+    if(focusWorker)return focusWorker;
+    try {
+      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=32',import.meta.url),{type:'module'});
+      focusWorker.onmessage=event=>{
+        const waiter=focusWorkerWaiters.get(event.data?.id);
+        if(!waiter)return;
+        focusWorkerWaiters.delete(event.data.id);
+        if(event.data.error)waiter.reject(new Error(event.data.error));
+        else waiter.resolve(event.data.path);
+      };
+      focusWorker.onerror=()=>{
+        for(const waiter of focusWorkerWaiters.values())waiter.reject(new Error('worker'));
+        focusWorkerWaiters.clear();
+        focusWorker?.terminate();
+        focusWorker=null;
+      };
+    } catch {
+      focusWorker=null;
+    }
+    return focusWorker;
+  }
+  function computeTrackPath(points,kind='') {
+    const features=spainNetwork?.features || [];
+    const worker=focusTrackWorker();
+    if(!worker)return Promise.resolve(buildFocusTrackPath(points,features,{kind}));
+    const subset=focusCorridorFeatures(points,features,{kind});
+    const id=++focusWorkerSeq;
+    return new Promise((resolve,reject)=>{
+      focusWorkerWaiters.set(id,{resolve,reject});
+      worker.postMessage({id,points,features:subset,kind});
+    }).catch(()=>buildFocusTrackPath(points,features,{kind}));
+  }
+  function requestTrackPath(points,kind='') {
+    const key=trackPathKey(points,kind);
+    if(corridorPathCache.has(key))return Promise.resolve(corridorPathCache.get(key));
+    if(corridorPathPending.has(key))return corridorPathPending.get(key);
+    const pending=computeTrackPath(points,kind).then(path=>rememberTrackPath(key,path)).finally(()=>corridorPathPending.delete(key));
+    corridorPathPending.set(key,pending);
+    return pending;
+  }
+  function paintCorridor(path,pulseKey='') {
     const latlngs=focusRouteLatLngs(path);
     if(!latlngs.length)return false;
     if(pulseKey)armSelectedLinePulse(pulseKey);
     L.polyline(latlngs,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:4.5,opacity:.95,
       className:selectedLineClass(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(trackLayer);
     return true;
+  }
+  function drawCorridor(points,kind='',pulseKey='',onReady) {
+    if(!spainNetwork?.features || points.length<2)return false;
+    const key=trackPathKey(points,kind);
+    if(corridorPathCache.has(key))return paintCorridor(corridorPathCache.get(key),pulseKey);
+    const token=routeDrawToken;
+    requestTrackPath(points,kind).then(path=>{
+      if(token!==routeDrawToken)return;
+      const tracked=paintCorridor(path,pulseKey);
+      onReady?.(tracked,path);
+    }).catch(()=>{
+      if(token!==routeDrawToken)return;
+      onReady?.(false,EMPTY_FOCUS_PATH);
+    });
+    return false;
   }
   function drawScheduleLine(points,style) {
     if(points.length<2)return;
@@ -6371,17 +6533,21 @@ async function initializeTimetableView(setupBasemap) {
     clearRouteDrawing();
     const visits=line.spine?.visits || [];
     const points=visits.map(visit=>[visit.station.latitude,visit.station.longitude]).filter(point=>point.every(Number.isFinite));
-    const tracked=drawCorridor(points,line.kind,`line:${line.id}`);
-    if(!tracked)armSelectedLinePulse(`line:${line.id}`);
+    const showLineTrack=tracked=>{
+      if(!tracked)armSelectedLinePulse(`line:${line.id}`);
+      timetableElement('timetableMapNotice').textContent=tracked
+        ? t('line.overviewTracked',{label:line.label})
+        : t('line.overviewChord',{label:line.label});
+    };
+    const tracked=drawCorridor(points,line.kind,`line:${line.id}`,showLineTrack);
     if(points.length>1)drawScheduleLine(points,{color:'#1f7a68',weight:3,opacity:tracked ? .7 : .85});
     for(const visit of visits) {
       if(!Number.isFinite(visit.station.latitude) || !Number.isFinite(visit.station.longitude))continue;
       L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:4,color:'#fff',weight:1,fillColor:'#1f7a68',fillOpacity:1})
         .bindTooltip(visit.station.name).addTo(drawing);
     }
-    timetableElement('timetableMapNotice').textContent=tracked
-      ? t('line.overviewTracked',{label:line.label})
-      : t('line.overviewChord',{label:line.label});
+    if(tracked || !spainNetwork?.features || points.length<2)showLineTrack(tracked);
+    else timetableElement('timetableMapNotice').textContent=t('line.overviewChord',{label:line.label});
     if(fit)scheduleTimetableMapRefresh(()=>{
       if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
     });
@@ -6588,8 +6754,11 @@ async function initializeTimetableView(setupBasemap) {
   function drawJourney(journey,{fit=true}={}) {
     clearRouteDrawing();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
-    const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'',`journey:${journey.key}`);
-    if(!tracked)armSelectedLinePulse(`journey:${journey.key}`);
+    const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'',`journey:${journey.key}`,ready=>{
+      if(!ready)armSelectedLinePulse(`journey:${journey.key}`);
+      updateJourneyMapNotice();
+    });
+    if(!tracked && (!spainNetwork?.features || coordinates.length<2))armSelectedLinePulse(`journey:${journey.key}`);
     drawScheduleLine(coordinates,{color:'#32a893',weight:3,opacity:tracked ? .45 : .55});
     journey.pattern.visits.forEach((visit,index)=>{
       const terminal=index===0||index===journey.pattern.visits.length-1;
@@ -6841,8 +7010,13 @@ async function initializeTimetableView(setupBasemap) {
     const points=[[vehicle.latitude,vehicle.longitude]];
     if(start && end && [start[2],start[3],end[2],end[3]].every(Number.isFinite)) {
       const endpoints=[[start[2],start[3]],[end[2],end[3]]];
-      const tracked=drawCorridor(endpoints,'',`current:${vehicle.id}`);
-      if(!tracked)armSelectedLinePulse(`current:${vehicle.id}`);
+      const tracked=drawCorridor(endpoints,'',`current:${vehicle.id}`,ready=>{
+        if(!ready)armSelectedLinePulse(`current:${vehicle.id}`);
+        timetableElement('timetableMapNotice').textContent=trackLayer.getLayers().length
+          ? t('current.unmatchedTracked')
+          : t('current.unmatchedChord');
+      });
+      if(!tracked && (!spainNetwork?.features || endpoints.length<2))armSelectedLinePulse(`current:${vehicle.id}`);
       drawScheduleLine(endpoints,{color:'#32a893',weight:3,opacity:tracked ? .55 : .8});
       for(const point of endpoints)L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:'#f4efe4',fillOpacity:1}).addTo(drawing);
       points.push(...endpoints);
@@ -7066,9 +7240,20 @@ async function initializeTimetableView(setupBasemap) {
     const points=currentFocusPoints();
     const key=focusPathCacheKey(points);
     if(state.focus.path && state.focus.pathKey===key)return state.focus.path;
-    state.focus.path=cachedTrackPath(points,currentFocusKind());
-    state.focus.pathKey=key;
-    return state.focus.path;
+    const cacheKey=trackPathKey(points,currentFocusKind());
+    if(corridorPathCache.has(cacheKey)) {
+      state.focus.path=corridorPathCache.get(cacheKey);
+      state.focus.pathKey=key;
+      return state.focus.path;
+    }
+    requestTrackPath(points,currentFocusKind()).then(path=>{
+      if(!state.focus.active || focusPathCacheKey()!==key)return;
+      state.focus.path=path;
+      state.focus.pathKey=key;
+      renderFocusPanel();
+      drawFocusLayer({fit:false});
+    }).catch(()=>{});
+    return state.focus.path || EMPTY_FOCUS_PATH;
   }
   function focusFollowedVehicles() {
     const selected=selectedLiveVehicle();
@@ -7353,6 +7538,7 @@ async function initializeTimetableView(setupBasemap) {
   loadSpainNetwork().then(payload=>{
     spainNetwork=payload;
     corridorPathCache.clear();
+    corridorPathPending.clear();
     state.focus.path=null;state.focus.pathKey='';
     if(state.focus.active)refreshFocusView({fit:false});
     else if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();

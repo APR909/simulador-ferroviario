@@ -6,7 +6,7 @@ import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgre
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain } from './timetable-focus.js?v=31';
+import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain } from './timetable-focus.js?v=32';
 import { t, localeTag, formatLocaleNumber, basisLabel } from './i18n.js';
 
 const timetableElement = id => document.getElementById(id);
@@ -216,7 +216,9 @@ export async function initializeTimetableView(setupBasemap) {
     if(state.line.board)scheduleLineExpiry();
     updateLineRefreshButton();
   }
+  let routeDrawToken=0;
   function clearRouteDrawing() {
+    routeDrawToken++;
     drawing.clearLayers();
     trackLayer.clearLayers();
   }
@@ -224,23 +226,81 @@ export async function initializeTimetableView(setupBasemap) {
     return document.documentElement.dataset.theme==='dark' ? '#7ddec0' : '#1f7a68';
   }
   const corridorPathCache=new Map();
-  function cachedTrackPath(points,kind='') {
-    const key=[kind, spainNetwork?.features?.length || 0, points.map(point=>point.join(',')).join(';')].join('|');
-    if(corridorPathCache.has(key))return corridorPathCache.get(key);
-    const path=buildFocusTrackPath(points,spainNetwork?.features || [],{kind});
+  const corridorPathPending=new Map();
+  const EMPTY_FOCUS_PATH={points:[],source:'none',segments:[],stopAlong:[],length:0};
+  let focusWorker=null,focusWorkerSeq=0;
+  const focusWorkerWaiters=new Map();
+  function trackPathKey(points,kind='') {
+    return [kind, spainNetwork?.features?.length || 0, points.map(point=>point.join(',')).join(';')].join('|');
+  }
+  function rememberTrackPath(key,path) {
     corridorPathCache.set(key,path);
     if(corridorPathCache.size>24)corridorPathCache.delete(corridorPathCache.keys().next().value);
     return path;
   }
-  function drawCorridor(points,kind='',pulseKey='') {
-    if(!spainNetwork?.features || points.length<2)return false;
-    const path=cachedTrackPath(points,kind);
+  function focusTrackWorker() {
+    if(focusWorker)return focusWorker;
+    try {
+      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=32',import.meta.url),{type:'module'});
+      focusWorker.onmessage=event=>{
+        const waiter=focusWorkerWaiters.get(event.data?.id);
+        if(!waiter)return;
+        focusWorkerWaiters.delete(event.data.id);
+        if(event.data.error)waiter.reject(new Error(event.data.error));
+        else waiter.resolve(event.data.path);
+      };
+      focusWorker.onerror=()=>{
+        for(const waiter of focusWorkerWaiters.values())waiter.reject(new Error('worker'));
+        focusWorkerWaiters.clear();
+        focusWorker?.terminate();
+        focusWorker=null;
+      };
+    } catch {
+      focusWorker=null;
+    }
+    return focusWorker;
+  }
+  function computeTrackPath(points,kind='') {
+    const features=spainNetwork?.features || [];
+    const worker=focusTrackWorker();
+    if(!worker)return Promise.resolve(buildFocusTrackPath(points,features,{kind}));
+    const subset=focusCorridorFeatures(points,features,{kind});
+    const id=++focusWorkerSeq;
+    return new Promise((resolve,reject)=>{
+      focusWorkerWaiters.set(id,{resolve,reject});
+      worker.postMessage({id,points,features:subset,kind});
+    }).catch(()=>buildFocusTrackPath(points,features,{kind}));
+  }
+  function requestTrackPath(points,kind='') {
+    const key=trackPathKey(points,kind);
+    if(corridorPathCache.has(key))return Promise.resolve(corridorPathCache.get(key));
+    if(corridorPathPending.has(key))return corridorPathPending.get(key);
+    const pending=computeTrackPath(points,kind).then(path=>rememberTrackPath(key,path)).finally(()=>corridorPathPending.delete(key));
+    corridorPathPending.set(key,pending);
+    return pending;
+  }
+  function paintCorridor(path,pulseKey='') {
     const latlngs=focusRouteLatLngs(path);
     if(!latlngs.length)return false;
     if(pulseKey)armSelectedLinePulse(pulseKey);
     L.polyline(latlngs,{pane:'timetable-route',renderer:routeRenderer,color:routeStroke(),weight:4.5,opacity:.95,
       className:selectedLineClass(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(trackLayer);
     return true;
+  }
+  function drawCorridor(points,kind='',pulseKey='',onReady) {
+    if(!spainNetwork?.features || points.length<2)return false;
+    const key=trackPathKey(points,kind);
+    if(corridorPathCache.has(key))return paintCorridor(corridorPathCache.get(key),pulseKey);
+    const token=routeDrawToken;
+    requestTrackPath(points,kind).then(path=>{
+      if(token!==routeDrawToken)return;
+      const tracked=paintCorridor(path,pulseKey);
+      onReady?.(tracked,path);
+    }).catch(()=>{
+      if(token!==routeDrawToken)return;
+      onReady?.(false,EMPTY_FOCUS_PATH);
+    });
+    return false;
   }
   function drawScheduleLine(points,style) {
     if(points.length<2)return;
@@ -259,17 +319,21 @@ export async function initializeTimetableView(setupBasemap) {
     clearRouteDrawing();
     const visits=line.spine?.visits || [];
     const points=visits.map(visit=>[visit.station.latitude,visit.station.longitude]).filter(point=>point.every(Number.isFinite));
-    const tracked=drawCorridor(points,line.kind,`line:${line.id}`);
-    if(!tracked)armSelectedLinePulse(`line:${line.id}`);
+    const showLineTrack=tracked=>{
+      if(!tracked)armSelectedLinePulse(`line:${line.id}`);
+      timetableElement('timetableMapNotice').textContent=tracked
+        ? t('line.overviewTracked',{label:line.label})
+        : t('line.overviewChord',{label:line.label});
+    };
+    const tracked=drawCorridor(points,line.kind,`line:${line.id}`,showLineTrack);
     if(points.length>1)drawScheduleLine(points,{color:'#1f7a68',weight:3,opacity:tracked ? .7 : .85});
     for(const visit of visits) {
       if(!Number.isFinite(visit.station.latitude) || !Number.isFinite(visit.station.longitude))continue;
       L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:4,color:'#fff',weight:1,fillColor:'#1f7a68',fillOpacity:1})
         .bindTooltip(visit.station.name).addTo(drawing);
     }
-    timetableElement('timetableMapNotice').textContent=tracked
-      ? t('line.overviewTracked',{label:line.label})
-      : t('line.overviewChord',{label:line.label});
+    if(tracked || !spainNetwork?.features || points.length<2)showLineTrack(tracked);
+    else timetableElement('timetableMapNotice').textContent=t('line.overviewChord',{label:line.label});
     if(fit)scheduleTimetableMapRefresh(()=>{
       if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
     });
@@ -476,8 +540,11 @@ export async function initializeTimetableView(setupBasemap) {
   function drawJourney(journey,{fit=true}={}) {
     clearRouteDrawing();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
-    const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'',`journey:${journey.key}`);
-    if(!tracked)armSelectedLinePulse(`journey:${journey.key}`);
+    const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'',`journey:${journey.key}`,ready=>{
+      if(!ready)armSelectedLinePulse(`journey:${journey.key}`);
+      updateJourneyMapNotice();
+    });
+    if(!tracked && (!spainNetwork?.features || coordinates.length<2))armSelectedLinePulse(`journey:${journey.key}`);
     drawScheduleLine(coordinates,{color:'#32a893',weight:3,opacity:tracked ? .45 : .55});
     journey.pattern.visits.forEach((visit,index)=>{
       const terminal=index===0||index===journey.pattern.visits.length-1;
@@ -729,8 +796,13 @@ export async function initializeTimetableView(setupBasemap) {
     const points=[[vehicle.latitude,vehicle.longitude]];
     if(start && end && [start[2],start[3],end[2],end[3]].every(Number.isFinite)) {
       const endpoints=[[start[2],start[3]],[end[2],end[3]]];
-      const tracked=drawCorridor(endpoints,'',`current:${vehicle.id}`);
-      if(!tracked)armSelectedLinePulse(`current:${vehicle.id}`);
+      const tracked=drawCorridor(endpoints,'',`current:${vehicle.id}`,ready=>{
+        if(!ready)armSelectedLinePulse(`current:${vehicle.id}`);
+        timetableElement('timetableMapNotice').textContent=trackLayer.getLayers().length
+          ? t('current.unmatchedTracked')
+          : t('current.unmatchedChord');
+      });
+      if(!tracked && (!spainNetwork?.features || endpoints.length<2))armSelectedLinePulse(`current:${vehicle.id}`);
       drawScheduleLine(endpoints,{color:'#32a893',weight:3,opacity:tracked ? .55 : .8});
       for(const point of endpoints)L.circleMarker(point,{radius:5,color:'#fff',weight:2,fillColor:'#f4efe4',fillOpacity:1}).addTo(drawing);
       points.push(...endpoints);
@@ -954,9 +1026,20 @@ export async function initializeTimetableView(setupBasemap) {
     const points=currentFocusPoints();
     const key=focusPathCacheKey(points);
     if(state.focus.path && state.focus.pathKey===key)return state.focus.path;
-    state.focus.path=cachedTrackPath(points,currentFocusKind());
-    state.focus.pathKey=key;
-    return state.focus.path;
+    const cacheKey=trackPathKey(points,currentFocusKind());
+    if(corridorPathCache.has(cacheKey)) {
+      state.focus.path=corridorPathCache.get(cacheKey);
+      state.focus.pathKey=key;
+      return state.focus.path;
+    }
+    requestTrackPath(points,currentFocusKind()).then(path=>{
+      if(!state.focus.active || focusPathCacheKey()!==key)return;
+      state.focus.path=path;
+      state.focus.pathKey=key;
+      renderFocusPanel();
+      drawFocusLayer({fit:false});
+    }).catch(()=>{});
+    return state.focus.path || EMPTY_FOCUS_PATH;
   }
   function focusFollowedVehicles() {
     const selected=selectedLiveVehicle();
@@ -1241,6 +1324,7 @@ export async function initializeTimetableView(setupBasemap) {
   loadSpainNetwork().then(payload=>{
     spainNetwork=payload;
     corridorPathCache.clear();
+    corridorPathPending.clear();
     state.focus.path=null;state.focus.pathKey='';
     if(state.focus.active)refreshFocusView({fit:false});
     else if(state.selected || state.current.selectedId || state.line.selectedId)redrawSelectedRoute();

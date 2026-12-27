@@ -13,6 +13,8 @@ import {
   locateFocusTrain,
   nearestFocusPointOnPath,
 } from '../src/timetable-focus.js';
+import { indexTimetable } from '../src/timetable.js';
+import { buildTimetableLines } from '../src/timetable-lines.js';
 
 const curved = [
   [1, 'highspeed', 'AVE', '', '', 'rail', [[40.40, -3.70], [40.93, -2.62], [41.65, -0.91]], {}],
@@ -157,6 +159,26 @@ test('el modo foco reutiliza el trazado y no aplica filtros CSS al pane de Leafl
   assert.match(ui, /mapIsZooming\(\)/);
   assert.doesNotMatch(css, /\.leaflet-pane \.vialab-line-selected\{[^}]*filter:/);
   assert.doesNotMatch(css, /#timetableView\.is-focus \.timetable-map-wrap\{[^}]*100vw/);
+});
+
+test('C4 Bilbao y el AVE Madrid–Barcelona se cosen sin bloquear el cálculo', async () => {
+  const data = JSON.parse(await readFile(new URL('../data/espana-osm.json', import.meta.url), 'utf8'));
+  const itineraries = JSON.parse(await readFile(new URL('../data/itinerarios-renfe.json', import.meta.url), 'utf8'));
+  const lines = buildTimetableLines(indexTimetable(itineraries));
+  const samples = [
+    lines.find(line => line.label === 'C4 · Bilbao la Concordia'),
+    lines.find(line => /Atocha/.test(line.label) && /Barcelona-Sants/.test(line.label)),
+  ];
+  for (const line of samples) {
+    assert.ok(line, 'la instantánea de horarios debe incluir la línea de prueba');
+    const points = (line.spine?.visits || []).map(visit => [visit.station.latitude, visit.station.longitude]).filter(point => point.every(Number.isFinite));
+    const started = performance.now();
+    const path = buildFocusTrackPath(points, data.features, { kind: line.kind });
+    const elapsed = performance.now() - started;
+    assert.equal(path.source, 'osm', `${line.label} debe seguir la vía OSM`);
+    assert.equal(focusRouteLatLngs(path).length, 1);
+    assert.ok(elapsed < 3000, `${line.label} tardó ${elapsed.toFixed(0)} ms`);
+  }
 });
 
 test('San Bernardo–Cádiz sigue la vía OSM continua y no la cuerda diagonal', async () => {
