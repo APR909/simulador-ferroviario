@@ -88,39 +88,97 @@ function nodeKey(point) {
   return `${point[0].toFixed(5)},${point[1].toFixed(5)}`;
 }
 
+// ~220 m cells. Gap joins look at 80 m; station snaps look at 2.5 km.
+const INDEX_CELL_DEG = 0.002;
+
+function cellCoord(value) {
+  return Math.floor(value / INDEX_CELL_DEG);
+}
+
+function createNodeIndex() {
+  return { cells: new Map() };
+}
+
+function indexAdd(index, key, point) {
+  const cell = `${cellCoord(point[0])},${cellCoord(point[1])}`;
+  if (!index.cells.has(cell)) index.cells.set(cell, []);
+  index.cells.get(cell).push(key);
+}
+
+function indexQuery(graph, lat, lon, meters) {
+  const padLat = meters / 110540 + INDEX_CELL_DEG;
+  const padLon = meters / (111320 * Math.max(0.2, Math.cos(lat * Math.PI / 180))) + INDEX_CELL_DEG;
+  const y0 = cellCoord(lat - padLat), y1 = cellCoord(lat + padLat);
+  const x0 = cellCoord(lon - padLon), x1 = cellCoord(lon + padLon);
+  const keys = [];
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const bucket = graph.index.cells.get(`${y},${x}`);
+      if (bucket) keys.push(...bucket);
+    }
+  }
+  return keys;
+}
+
 function addEdge(graph, a, b) {
   if (!a || !b) return;
   const ka = nodeKey(a), kb = nodeKey(b);
   if (ka === kb) return;
-  if (!graph.nodes.has(ka)) graph.nodes.set(ka, a);
-  if (!graph.nodes.has(kb)) graph.nodes.set(kb, b);
+  if (!graph.nodes.has(ka)) {
+    graph.nodes.set(ka, a);
+    indexAdd(graph.index, ka, a);
+  }
+  if (!graph.nodes.has(kb)) {
+    graph.nodes.set(kb, b);
+    indexAdd(graph.index, kb, b);
+  }
   const meters = focusDistanceMeters(a[0], a[1], b[0], b[1]);
   if (!graph.edges.has(ka)) graph.edges.set(ka, []);
   if (!graph.edges.has(kb)) graph.edges.set(kb, []);
   graph.edges.get(ka).push({ to: kb, meters });
   graph.edges.get(kb).push({ to: ka, meters });
+  graph.components = null;
 }
 
 function bridgeCorridorGaps(graph, endpoints) {
-  const nodes = [...graph.nodes.entries()];
+  const seen = new Set();
   for (const endpoint of endpoints) {
     if (!endpoint) continue;
-    for (const [, point] of nodes) {
+    const endpointKey = nodeKey(endpoint);
+    if (seen.has(endpointKey)) continue;
+    seen.add(endpointKey);
+    // Only nearby nodes can close an 80 m OSM gap. Scanning the whole
+    // corridor made long lines freeze the page for tens of seconds.
+    for (const key of indexQuery(graph, endpoint[0], endpoint[1], JOIN_METERS)) {
+      if (key === endpointKey) continue;
+      const point = graph.nodes.get(key);
       const meters = focusDistanceMeters(endpoint[0], endpoint[1], point[0], point[1]);
-      if (meters > 0 && meters <= JOIN_METERS) addEdge(graph, endpoint, point);
+      if (meters > 0 && meters <= JOIN_METERS && !hasTrackEdge(graph, endpointKey, key)) addEdge(graph, endpoint, point);
     }
   }
 }
 
-function buildTrackGraph(features) {
-  const graph = { nodes: new Map(), edges: new Map() };
-  const endpoints = [];
+function hasTrackEdge(graph, fromKey, toKey) {
+  return (graph.edges.get(fromKey) || []).some(edge => edge.to === toKey);
+}
+
+function createTrackGraph() {
+  return { nodes: new Map(), edges: new Map(), index: createNodeIndex(), components: null };
+}
+
+function appendTrackFeatures(graph, features, endpoints) {
   for (const feature of features || []) {
     const line = feature?.[6];
     if (!Array.isArray(line) || line.length < 2) continue;
     for (let i = 1; i < line.length; i++) addEdge(graph, line[i - 1], line[i]);
     endpoints.push(line[0], line.at(-1));
   }
+}
+
+function buildTrackGraph(features) {
+  const graph = createTrackGraph();
+  const endpoints = [];
+  appendTrackFeatures(graph, features, endpoints);
   // OSM ways often stop short of the next way. Bridge those small gaps so the
   // corridor stays one path instead of leaving floating fragments.
   bridgeCorridorGaps(graph, endpoints);
@@ -129,7 +187,8 @@ function buildTrackGraph(features) {
 
 function nearestGraphNode(graph, lat, lon, maxMeters) {
   let best = null, bestDistance = maxMeters;
-  for (const [key, point] of graph.nodes) {
+  for (const key of indexQuery(graph, lat, lon, maxMeters)) {
+    const point = graph.nodes.get(key);
     const distance = focusDistanceMeters(lat, lon, point[0], point[1]);
     if (distance <= bestDistance) {
       best = key;
@@ -137,6 +196,29 @@ function nearestGraphNode(graph, lat, lon, maxMeters) {
     }
   }
   return best;
+}
+
+function graphComponents(graph) {
+  if (graph.components) return graph.components;
+  const parent = new Map();
+  const find = key => {
+    let current = key;
+    while (parent.get(current) !== current) {
+      const next = parent.get(current);
+      parent.set(current, parent.get(next) ?? next);
+      current = parent.get(current);
+    }
+    return current;
+  };
+  for (const key of graph.nodes.keys()) parent.set(key, key);
+  for (const [from, edges] of graph.edges) {
+    for (const edge of edges || []) {
+      const left = find(from), right = find(edge.to);
+      if (left !== right) parent.set(left, right);
+    }
+  }
+  graph.components = { find };
+  return graph.components;
 }
 
 function heapPush(heap, item) {
@@ -228,27 +310,48 @@ function corridorWidths(kind) {
   return kind === 'commuter' || kind === 'Cercanías' ? COMMUTER_CORRIDOR_WIDTHS_METERS : CORRIDOR_WIDTHS_METERS;
 }
 
+/** OSM ways the focus stitcher may use, already limited to the widest corridor. */
+export function focusCorridorFeatures(stops, features, { kind = '' } = {}) {
+  const points = (stops || []).filter(point => Array.isArray(point) && point.every(Number.isFinite));
+  if (points.length < 2) return [];
+  const groups = preferCorridorGroups(points, kind);
+  if (!groups.length) return [];
+  return corridorFeatures(features || [], points, { groups, maxMeters: corridorWidths(kind).at(-1) });
+}
+
 function stopsConnectOnGraph(stops, graph) {
   if (!graph.nodes.size) return false;
+  const { find } = graphComponents(graph);
   for (let i = 1; i < stops.length; i++) {
     const start = nearestGraphNode(graph, stops[i - 1][0], stops[i - 1][1], SNAP_STATION_METERS);
     const end = nearestGraphNode(graph, stops[i][0], stops[i][1], SNAP_STATION_METERS);
-    if (!shortestTrackPath(graph, start, end)) return false;
+    if (!start || !end || find(start) !== find(end)) return false;
   }
   return true;
 }
 
-function nearbyCorridorFeatures(stops, features, kind) {
+function nearbyCorridorGraph(stops, features, kind) {
   const groups = preferCorridorGroups(stops, kind);
-  if (!groups.length) return [];
-  let nearby = [];
+  const graph = createTrackGraph();
+  if (!groups.length) return graph;
+  const seen = new Set();
+  const endpoints = [];
   // A straight station chord can sit far from the real railway. Widen the
-  // corridor until consecutive stops connect, then stitch that OSM path.
+  // corridor until consecutive stops connect, adding only the new OSM ways
+  // instead of rebuilding the graph from scratch at every width.
   for (const maxMeters of corridorWidths(kind)) {
-    nearby = corridorFeatures(features || [], stops, { groups, maxMeters });
-    if (stopsConnectOnGraph(stops, buildTrackGraph(nearby))) break;
+    const nearby = corridorFeatures(features || [], stops, { groups, maxMeters });
+    const fresh = [];
+    for (const feature of nearby) {
+      if (seen.has(feature)) continue;
+      seen.add(feature);
+      fresh.push(feature);
+    }
+    appendTrackFeatures(graph, fresh, endpoints);
+    bridgeCorridorGaps(graph, endpoints);
+    if (stopsConnectOnGraph(stops, graph)) break;
   }
-  return nearby;
+  return graph;
 }
 
 /** Stitch OSM ways between consecutive stops. Gaps fall back to the chord. */
@@ -257,8 +360,7 @@ export function buildFocusTrackPath(stops, features, { kind = '' } = {}) {
   if (points.length < 2) {
     return { points, source: 'none', segments: [], stopAlong: [], length: 0 };
   }
-  const nearby = nearbyCorridorFeatures(points, features, kind);
-  const graph = buildTrackGraph(nearby);
+  const graph = nearbyCorridorGraph(points, features, kind);
   const path = [];
   const segments = [];
   for (let i = 1; i < points.length; i++) {
