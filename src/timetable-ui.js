@@ -1255,6 +1255,15 @@ export async function initializeTimetableView(setupBasemap) {
         marker.__focusId=item.id;
         marker.__focusEstimated=item.estimated;
         marker.bindTooltip(item.tooltip);
+        if(item.id!=='estimate') {
+          const open=()=>{if(item.id!==state.current.selectedId)selectCurrent(item.id);};
+          marker.on('click',open);
+          marker.on('keydown',event=>{
+            if(event.originalEvent?.key!=='Enter' && event.originalEvent?.key!==' ')return;
+            L.DomEvent.stop(event);
+            open();
+          });
+        }
         return marker;
       });
       scheduleFocusMotion();
