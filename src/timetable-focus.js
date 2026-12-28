@@ -29,7 +29,7 @@ function focusToXY(lat, lon, lat0) {
   return [lon * kx, lat * ky];
 }
 
-function projectOnSegment(lat, lon, a, b) {
+function focusProjectOnSegment(lat, lon, a, b) {
   const lat0 = (lat + a[0] + b[0]) / 3;
   const p = focusToXY(lat, lon, lat0), p1 = focusToXY(a[0], a[1], lat0), p2 = focusToXY(b[0], b[1], lat0);
   const dx = p2[0] - p1[0], dy = p2[1] - p1[1], length = dx * dx + dy * dy;
@@ -59,7 +59,7 @@ export function nearestFocusPointOnPath(points, lat, lon) {
   let travelled = 0;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i];
-    const projected = projectOnSegment(lat, lon, a, b);
+    const projected = focusProjectOnSegment(lat, lon, a, b);
     const segment = focusDistanceMeters(a[0], a[1], b[0], b[1]);
     if (projected.distance < best.distance) {
       best = { point: projected.point, distance: projected.distance, along: travelled + projected.t * segment, index: i - 1, t: projected.t };

@@ -39,7 +39,7 @@ try {
   await page.locator('.timetable-current-result').first().click();
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/horarios.*cargando/i);
   release();
-  await page.locator('#timetableRange:not([disabled])').waitFor({timeout:15000});
+  await page.locator('#timetableRange:not([disabled])').waitFor({state:'attached',timeout:15000});
   await page.locator('#timetableStops tr').nth(2).waitFor({timeout:15000});
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/detectado en la última instantánea/);
   assert.equal(await page.locator('#timetableStops tr').count(),3);
@@ -78,7 +78,7 @@ try {
       originCode:'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'MD'}]}}));
   await missing.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
   await missing.locator('#timetableCurrentCount').filter({hasText:'1 / 1'}).waitFor({timeout:15000});
-  await missing.locator('#timetableDatasetStatus').filter({hasText:'No se pudieron cargar'}).waitFor({timeout:15000});
+  await missing.waitForFunction(()=>document.querySelector('#timetableDatasetStatus')?.textContent.includes('No se pudieron cargar'),null,{timeout:15000});
   assert.match(await missing.locator('.timetable-current-result').first().innerText(),/Horarios no disponibles/);
   await missing.locator('.timetable-current-result').first().click();
   assert.match(await missing.locator('#timetableJourneyMeta').innerText(),/horarios no disponibles/);

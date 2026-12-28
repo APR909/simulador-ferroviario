@@ -610,13 +610,14 @@ html[data-theme="light"] .timetable-focus-next{color:#1d4f42}
 .timetable-layout[data-tab="timeline"] #timetablePanelCurrent{display:none}
 html[data-theme="dark"] .national-more>summary,html[data-theme="dark"] .timetable-more-info>summary{color:#c9dcd2}
 @media(max-width:650px){
-  .topbar{position:sticky;top:0;z-index:80;gap:6px;padding-left:8px;padding-right:8px}
-  .brand{flex:0 0 auto;gap:6px}
+  .topbar{position:sticky;top:0;z-index:80;height:auto;min-height:57px;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:6px;padding:6px 8px}
+  .brand{flex:0 0 auto;gap:6px;margin-right:auto}
   .brand-name{flex-shrink:0;overflow:visible;letter-spacing:-0.04em;font-size:14px}
-  .view-switch{margin-left:0;flex:0 1 auto;min-width:0}
-  .view-switch button{flex:0 0 auto;padding:6px 6px;font-size:11px;white-space:nowrap}
+  .lang-switch,.theme-toggle,.topbar-right{flex:0 0 auto}
+  .view-switch{order:10;flex:1 0 100%;width:100%;margin:0;min-width:0}
+  .view-switch button{flex:1 1 0;min-width:0;padding:6px 8px;font-size:12px;white-space:nowrap}
   .topbar-right{gap:4px}
-  .national-view{display:flex;flex-direction:column;height:calc(100dvh - 57px);min-height:0;overflow:hidden}
+  .national-view{display:flex;flex-direction:column;height:calc(100dvh - 119px);min-height:0;overflow:hidden}
   .national-view>.national-map-panel{order:1;flex:1;min-height:0;padding:10px 12px 68px}
   .national-view .national-map-wrap{flex:1;min-height:0;height:auto}
   .national-view .national-map-wrap #nationalMap{height:100%;min-height:0}
