@@ -1332,6 +1332,22 @@ html[data-theme="dark"] .national-more>summary,html[data-theme="dark"] .timetabl
   html[data-theme="dark"] .national-view .national-sidebar{background:#14211e}
   #nationalView[hidden] .national-layers-toggle,#nationalView[hidden] .national-sidebar{display:none!important}
 }
+.timetable-line-kind[hidden]{display:none}
+.timetable-line .timetable-line-list-heading{margin:12px 0 6px}
+#timetableLineList.timetable-line-list{max-height:min(30vh,280px)}
+.timetable-line-option{display:flex;flex-direction:column;gap:3px;width:100%;min-height:44px;padding:8px 10px;border:1px solid #e0eae0;border-radius:5px;background:#fff;color:#426356;text-align:left;cursor:pointer}
+.timetable-line-option:hover,.timetable-line-option.selected{border-color:#76b8a0;background:#ecf8f0}
+.timetable-line-option.selected{box-shadow:inset 3px 0 #27967f}
+.timetable-line-option:focus-visible{outline:3px solid #58b5a5;outline-offset:1px}
+.timetable-line-option-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.timetable-line-option-head strong{font-size:12px;color:#215e4d}
+.timetable-line-option-head small{font-size:10px;font-weight:700;color:#63796a}
+.timetable-line-option-ends{font-size:11px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+html[data-theme="dark"] .timetable-line-option{background:#172b22;border-color:#405e4d;color:#d5eadc}
+html[data-theme="dark"] .timetable-line-option:hover,html[data-theme="dark"] .timetable-line-option.selected{background:#294e3d;border-color:#79b99c}
+html[data-theme="dark"] .timetable-line-option-head strong{color:#e7f7ee}
+html[data-theme="dark"] .timetable-line-option-head small{color:#adc6b5}
+@media(max-width:650px){#timetableLineList.timetable-line-list{max-height:260px}}
 
 </style>
 </head>
@@ -1527,12 +1543,15 @@ html[data-theme="dark"] .national-more>summary,html[data-theme="dark"] .timetabl
       <section class="panel-section timetable-line" id="timetablePanelLine" aria-labelledby="timetable-line-heading">
         <div class="section-title"><h2 id="timetable-line-heading" data-i18n="line.heading">SEGUIR UNA LÍNEA</h2><span class="section-number" data-i18n="line.section">LÍNEA</span></div>
         <p class="timetable-current-description" data-i18n="line.description">Elige una línea de Cercanías o un corredor de AV / LD / MD. Las horas estimadas salen del tablón actual; el horario solo no demuestra que el tren haya pasado.</p>
-        <label class="field-label" for="timetableLineKind" data-i18n="line.kind">TIPO</label>
-        <select id="timetableLineKind" class="timetable-search"><option value="commuter" data-i18n="current.commuter">Cercanías</option><option value="long_distance">AV / LD / MD</option></select>
-        <label class="field-label timetable-search-label" for="timetableLineSearch" data-i18n="line.search">BUSCAR LÍNEA O ESTACIÓN</label>
-        <input id="timetableLineSearch" class="timetable-search" type="search" autocomplete="off" data-i18n-placeholder="line.searchPlaceholder" placeholder="Ej. C1, AVE o Santa Justa" disabled>
-        <label class="field-label timetable-search-label" for="timetableLineSelect" data-i18n="line.select">LÍNEA</label>
-        <select id="timetableLineSelect" class="timetable-search" disabled><option value="" data-i18n="line.loading">Cargando líneas…</option></select>
+        <label class="field-label" for="timetableLineSearch" data-i18n="line.search">BUSCAR LÍNEA O ESTACIÓN</label>
+        <input id="timetableLineSearch" class="timetable-search" type="search" autocomplete="off" aria-controls="timetableLineList" data-i18n-placeholder="line.searchPlaceholder" placeholder="Ej. C5 Madrid, AVE o Santa Justa" disabled>
+        <div id="timetableLineKindWrap" class="timetable-line-kind">
+          <label class="field-label timetable-search-label" for="timetableLineKind" data-i18n="line.kind">TIPO</label>
+          <select id="timetableLineKind" class="timetable-search"><option value="commuter" data-i18n="current.commuter">Cercanías</option><option value="long_distance">AV / LD / MD</option></select>
+        </div>
+        <div class="timetable-results-heading timetable-line-list-heading"><span id="timetableLineListLabel" data-i18n="line.select">LÍNEA</span><strong id="timetableLineCount" aria-live="polite">—</strong></div>
+        <div id="timetableLineList" class="timetable-results timetable-line-list" role="group" aria-labelledby="timetableLineListLabel"><p class="timetable-empty" data-i18n="line.loading">Cargando líneas…</p></div>
+        <button type="button" id="timetableLineMore" class="timetable-more" hidden data-i18n="line.more">Mostrar más líneas</button>
         <label class="field-label timetable-search-label" for="timetableLineStation" data-i18n="line.station">ESTACIÓN DEL TABLÓN</label>
         <select id="timetableLineStation" class="timetable-search" disabled><option value="" data-i18n="line.choose">Elige una línea</option></select>
         <p id="timetableLineStatus" class="timetable-current-status" role="status" data-i18n="line.wait">Las líneas aparecen al cargar los horarios.</p>
@@ -1814,7 +1833,11 @@ const MESSAGES = {
     'line.description': 'Elige una línea de Cercanías o un corredor de AV / LD / MD. Las horas estimadas salen del tablón actual; el horario solo no demuestra que el tren haya pasado.',
     'line.kind': 'TIPO',
     'line.search': 'BUSCAR LÍNEA O ESTACIÓN',
-    'line.searchPlaceholder': 'Ej. C1, AVE o Santa Justa',
+    'line.searchPlaceholder': 'Ej. C5 Madrid, AVE o Santa Justa',
+    'line.more': 'Mostrar más líneas',
+    'line.moreN': 'Mostrar más líneas ({n} restantes)',
+    'line.resultsAll': 'RESULTADOS EN TODOS LOS TIPOS',
+    'line.circular': '{from} · circular por {to}',
     'line.select': 'LÍNEA',
     'line.loading': 'Cargando líneas…',
     'focus.enter': 'Modo foco',
@@ -2470,7 +2493,11 @@ const MESSAGES = {
     'line.description': 'Choose a Cercanías line or an HS / LD / MD corridor. Estimated times come from the current board; the timetable alone does not prove that the train has passed.',
     'line.kind': 'TYPE',
     'line.search': 'SEARCH LINE OR STATION',
-    'line.searchPlaceholder': 'E.g. C1, AVE or Santa Justa',
+    'line.searchPlaceholder': 'E.g. C5 Madrid, AVE or Santa Justa',
+    'line.more': 'Show more lines',
+    'line.moreN': 'Show more lines ({n} left)',
+    'line.resultsAll': 'RESULTS ACROSS ALL TYPES',
+    'line.circular': '{from} · loop via {to}',
     'line.select': 'LINE',
     'line.loading': 'Loading lines…',
     'focus.enter': 'Focus mode',
@@ -6055,6 +6082,98 @@ function buildTimetableLines(index) {
     .sort((a, b) => Number(isReplacementBusLine(a)) - Number(isReplacementBusLine(b)) || a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label, 'es', { numeric: true }));
 }
 
+/** Split a line query into words. "C-1" becomes "c1"; other hyphens separate words. */
+function lineSearchTokens(value) {
+  return timetableSearchText(value)
+    .replace(/(^|[^a-z0-9])([a-z]{1,3})[-‐‑–—]+(?=\d)/g, '$1$2')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+/** The two ends of the published route drawn for a line. */
+function timetableLineEndpoints(line) {
+  const visits = line?.spine?.visits || [];
+  let from = visits[0]?.station, to = visits.at(-1)?.station;
+  if (line?.kind === 'long_distance' && line.corridor?.length === 2) {
+    const ends = line.corridor.map(code => line.stations.find(station => timetableStationCode(station.code) === code));
+    if (ends[0] && ends[1]) [from, to] = ends;
+  }
+  const circular = Boolean(from && to && timetableStationCode(from.code) === timetableStationCode(to.code));
+  if (circular) to = visits[Math.floor(visits.length / 2)]?.station || to;
+  return { from: from?.name || '', to: to?.name || '', circular };
+}
+
+const lineSearchIndex = new WeakMap();
+function lineSearchEntry(line) {
+  let entry = lineSearchIndex.get(line);
+  if (entry) return entry;
+  const ends = timetableLineEndpoints(line);
+  entry = {
+    route: [...new Set(lineSearchTokens(line.route))],
+    ends: [...new Set(lineSearchTokens(`${ends.from} ${ends.to}`))],
+    stations: [...new Set((line.stations || []).flatMap(station => lineSearchTokens(station.name)))],
+  };
+  lineSearchIndex.set(line, entry);
+  return entry;
+}
+
+function lineCodeMatches(token, word) {
+  if (word === token) return true;
+  return /^[a-z]+\d+$/.test(token) && word.length === token.length + 1 && word.startsWith(token) && /[a-z]$/.test(word);
+}
+
+function lineWordMatches(token, word) {
+  return /\d/.test(token) ? word === token : word.startsWith(token);
+}
+
+/** Search every line type. Each word of the query must match the line code,
+ * product or one of its stations; exact codes and endpoints rank first. */
+function searchTimetableLines(lines, query) {
+  const pool = Array.isArray(lines) ? lines : [];
+  const tokens = [...new Set(lineSearchTokens(query))];
+  if (!tokens.length) return pool.slice();
+  const routeWords = new Set(pool.flatMap(line => lineSearchEntry(line).route));
+  const found = [];
+  for (const line of pool) {
+    const entry = lineSearchEntry(line);
+    let score = 0, matched = true;
+    for (const token of tokens) {
+      const coded = /\d/.test(token);
+      if (entry.route.some(word => coded ? lineCodeMatches(token, word) : word === token)) {
+        score += entry.route.includes(token) ? 40 : 30;
+        continue;
+      }
+      if (!coded && routeWords.has(token)) { matched = false; break; }
+      if (!coded && entry.route.some(word => word.startsWith(token))) { score += 20; continue; }
+      const end = entry.ends.find(word => lineWordMatches(token, word));
+      if (end) { score += entry.ends.includes(token) ? 12 : 8; continue; }
+      if (entry.stations.some(word => lineWordMatches(token, word))) { score += entry.stations.includes(token) ? 4 : 2; continue; }
+      matched = false; break;
+    }
+    if (matched) found.push({ line, score });
+  }
+  return found.sort((a, b) =>
+    Number(isReplacementBusLine(a.line)) - Number(isReplacementBusLine(b.line)) ||
+    b.score - a.score ||
+    (b.line.patterns?.length || 0) - (a.line.patterns?.length || 0) ||
+    a.line.label.localeCompare(b.line.label, 'es', { numeric: true })).map(item => item.line);
+}
+
+/** The station of a line that best matches the place words of a query. */
+function stationForLineQuery(line, query) {
+  if (!line) return null;
+  const route = lineSearchEntry(line).route;
+  const tokens = [...new Set(lineSearchTokens(query))].filter(token => !route.some(word => lineCodeMatches(token, word) || lineWordMatches(token, word)));
+  if (!tokens.length) return null;
+  let best = null, bestScore = 0;
+  for (const station of line.stations || []) {
+    const words = lineSearchTokens(station.name);
+    const score = tokens.reduce((sum, token) => sum + (words.includes(token) ? 2 : words.some(word => lineWordMatches(token, word)) ? 1 : 0), 0);
+    if (score > bestScore) { best = station; bestScore = score; }
+  }
+  return best;
+}
+
 function lineById(lines, id) {
   return (lines || []).find(line => line.id === id) || null;
 }
@@ -7081,7 +7200,7 @@ async function initializeTimetableView(setupBasemap) {
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',datasetMeta:null,
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
-    line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null},
+    line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',searched:false,limit:8,results:[],listKey:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null},
     focus:{active:false,collapsed:false,ticker:null,path:null,pathKey:'',restore:null,zooming:false,pendingDraw:false,route:null,routeKey:'',markers:[],motion:new Map(),lastVehicles:new Map(),motionRaf:null}};
   function selectedLiveVehicle() {
     return state.current.selectedId ? state.current.vehicles.find(v=>v.id===state.current.selectedId) || null : null;
@@ -7360,19 +7479,42 @@ async function initializeTimetableView(setupBasemap) {
       if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
     });
   }
-  function fillLineSelect() {
-    const select=timetableElement('timetableLineSelect'),query=timetableSearchText(state.line.query);
-    const lines=state.line.groups.filter(line=>line.kind===state.line.kind && (!query || line.search.includes(query)));
-    const previous=state.line.selectedId;
-    select.replaceChildren();
-    const placeholder=timetableNode('option',lines.length?t('line.choose'):t('line.noMatch'));
-    placeholder.value='';select.append(placeholder);
-    for(const line of lines) {
-      const option=timetableNode('option',line.label);option.value=line.id;select.append(option);
+  function fillLineList() {
+    const list=timetableElement('timetableLineList'),more=timetableElement('timetableLineMore');
+    const searching=lineSearchTokens(state.line.query).length>0;
+    timetableElement('timetableLineKindWrap').hidden=searching;
+    timetableElement('timetableLineKind').value=state.line.kind;
+    timetableElement('timetableLineListLabel').textContent=searching ? t('line.resultsAll') : t('line.select');
+    const lines=!state.index ? [] : searching ? searchTimetableLines(state.line.groups,state.line.query) : state.line.groups.filter(line=>line.kind===state.line.kind);
+    state.line.results=lines;
+    timetableElement('timetableLineCount').textContent=state.index ? formatLocaleNumber(lines.length) : '—';
+    const key=`${state.line.kind}|${state.line.query}`;
+    const scrollTop=key===state.line.listKey ? list.scrollTop : 0;
+    const focused=list.contains(document.activeElement) ? document.activeElement.dataset.lineId : '';
+    state.line.listKey=key;
+    list.replaceChildren();
+    const shown=lines.slice(0,state.line.limit);
+    const current=selectedLine();
+    if(!searching && current && lines.includes(current) && !shown.includes(current))shown.unshift(current);
+    more.hidden=shown.length>=lines.length;
+    more.textContent=t('line.moreN',{n:formatLocaleNumber(Math.max(0,lines.length-shown.length))});
+    if(!state.index){list.append(timetableNode('p',state.timetableStatus==='error'?t('line.noTimetable'):t('line.loading'),'timetable-empty'));return;}
+    if(!lines.length){list.append(timetableNode('p',t('line.noMatch'),'timetable-empty'));return;}
+    for(const line of shown) {
+      const selected=line.id===state.line.selectedId;
+      const button=timetableNode('button',undefined,'timetable-line-option');button.type='button';
+      button.dataset.lineId=line.id;button.dataset.lineLabel=line.label;
+      button.classList.toggle('selected',selected);
+      button.setAttribute('aria-pressed',String(selected));
+      const ends=timetableLineEndpoints(line);
+      const head=timetableNode('span',undefined,'timetable-line-option-head');
+      head.append(timetableNode('strong',line.route),timetableNode('small',line.kind==='commuter'?t('current.commuter'):'AV / LD / MD'));
+      button.append(head,timetableNode('span',ends.circular?t('line.circular',ends):`${ends.from} ↔ ${ends.to}`,'timetable-line-option-ends'));
+      button.addEventListener('click',()=>chooseLine(line.id));
+      list.append(button);
+      if(focused===line.id)button.focus({preventScroll:true});
     }
-    select.disabled=!state.index;
-    if(lines.some(line=>line.id===previous))select.value=previous;
-    else if(previous){state.line.selectedId='';state.line.stationCode='';}
+    list.scrollTop=scrollTop;
   }
   function fillLineStations(line) {
     const select=timetableElement('timetableLineStation');
@@ -7385,8 +7527,7 @@ async function initializeTimetableView(setupBasemap) {
     }
     select.disabled=!line.stations.length;
     if(!line.codes.has(state.line.stationCode)) {
-      const query=timetableSearchText(state.line.query);
-      const searched=query ? line.stations.find(station=>timetableSearchText(station.name).includes(query)) : null;
+      const searched=stationForLineQuery(line,state.line.query);
       const anchor=line.stations.find(station=>station.name===line.anchor);
       state.line.stationCode=timetableStationCode((searched||anchor||line.stations[0])?.code);
     }
@@ -7457,7 +7598,7 @@ async function initializeTimetableView(setupBasemap) {
     if(!rows.length)box.append(timetableNode('p',t('line.noneNow'),'timetable-empty'));
   }
   function maybeChooseDefaultLine() {
-    if(state.line.selectedId || !state.index || state.line.query)return false;
+    if(state.line.selectedId || !state.index || state.line.query || state.line.searched)return false;
     if(timetableLayout?.getAttribute('data-tab')!=='line')return false;
     const picked=pickDefaultTimetableLine(state.line.groups,{
       kind:state.line.kind,
@@ -7476,7 +7617,7 @@ async function initializeTimetableView(setupBasemap) {
     const status=timetableElement('timetableLineStatus');
     if(!status)return;
     if(maybeChooseDefaultLine())return;
-    fillLineSelect();
+    fillLineList();
     const line=selectedLine();
     fillLineStations(line);
     timetableElement('timetableLineSearch').disabled=!state.index;
@@ -7512,6 +7653,8 @@ async function initializeTimetableView(setupBasemap) {
   }
   function chooseLine(id) {
     state.line.selectedId=id||'';
+    const chosen=selectedLine();
+    if(chosen)state.line.kind=chosen.kind;
     state.line.stationCode='';
     state.line.board=null;state.line.status='idle';state.line.checkedAt=null;
     stopLinePolling();
@@ -8353,9 +8496,21 @@ async function initializeTimetableView(setupBasemap) {
   timetableElement('timetableCurrentType').addEventListener('change',()=>{state.current.limit=8;renderCurrentList();renderCurrentMap();updateCurrentStatus();});
   timetableElement('timetableCurrentMap').addEventListener('change',renderCurrentMap);
   timetableElement('timetableCurrentMore').addEventListener('click',()=>{state.current.limit+=8;renderCurrentList();});
-  timetableElement('timetableLineKind').addEventListener('change',()=>{state.line.kind=timetableElement('timetableLineKind').value;state.line.selectedId='';state.line.stationCode='';state.line.board=null;state.line.status='idle';state.line.checkedAt=null;stopLinePolling();if(state.selected||state.current.selectedId)resetSelection();renderLinePanel();scheduleTimetableMapRefresh();});
-  timetableElement('timetableLineSearch').addEventListener('input',()=>{state.line.query=timetableElement('timetableLineSearch').value;renderLinePanel();});
-  timetableElement('timetableLineSelect').addEventListener('change',()=>chooseLine(timetableElement('timetableLineSelect').value));
+  timetableElement('timetableLineKind').addEventListener('change',()=>{
+    state.line.kind=timetableElement('timetableLineKind').value;state.line.selectedId='';state.line.stationCode='';state.line.board=null;state.line.status='idle';state.line.checkedAt=null;state.line.limit=8;
+    stopLinePolling();resetSelection();renderLinePanel();scheduleTimetableMapRefresh();
+  });
+  timetableElement('timetableLineSearch').addEventListener('input',()=>{
+    state.line.query=timetableElement('timetableLineSearch').value;
+    state.line.searched=true;state.line.limit=8;
+    fillLineList();
+  });
+  timetableElement('timetableLineSearch').addEventListener('keydown',event=>{
+    if(event.key!=='Enter' || !lineSearchTokens(state.line.query).length || !state.line.results.length)return;
+    event.preventDefault();
+    chooseLine(state.line.results[0].id);
+  });
+  timetableElement('timetableLineMore').addEventListener('click',()=>{state.line.limit+=12;fillLineList();});
   timetableElement('timetableLineStation').addEventListener('change',()=>{state.line.stationCode=timetableElement('timetableLineStation').value;state.line.board=null;state.line.status='idle';state.line.checkedAt=null;stopLinePolling();renderLineBoard();if(lineCanPoll())refreshLineBoard();});
   timetableElement('timetableRange').addEventListener('input',()=>{state.limit=12;updateResults();});
   timetableElement('timetableSearch').addEventListener('input',()=>{state.limit=12;updateResults();});

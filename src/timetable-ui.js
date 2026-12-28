@@ -4,7 +4,7 @@ import { fetchRadarPositions } from './live-source.js?v=19';
 import { displayPosition, isGpsObservation } from './live-placement.js?v=1';
 import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgressKind, liveTimeDiffers } from './timetable-follow.js';
-import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
+import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine, searchTimetableLines, lineSearchTokens, timetableLineEndpoints, stationForLineQuery } from './timetable-lines.js?v=27';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
 import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=35';
@@ -60,7 +60,7 @@ export async function initializeTimetableView(setupBasemap) {
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',datasetMeta:null,
     current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
-    line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null},
+    line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',searched:false,limit:8,results:[],listKey:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null},
     focus:{active:false,collapsed:false,ticker:null,path:null,pathKey:'',restore:null,zooming:false,pendingDraw:false,route:null,routeKey:'',markers:[],motion:new Map(),lastVehicles:new Map(),motionRaf:null}};
   function selectedLiveVehicle() {
     return state.current.selectedId ? state.current.vehicles.find(v=>v.id===state.current.selectedId) || null : null;
@@ -339,19 +339,42 @@ export async function initializeTimetableView(setupBasemap) {
       if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
     });
   }
-  function fillLineSelect() {
-    const select=timetableElement('timetableLineSelect'),query=timetableSearchText(state.line.query);
-    const lines=state.line.groups.filter(line=>line.kind===state.line.kind && (!query || line.search.includes(query)));
-    const previous=state.line.selectedId;
-    select.replaceChildren();
-    const placeholder=timetableNode('option',lines.length?t('line.choose'):t('line.noMatch'));
-    placeholder.value='';select.append(placeholder);
-    for(const line of lines) {
-      const option=timetableNode('option',line.label);option.value=line.id;select.append(option);
+  function fillLineList() {
+    const list=timetableElement('timetableLineList'),more=timetableElement('timetableLineMore');
+    const searching=lineSearchTokens(state.line.query).length>0;
+    timetableElement('timetableLineKindWrap').hidden=searching;
+    timetableElement('timetableLineKind').value=state.line.kind;
+    timetableElement('timetableLineListLabel').textContent=searching ? t('line.resultsAll') : t('line.select');
+    const lines=!state.index ? [] : searching ? searchTimetableLines(state.line.groups,state.line.query) : state.line.groups.filter(line=>line.kind===state.line.kind);
+    state.line.results=lines;
+    timetableElement('timetableLineCount').textContent=state.index ? formatLocaleNumber(lines.length) : '—';
+    const key=`${state.line.kind}|${state.line.query}`;
+    const scrollTop=key===state.line.listKey ? list.scrollTop : 0;
+    const focused=list.contains(document.activeElement) ? document.activeElement.dataset.lineId : '';
+    state.line.listKey=key;
+    list.replaceChildren();
+    const shown=lines.slice(0,state.line.limit);
+    const current=selectedLine();
+    if(!searching && current && lines.includes(current) && !shown.includes(current))shown.unshift(current);
+    more.hidden=shown.length>=lines.length;
+    more.textContent=t('line.moreN',{n:formatLocaleNumber(Math.max(0,lines.length-shown.length))});
+    if(!state.index){list.append(timetableNode('p',state.timetableStatus==='error'?t('line.noTimetable'):t('line.loading'),'timetable-empty'));return;}
+    if(!lines.length){list.append(timetableNode('p',t('line.noMatch'),'timetable-empty'));return;}
+    for(const line of shown) {
+      const selected=line.id===state.line.selectedId;
+      const button=timetableNode('button',undefined,'timetable-line-option');button.type='button';
+      button.dataset.lineId=line.id;button.dataset.lineLabel=line.label;
+      button.classList.toggle('selected',selected);
+      button.setAttribute('aria-pressed',String(selected));
+      const ends=timetableLineEndpoints(line);
+      const head=timetableNode('span',undefined,'timetable-line-option-head');
+      head.append(timetableNode('strong',line.route),timetableNode('small',line.kind==='commuter'?t('current.commuter'):'AV / LD / MD'));
+      button.append(head,timetableNode('span',ends.circular?t('line.circular',ends):`${ends.from} ↔ ${ends.to}`,'timetable-line-option-ends'));
+      button.addEventListener('click',()=>chooseLine(line.id));
+      list.append(button);
+      if(focused===line.id)button.focus({preventScroll:true});
     }
-    select.disabled=!state.index;
-    if(lines.some(line=>line.id===previous))select.value=previous;
-    else if(previous){state.line.selectedId='';state.line.stationCode='';}
+    list.scrollTop=scrollTop;
   }
   function fillLineStations(line) {
     const select=timetableElement('timetableLineStation');
@@ -364,8 +387,7 @@ export async function initializeTimetableView(setupBasemap) {
     }
     select.disabled=!line.stations.length;
     if(!line.codes.has(state.line.stationCode)) {
-      const query=timetableSearchText(state.line.query);
-      const searched=query ? line.stations.find(station=>timetableSearchText(station.name).includes(query)) : null;
+      const searched=stationForLineQuery(line,state.line.query);
       const anchor=line.stations.find(station=>station.name===line.anchor);
       state.line.stationCode=timetableStationCode((searched||anchor||line.stations[0])?.code);
     }
@@ -436,7 +458,7 @@ export async function initializeTimetableView(setupBasemap) {
     if(!rows.length)box.append(timetableNode('p',t('line.noneNow'),'timetable-empty'));
   }
   function maybeChooseDefaultLine() {
-    if(state.line.selectedId || !state.index || state.line.query)return false;
+    if(state.line.selectedId || !state.index || state.line.query || state.line.searched)return false;
     if(timetableLayout?.getAttribute('data-tab')!=='line')return false;
     const picked=pickDefaultTimetableLine(state.line.groups,{
       kind:state.line.kind,
@@ -455,7 +477,7 @@ export async function initializeTimetableView(setupBasemap) {
     const status=timetableElement('timetableLineStatus');
     if(!status)return;
     if(maybeChooseDefaultLine())return;
-    fillLineSelect();
+    fillLineList();
     const line=selectedLine();
     fillLineStations(line);
     timetableElement('timetableLineSearch').disabled=!state.index;
@@ -491,6 +513,8 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function chooseLine(id) {
     state.line.selectedId=id||'';
+    const chosen=selectedLine();
+    if(chosen)state.line.kind=chosen.kind;
     state.line.stationCode='';
     state.line.board=null;state.line.status='idle';state.line.checkedAt=null;
     stopLinePolling();
@@ -1332,9 +1356,21 @@ export async function initializeTimetableView(setupBasemap) {
   timetableElement('timetableCurrentType').addEventListener('change',()=>{state.current.limit=8;renderCurrentList();renderCurrentMap();updateCurrentStatus();});
   timetableElement('timetableCurrentMap').addEventListener('change',renderCurrentMap);
   timetableElement('timetableCurrentMore').addEventListener('click',()=>{state.current.limit+=8;renderCurrentList();});
-  timetableElement('timetableLineKind').addEventListener('change',()=>{state.line.kind=timetableElement('timetableLineKind').value;state.line.selectedId='';state.line.stationCode='';state.line.board=null;state.line.status='idle';state.line.checkedAt=null;stopLinePolling();if(state.selected||state.current.selectedId)resetSelection();renderLinePanel();scheduleTimetableMapRefresh();});
-  timetableElement('timetableLineSearch').addEventListener('input',()=>{state.line.query=timetableElement('timetableLineSearch').value;renderLinePanel();});
-  timetableElement('timetableLineSelect').addEventListener('change',()=>chooseLine(timetableElement('timetableLineSelect').value));
+  timetableElement('timetableLineKind').addEventListener('change',()=>{
+    state.line.kind=timetableElement('timetableLineKind').value;state.line.selectedId='';state.line.stationCode='';state.line.board=null;state.line.status='idle';state.line.checkedAt=null;state.line.limit=8;
+    stopLinePolling();resetSelection();renderLinePanel();scheduleTimetableMapRefresh();
+  });
+  timetableElement('timetableLineSearch').addEventListener('input',()=>{
+    state.line.query=timetableElement('timetableLineSearch').value;
+    state.line.searched=true;state.line.limit=8;
+    fillLineList();
+  });
+  timetableElement('timetableLineSearch').addEventListener('keydown',event=>{
+    if(event.key!=='Enter' || !lineSearchTokens(state.line.query).length || !state.line.results.length)return;
+    event.preventDefault();
+    chooseLine(state.line.results[0].id);
+  });
+  timetableElement('timetableLineMore').addEventListener('click',()=>{state.line.limit+=12;fillLineList();});
   timetableElement('timetableLineStation').addEventListener('change',()=>{state.line.stationCode=timetableElement('timetableLineStation').value;state.line.board=null;state.line.status='idle';state.line.checkedAt=null;stopLinePolling();renderLineBoard();if(lineCanPoll())refreshLineBoard();});
   timetableElement('timetableRange').addEventListener('input',()=>{state.limit=12;updateResults();});
   timetableElement('timetableSearch').addEventListener('input',()=>{state.limit=12;updateResults();});
