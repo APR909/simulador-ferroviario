@@ -17,11 +17,21 @@ export function trainIndicator(vehicle) {
   const cleaned=raw.replace(/[^\w./:-]/g,'').slice(0,8);
   return cleaned || liveIconKind(vehicle);
 }
+function publishedStationName(value) {
+  return typeof value==='string' ? value.trim() : '';
+}
+/** Published origin and destination only. Missing either end leaves the route off. */
+export function trainRouteLabel(vehicle) {
+  const origin=publishedStationName(vehicle?.origin),destination=publishedStationName(vehicle?.destination);
+  return origin && destination ? `${origin} → ${destination}` : '';
+}
 export function createLiveTrainIcon(vehicle,_area='national') {
   const kind=liveIconKind(vehicle),classes=kind==='C'?' commuter':kind==='AV'?' express':'';
-  // Color only: the published indicator stays in the marker title and popup.
+  const route=trainRouteLabel(vehicle);
+  const label=route ? `<span class="national-train-route">${escapeMarkerText(route)}</span>` : '';
+  // Keep the hit box on the dot so a neighbouring route label cannot steal the tap.
   return L.divIcon({className:'national-marker',
-    html:`<span class="national-marker-dot live-observed-pin${classes}" aria-hidden="true"></span>`,
+    html:`<span class="national-train-pin"><span class="national-marker-dot live-observed-pin${classes}" aria-hidden="true"></span>${label}</span>`,
     iconSize:[18,18],iconAnchor:[9,9]});
 }
 

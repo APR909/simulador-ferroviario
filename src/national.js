@@ -1,6 +1,6 @@
 import { LIVE_POLL_MS, summarizeLive, isExpressService } from './realtime.js?v=12';
 import { fetchLivePositions } from './live-source.js?v=19';
-import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind, trainIndicator } from './live-motion.js?v=15';
+import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind, trainIndicator, trainRouteLabel } from './live-motion.js?v=17';
 import { displayPosition, isGpsObservation } from './live-placement.js?v=1';
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=27';
 import { initializeLimitations } from './limitations.js?v=35';
@@ -173,11 +173,11 @@ function nationalVehicleMarker(vehicle) {
     title:t('popup.trainTitle',{service:vehicle.service_name || (commuter ? 'Cercanías' : 'AV / LD / MD'),label:vehicle.label || vehicle.id}),
     alt:t('popup.trainAlt',{label:vehicle.label || vehicle.id}),
   }).bindPopup(nationalLivePopup(vehicle));
-  marker.__liveKind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}`;return marker;
+  marker.__liveKind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}:${trainRouteLabel(vehicle)}`;return marker;
 }
 function updateNationalLiveMarker(marker,vehicle) {
   marker.setPopupContent(nationalLivePopup(vehicle));
-  const kind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}`;
+  const kind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}:${trainRouteLabel(vehicle)}`;
   if(kind!==marker.__liveKind){marker.setIcon(createLiveTrainIcon(vehicle,'national'));marker.__liveKind=kind;}
 }
 

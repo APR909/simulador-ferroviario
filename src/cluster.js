@@ -3,7 +3,7 @@
 export const CLUSTER_ZOOM = 8;
 export const CLUSTER_RADIUS_PX = 44;
 export const CLUSTER_CELL_PX = 56;
-export const TRAIN_OVERLAP_PX = 18;
+export const TRAIN_OVERLAP_PX = 72;
 
 export function shouldClusterMarkers(zoom, limit = CLUSTER_ZOOM) {
   return Number.isFinite(zoom) && zoom < limit;
