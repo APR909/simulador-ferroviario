@@ -62,6 +62,27 @@ export function stopProgressLabel(visit, index, visits, vehicle, options = {}) {
   return t(`progress.${kind === 'unobserved' ? 'unobserved' : kind}`);
 }
 
+/** Map dot for a detected train: the color follows the service type, and a
+ * synthetic position is drawn as a hollow ring of that same color. */
+export function timetableFleetDotStyle(vehicle, { mode = 'normal' } = {}) {
+  const commuter = vehicle?.type === 'commuter' || vehicle?.source === 'cercanias';
+  const color = commuter ? '#338d82' : '#367eb7';
+  const synthetic = vehicle?.fix_source === 'synthetic';
+  const dim = mode === 'dim';
+  const line = mode === 'line';
+  const radius = line ? 7 : dim ? 3 : 4;
+  if (synthetic) {
+    return {
+      radius: line ? 6 : radius, weight: line ? 3 : 2, color, dashArray: '2 2',
+      fillColor: color, fillOpacity: dim ? 0.05 : 0.15, opacity: dim ? 0.3 : 1,
+    };
+  }
+  return {
+    radius, weight: line ? 2.5 : 1, color: line ? '#ffffff' : '#d7e4ea',
+    fillColor: color, fillOpacity: dim ? 0.28 : line ? 1 : 0.9, opacity: dim ? 0.35 : line ? 1 : 0.9,
+  };
+}
+
 export function liveTimeDiffers(plannedMs, live) {
   if (!live || !Number.isFinite(plannedMs) || !Number.isFinite(live.time)) return false;
   if (Number.isInteger(live.delayMinutes) && live.delayMinutes !== 0) return true;

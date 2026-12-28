@@ -247,6 +247,15 @@ try {
   await linePage.locator(`#timetableLineList [data-line-label="${sevilla}"]`).click();
   await linePage.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
   await linePage.locator('#timetableLineStation').selectOption('51003');
+  assert.match(await linePage.locator('#timetableMap .timetable-board-station-label').innerText(),/Sevilla Santa Justa/);
+  assert.equal(await linePage.locator('#timetableMap .timetable-line-dot').count(),1,'el tren de la línea se resalta en el mapa');
+  await linePage.evaluate(()=>{
+    const map=window.__vialabMaps.find(item=>item.getContainer()?.id==='timetableMap');
+    map.eachLayer(layer=>layer.eachLayer?.(child=>{if(child.__vialabLineStop==='51100')child.fire('click');}));
+  });
+  assert.equal(await linePage.locator('#timetableLineStation').inputValue(),'51100','pulsar una parada elige la estación del tablón');
+  assert.match(await linePage.locator('#timetableMap .timetable-board-station-label').innerText(),/San Bernardo/);
+  await linePage.locator('#timetableLineStation').selectOption('51003');
   await linePage.locator('#timetableLineBoard .timetable-line-pass small.estimada').waitFor({timeout:15000});
   assert.match(await linePage.locator('#timetableLineBoard').innerText(),/23502/);
   assert.match(await linePage.locator('#timetableLineBoard .estimada').innerText(),/estimada/);
