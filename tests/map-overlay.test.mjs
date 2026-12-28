@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parseOverlayDocument, OVERLAY_KIND } from '../src/map-overlay.js';
-import { trainIndicator, escapeMarkerText } from '../src/live-motion.js';
+import { trainIndicator, trainRouteLabel, escapeMarkerText } from '../src/live-motion.js';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
@@ -34,6 +34,28 @@ test('el indicador del tren usa el código publicado y escapa el marcado', () =>
   assert.equal(trainIndicator({ label: '<img src=x>', source: 'cercanias' }), 'imgsrcx');
   assert.equal(trainIndicator({ source: 'larga_distancia', service_name: 'AVE' }), 'AV');
   assert.equal(escapeMarkerText('<b>x</b>'), '&lt;b&gt;x&lt;/b&gt;');
+});
+
+test('el trayecto del marcador usa solo origen y destino publicados', () => {
+  assert.equal(trainRouteLabel({
+    origin: 'Madrid - Chamartín - Clara Campoamor',
+    destination: 'Valencia - Joaquin Sorolla',
+  }), 'Madrid - Chamartín - Clara Campoamor → Valencia - Joaquin Sorolla');
+  assert.equal(trainRouteLabel({ origin: 'Madrid', destination: '' }), '');
+  assert.equal(trainRouteLabel({ origin: '  ', destination: 'Sevilla' }), '');
+  assert.equal(trainRouteLabel({ label: '05750' }), '');
+});
+
+test('el marcador nacional es un punto de color con el trayecto publicado y sin el código', async () => {
+  const motion = await read('../src/live-motion.js');
+  assert.match(motion, /national-marker-dot live-observed-pin/);
+  assert.match(motion, /trainRouteLabel/);
+  assert.match(motion, /escapeMarkerText\(route\)/);
+  assert.match(motion, /iconSize:\[18,18\]/);
+  assert.doesNotMatch(motion, /escapeMarkerText\(indicator\)/);
+  const national = await read('../src/national.js');
+  assert.match(national, /bindPopup\(nationalLivePopup\(vehicle\)\)/);
+  assert.match(national, /popup\.trainTitle/);
 });
 
 test('el mapa nacional declara la superposición y deja las LTV apagadas', async () => {

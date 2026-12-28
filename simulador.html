@@ -821,7 +821,7 @@ select:focus-visible,input:focus-visible{outline:3px solid #58b5a5;outline-offse
 .region-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.region-actions button{border:1px solid #e0e9df;border-radius:5px;background:#fff;padding:9px 10px;font-size:10px;font-weight:750;color:#718a7b;white-space:nowrap}.region-actions button:hover,.region-actions button.active{border-color:#bfdaca;background:#e9f4eb;color:#317a61}
 .map-wrap #nationalMap{position:absolute;inset:0;background-color:#e7ece7;background-image:linear-gradient(#dce5dc70 1px,transparent 1px),linear-gradient(90deg,#dce5dc70 1px,transparent 1px);background-size:32px 32px}
 .national-map-card{min-width:175px}.national-map-card .map-card-main strong{font-size:18px}.national-legend{gap:11px}.national-legend>div{display:flex;gap:6px;align-items:center}.national-live-key{display:inline-grid;place-items:center;font-style:normal;font-size:8px;font-weight:850;width:14px;height:14px;border-radius:50%;background:#276ba9;border:2px solid #fff;box-shadow:0 0 0 1px #276ba9;color:white}.national-live-key.commuter{background:#4b9b89;box-shadow:0 0 0 1px #4b9b89}
-.national-marker{border:0;background:transparent}.national-marker-dot{display:grid;place-items:center;width:auto;min-width:22px;height:22px;padding:0 6px;border:2px solid #fff;border-radius:999px;background:#286faa;color:#fff;box-shadow:0 2px 5px #193e5966;font:800 9px/1 system-ui,sans-serif;box-sizing:border-box}.national-marker-dot.commuter{background:#4b9b89}
+.national-marker{border:0;background:transparent;overflow:visible}.national-train-pin{display:flex;align-items:center;gap:4px;width:max-content;max-width:168px;pointer-events:none}.national-train-route{display:block;max-width:146px;padding:2px 5px;border-radius:3px;background:#f4f7f4f2;color:#1d3b32;font:700 9px/1.2 system-ui,sans-serif;box-shadow:0 1px 3px #0005;white-space:normal;overflow-wrap:anywhere;pointer-events:none}.national-marker-dot{display:block;flex:0 0 auto;width:14px;height:14px;margin:2px;padding:0;border:2px solid #fff;border-radius:50%;background:#286faa;box-shadow:0 1px 4px #162c3888;box-sizing:border-box;pointer-events:auto}.national-marker-dot.commuter{background:#278978}
 .national-popup small,.national-popup strong{display:block}.national-popup small{font-size:9px;font-weight:800;letter-spacing:.045em;color:#698b7c}.national-popup strong{margin-top:5px;font-size:13px;color:#243e36}.national-popup p{margin:5px 0 0;font-size:10px;line-height:1.4;color:#70887b}
 .national-bottom{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:1px 2px;color:#9bac9f;font-size:9px;font-weight:700;letter-spacing:.02em}.national-bottom a{color:#799688;text-decoration:none}.national-bottom a:hover{text-decoration:underline}
 @media(max-width:1180px){.demo-badge{display:none}}
@@ -986,11 +986,16 @@ html[data-theme="dark"] .cancel-card .ltv-card-head small,html[data-theme="dark"
 .motion-option{margin-top:9px}.motion-option input{accent-color:#6671be}
 .motion-disclaimer{font-size:9px;line-height:1.45;margin:8px 0;color:#657b86}
 .live-motion-caution{margin-top:8px!important;padding-top:7px;border-top:1px solid #e1e8e4;color:#795f4e!important;font-size:10px!important;line-height:1.4!important}
-.national-marker-dot.live-observed-pin,.real-train-pin.live-observed-pin{position:relative;box-sizing:border-box;width:auto;min-width:36px;height:22px;padding:0 7px;border:2px solid #fff;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:#286faa;color:#fff;box-shadow:0 1px 4px #162c3888;overflow:visible}
-.national-marker-dot.live-observed-pin.commuter,.real-train-pin.live-observed-pin.commuter{background:#278978}
-.national-marker-dot.live-observed-pin.express,.real-train-pin.live-observed-pin.express{background:#6254b4}
+.national-marker-dot.live-observed-pin{position:relative;box-sizing:border-box;width:14px;height:14px;min-width:14px;margin:2px;padding:0;border:2px solid #fff;border-radius:50%;display:block;background:#286faa;box-shadow:0 1px 4px #162c3888;overflow:visible}
+.national-marker-dot.live-observed-pin.commuter{background:#278978}
+.national-marker-dot.live-observed-pin.express{background:#6254b4}
+.real-train-pin.live-observed-pin{position:relative;box-sizing:border-box;width:auto;min-width:36px;height:22px;padding:0 7px;border:2px solid #fff;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:#286faa;color:#fff;box-shadow:0 1px 4px #162c3888;overflow:visible}
+.real-train-pin.live-observed-pin.commuter{background:#278978}
+.real-train-pin.live-observed-pin.express{background:#6254b4}
 .live-observed-pin b{position:static;font:800 10px/1 system-ui,sans-serif;letter-spacing:.01em;color:white}
 .is-interpolating .live-observed-pin{outline:2px dashed #f7c66d;outline-offset:2px}
+html[data-theme="dark"] .national-train-route{background:#e8f2ecf2;color:#163028}
+@media(max-width:650px){.national-train-pin{max-width:132px}.national-train-route{max-width:110px;font-size:8px;padding:2px 4px}}
 .national-live-key.express{background:#6254b4;font-size:7px}
 html[data-theme="dark"] .motion-disclaimer{color:#b8cdd3}
 html[data-theme="dark"] .live-popup .live-motion-caution,html[data-theme="dark"] .national-popup .live-motion-caution{color:#efd0b1!important;border-color:#456054}
@@ -3150,7 +3155,7 @@ function liveApiUrl(path, options = {}) {
 const CLUSTER_ZOOM = 8;
 const CLUSTER_RADIUS_PX = 44;
 const CLUSTER_CELL_PX = 56;
-const TRAIN_OVERLAP_PX = 34;
+const TRAIN_OVERLAP_PX = 72;
 
 function shouldClusterMarkers(zoom, limit = CLUSTER_ZOOM) {
   return Number.isFinite(zoom) && zoom < limit;
@@ -3765,13 +3770,22 @@ function trainIndicator(vehicle) {
   const cleaned=raw.replace(/[^\w./:-]/g,'').slice(0,8);
   return cleaned || liveIconKind(vehicle);
 }
+function publishedStationName(value) {
+  return typeof value==='string' ? value.trim() : '';
+}
+/** Published origin and destination only. Missing either end leaves the route off. */
+function trainRouteLabel(vehicle) {
+  const origin=publishedStationName(vehicle?.origin),destination=publishedStationName(vehicle?.destination);
+  return origin && destination ? `${origin} → ${destination}` : '';
+}
 function createLiveTrainIcon(vehicle,_area='national') {
   const kind=liveIconKind(vehicle),classes=kind==='C'?' commuter':kind==='AV'?' express':'';
-  const indicator=trainIndicator(vehicle);
-  const width=Math.max(44, 18 + indicator.length * 8);
+  const route=trainRouteLabel(vehicle);
+  const label=route ? `<span class="national-train-route">${escapeMarkerText(route)}</span>` : '';
+  // Keep the hit box on the dot so a neighbouring route label cannot steal the tap.
   return L.divIcon({className:'national-marker',
-    html:`<span class="national-marker-dot live-observed-pin${classes}"><b>${escapeMarkerText(indicator)}</b></span>`,
-    iconSize:[width,22],iconAnchor:[width/2,11]});
+    html:`<span class="national-train-pin"><span class="national-marker-dot live-observed-pin${classes}" aria-hidden="true"></span>${label}</span>`,
+    iconSize:[18,18],iconAnchor:[9,9]});
 }
 
 const MOTION_MAX_DURATION_MS=30000;
@@ -5121,11 +5135,11 @@ function nationalVehicleMarker(vehicle) {
     title:t('popup.trainTitle',{service:vehicle.service_name || (commuter ? 'Cercanías' : 'AV / LD / MD'),label:vehicle.label || vehicle.id}),
     alt:t('popup.trainAlt',{label:vehicle.label || vehicle.id}),
   }).bindPopup(nationalLivePopup(vehicle));
-  marker.__liveKind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}`;return marker;
+  marker.__liveKind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}:${trainRouteLabel(vehicle)}`;return marker;
 }
 function updateNationalLiveMarker(marker,vehicle) {
   marker.setPopupContent(nationalLivePopup(vehicle));
-  const kind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}`;
+  const kind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}:${trainRouteLabel(vehicle)}`;
   if(kind!==marker.__liveKind){marker.setIcon(createLiveTrainIcon(vehicle,'national'));marker.__liveKind=kind;}
 }
 
