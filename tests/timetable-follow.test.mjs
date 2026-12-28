@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { followedTrainName, stopProgressLabel, liveTimeDiffers, stationNamesMatch } from '../src/timetable-follow.js';
+import { followedTrainName, stopProgressLabel, liveTimeDiffers, stationNamesMatch, timetableFleetDotStyle } from '../src/timetable-follow.js';
 
 const visits = [
   { station: { name: 'Madrid-Chamartín-Clara Campoamor', latitude: 40.472, longitude: -3.682 } },
@@ -34,4 +34,18 @@ test('una hora estimada igual a la programada no se considera distinta', () => {
   const planned = Date.parse('2026-12-24T15:17:00Z');
   assert.equal(liveTimeDiffers(planned, { time: planned, delayMinutes: 0 }), false);
   assert.equal(liveTimeDiffers(planned, { time: planned + 5 * 60000, delayMinutes: 5 }), true);
+});
+
+test('el color del punto sigue el tipo de servicio y no el origen de la posición', () => {
+  const commuterFeed = timetableFleetDotStyle({ type: 'commuter', fix_source: 'feed', time_basis: 'feed' });
+  const commuterGps = timetableFleetDotStyle({ type: 'commuter', fix_source: 'gps', time_basis: 'vehicle' });
+  const longFeed = timetableFleetDotStyle({ type: 'long_distance', fix_source: 'feed', time_basis: 'feed' });
+  assert.equal(commuterFeed.fillColor, commuterGps.fillColor);
+  assert.notEqual(longFeed.fillColor, commuterFeed.fillColor);
+  const synthetic = timetableFleetDotStyle({ type: 'long_distance', fix_source: 'synthetic' });
+  assert.equal(synthetic.color, longFeed.fillColor);
+  assert.ok(synthetic.dashArray && synthetic.fillOpacity < longFeed.fillOpacity);
+  const line = timetableFleetDotStyle({ type: 'commuter' }, { mode: 'line' });
+  const dim = timetableFleetDotStyle({ type: 'commuter' }, { mode: 'dim' });
+  assert.ok(line.radius > dim.radius && line.fillOpacity > dim.fillOpacity);
 });

@@ -67,7 +67,7 @@ try {
   await page.locator('#timetableTabTimeline').click();
   await page.locator('#timetableResults .timetable-result').filter({hasText:'01307'}).first().click();
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/detectado en la última instantánea/);
-  assert.match(await page.locator('#timetableMapNotice').innerText(),/icono de tren ámbar es el tren detectado/);
+  assert.match(await page.locator('#timetableMapNotice').innerText(),/Tren detectado ·/);
   await page.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
   await page.locator('#timetableMap .timetable-selected-train').first().waitFor({timeout:15000});
   const markerAlign=await page.evaluate(()=>{
@@ -121,7 +121,7 @@ try {
   await card.click();
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/detectado en la última instantánea/);
   assert.equal(await page.locator('#timetableStops tr').count(),3);
-  assert.match(await page.locator('#timetableMapNotice').innerText(),/recorrido GPS histórico/);
+  assert.match(await page.locator('#timetableMapNotice').innerText(),/sin historial GPS/);
   await page.locator('#timetableCurrentMap').uncheck();
   assert.equal(await page.locator('#timetableCurrentMap').isChecked(),false);
   // If a provider reuses the same id for a different route, it must not be
@@ -137,7 +137,7 @@ try {
   await page.locator('.timetable-current-result').first().click();
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/sin itinerario GTFS inequívoco/);
   assert.match(await page.locator('#timetableStops').innerText(),/no hay una coincidencia única/);
-  assert.match(await page.locator('#timetableMapNotice').innerText(),/no representa el trazado real/);
+  assert.match(await page.locator('#timetableMapNotice').innerText(),/Tren detectado · (línea recta|vía OSM) de origen a destino/);
 
   const previous=calls;await page.locator('#showNational').click();await page.clock.fastForward(60000);
   assert.equal(calls,previous,'no debe consultar la flota desde la vista oculta');

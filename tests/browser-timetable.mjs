@@ -247,6 +247,15 @@ try {
   await linePage.locator(`#timetableLineList [data-line-label="${sevilla}"]`).click();
   await linePage.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});
   await linePage.locator('#timetableLineStation').selectOption('51003');
+  assert.match(await linePage.locator('#timetableMap .timetable-board-station-label').innerText(),/Sevilla Santa Justa/);
+  assert.equal(await linePage.locator('#timetableMap .timetable-line-dot').count(),1,'el tren de la línea se resalta en el mapa');
+  await linePage.evaluate(()=>{
+    const map=window.__vialabMaps.find(item=>item.getContainer()?.id==='timetableMap');
+    map.eachLayer(layer=>layer.eachLayer?.(child=>{if(child.__vialabLineStop==='51100')child.fire('click');}));
+  });
+  assert.equal(await linePage.locator('#timetableLineStation').inputValue(),'51100','pulsar una parada elige la estación del tablón');
+  assert.match(await linePage.locator('#timetableMap .timetable-board-station-label').innerText(),/San Bernardo/);
+  await linePage.locator('#timetableLineStation').selectOption('51003');
   await linePage.locator('#timetableLineBoard .timetable-line-pass small.estimada').waitFor({timeout:15000});
   assert.match(await linePage.locator('#timetableLineBoard').innerText(),/23502/);
   assert.match(await linePage.locator('#timetableLineBoard .estimada').innerText(),/estimada/);
@@ -294,6 +303,19 @@ try {
   const afterSwitch=await mapFits(linePage);
   assert.ok(Math.abs(afterSwitch.wrapH-afterSwitch.mapH)<=2 && Math.abs(afterSwitch.wrapW-afterSwitch.mapW)<=2,'al cambiar de línea el mapa debe rellenar el contenedor');
   assert.ok(Math.abs(afterSwitch.mapH-afterSwitch.leafletH)<=2 && Math.abs(afterSwitch.mapW-afterSwitch.leafletW)<=2,'tras cambiar de línea Leaflet debe recuperar el alto del contenedor');
+  await linePage.locator(`#timetableLineList [data-line-label="${sevilla}"]`).click();
+  await linePage.clock.fastForward(300);
+  await linePage.locator('#timetableMap .timetable-line-dot').click();
+  await linePage.locator('#timetableJourneyHeading').filter({hasText:'23502'}).waitFor({timeout:15000});
+  await linePage.locator(`#timetableLineList [data-line-label="${sevilla}"]`).click();
+  await linePage.locator('#timetableMapFocus').click();
+  await linePage.locator('#timetableFocus:not([hidden])').waitFor({timeout:10000});
+  await linePage.locator('#timetableFocusToggle').click();
+  await linePage.locator('#timetableMap .timetable-selected-train-marker').click();
+  await linePage.locator('#timetableJourneyHeading').filter({hasText:'23502'}).waitFor({state:'attached',timeout:15000});
+  assert.equal(await linePage.locator('#timetableFocus:not([hidden])').count(),1,'pulsar un tren en el modo foco abre ese tren');
+  await linePage.keyboard.press('Escape');
+  await linePage.locator(`#timetableLineList [data-line-label="${bilbao}"]`).click();
   await linePage.locator('#timetableLineSearch').fill('Media Cadiz');
   assert.equal(await linePage.locator('#timetableLineKind').isVisible(),false);
   assert.equal(await linePage.locator('#timetableLineList .timetable-line-option').count(),1,'la búsqueda cruza todos los tipos');

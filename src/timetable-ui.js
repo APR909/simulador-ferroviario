@@ -3,11 +3,11 @@ import { LIVE_POLL_MS, summarizeLive, recentTimestamp } from './realtime.js?v=12
 import { fetchRadarPositions } from './live-source.js?v=19';
 import { displayPosition, isGpsObservation } from './live-placement.js?v=1';
 import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
-import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgressKind, liveTimeDiffers } from './timetable-follow.js';
+import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgressKind, liveTimeDiffers, timetableFleetDotStyle } from './timetable-follow.js?v=2';
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine, searchTimetableLines, lineSearchTokens, timetableLineEndpoints, stationForLineQuery } from './timetable-lines.js?v=27';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=35';
+import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=36';
 import { t, localeTag, formatLocaleNumber, basisLabel } from './i18n.js';
 
 const timetableElement = id => document.getElementById(id);
@@ -55,6 +55,10 @@ export async function initializeTimetableView(setupBasemap) {
   map.attributionControl.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
   map.createPane('timetable-route'); map.getPane('timetable-route').style.zIndex='430';
   const routeRenderer=L.svg({pane:'timetable-route',padding:.5,updateWhenZooming:false});
+  map.createPane('timetable-stops'); map.getPane('timetable-stops').style.zIndex='440';
+  const stopRenderer=L.svg({pane:'timetable-stops',padding:.5,updateWhenZooming:false});
+  map.createPane('timetable-line-trains'); map.getPane('timetable-line-trains').style.zIndex='450';
+  const lineTrainRenderer=L.svg({pane:'timetable-line-trains',padding:.5,updateWhenZooming:false});
   const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),focusLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
   let spainNetwork=window.RAIL_SPAIN_SAMPLE||null;
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
@@ -242,7 +246,7 @@ export async function initializeTimetableView(setupBasemap) {
   function focusTrackWorker() {
     if(focusWorker)return focusWorker;
     try {
-      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=35',import.meta.url),{type:'module'});
+      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=36',import.meta.url),{type:'module'});
       focusWorker.onmessage=event=>{
         const waiter=focusWorkerWaiters.get(event.data?.id);
         if(!waiter)return;
@@ -313,6 +317,28 @@ export async function initializeTimetableView(setupBasemap) {
     else if(state.current.selectedId)drawUnmatchedCurrent(state.current.vehicles.find(v=>v.id===state.current.selectedId)||null,{focus:fit});
     else if(state.line.selectedId)drawLineOverview({fit});
   }
+  function drawLineBoardStation() {
+    for(const layer of drawing.getLayers())if(layer.__vialabBoardStation)drawing.removeLayer(layer);
+    const line=selectedLine();
+    if(!line || state.selected || state.current.selectedId)return;
+    const station=line.stations.find(item=>timetableStationCode(item.code)===state.line.stationCode);
+    if(!station || !Number.isFinite(station.latitude) || !Number.isFinite(station.longitude))return;
+    const icon=timetableNode('span',undefined,'timetable-board-station');
+    icon.append(timetableNode('span',t('line.boardStationMark',{station:station.name}),'timetable-board-station-label'));
+    const marker=L.marker([station.latitude,station.longitude],{
+      icon:L.divIcon({className:'timetable-board-station-marker',html:icon,iconSize:[18,18],iconAnchor:[9,9]}),
+      interactive:false,keyboard:false,zIndexOffset:500,
+    }).addTo(drawing);
+    marker.__vialabBoardStation=state.line.stationCode;
+  }
+  function chooseLineStation(code) {
+    const line=selectedLine();
+    if(!line || !line.codes.has(code))return;
+    state.line.stationCode=code;state.line.board=null;state.line.status='idle';state.line.checkedAt=null;
+    timetableElement('timetableLineStation').value=code;
+    stopLinePolling();renderLineBoard();drawLineBoardStation();
+    if(lineCanPoll())refreshLineBoard();
+  }
   function drawLineOverview({fit=true}={}) {
     const line=selectedLine();
     if(!line){armSelectedLinePulse('');return;}
@@ -323,18 +349,25 @@ export async function initializeTimetableView(setupBasemap) {
     const showLineTrack=tracked=>{
       if(!tracked)armSelectedLinePulse(`line:${line.id}`);
       timetableElement('timetableMapNotice').textContent=tracked
-        ? t('line.overviewTracked',{label:line.label})
-        : t('line.overviewChord',{label:line.label});
+        ? t('line.overviewTracked',{label:line.route})
+        : t('line.overviewChord',{label:line.route});
     };
     const tracked=drawCorridor(points,line.kind,`line:${line.id}`,showLineTrack);
     if(points.length>1)drawScheduleLine(points,{color:'#1f7a68',weight:3,opacity:tracked ? .7 : .85});
+    const drawn=new Set();
     for(const visit of visits) {
-      if(!Number.isFinite(visit.station.latitude) || !Number.isFinite(visit.station.longitude))continue;
-      L.circleMarker([visit.station.latitude,visit.station.longitude],{radius:4,color:'#fff',weight:1,fillColor:'#1f7a68',fillOpacity:1})
-        .bindTooltip(visit.station.name).addTo(drawing);
+      const code=timetableStationCode(visit.station.code);
+      if(!Number.isFinite(visit.station.latitude) || !Number.isFinite(visit.station.longitude) || !code || drawn.has(code))continue;
+      drawn.add(code);
+      const marker=L.circleMarker([visit.station.latitude,visit.station.longitude],{pane:'timetable-stops',renderer:stopRenderer,className:'timetable-line-stop',
+        radius:5,color:'#fff',weight:1.5,fillColor:'#1f7a68',fillOpacity:1,bubblingMouseEvents:false})
+        .bindTooltip(timetableNode('span',visit.station.name)).addTo(drawing);
+      marker.__vialabLineStop=code;
+      marker.on('click',()=>{if(!state.focus.active)chooseLineStation(code);});
     }
+    drawLineBoardStation();
     if(tracked || !spainNetwork?.features || points.length<2)showLineTrack(tracked);
-    else timetableElement('timetableMapNotice').textContent=t('line.overviewChord',{label:line.label});
+    else timetableElement('timetableMapNotice').textContent=t('line.overviewChord',{label:line.route});
     if(fit)scheduleTimetableMapRefresh(()=>{
       if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:11,animate:false});
     });
@@ -520,7 +553,7 @@ export async function initializeTimetableView(setupBasemap) {
     stopLinePolling();
     if(state.selected || state.current.selectedId)resetSelection();
     renderLinePanel();
-    if(!state.selected && !state.current.selectedId)drawLineOverview();
+    if(!state.selected && !state.current.selectedId){drawLineOverview();renderCurrentMap();}
     if(lineCanPoll())refreshLineBoard();
     scheduleTimetableMapRefresh(()=>{
       if(!state.selected && !state.current.selectedId)drawLineOverview();
@@ -872,13 +905,16 @@ export async function initializeTimetableView(setupBasemap) {
     const live=state.current;currentLayer.clearLayers();
     const enabled=timetableElement('timetableCurrentMap').checked;
     if(!enabled || state.focus.active)return;
-    const vehicles=live.filtered.slice(0,800);
+    const line=state.selected || live.selectedId ? null : selectedLine();
+    const onLine=new Set(line ? live.vehicles.filter(v=>vehicleOnTimetableLine(v,line,live.matches.get(v.id))).map(v=>v.id) : []);
+    const vehicles=live.filtered.slice(0,800).filter(v=>!onLine.has(v.id));
     const selectedVehicle=live.vehicles.find(v=>v.id===live.selectedId);
     if(selectedVehicle && !vehicles.some(v=>v.id===selectedVehicle.id))vehicles.push(selectedVehicle);
+    vehicles.push(...live.vehicles.filter(v=>onLine.has(v.id)));
     for(const vehicle of vehicles) {
-      const selected=vehicle.id===live.selectedId,commuter=!isGpsObservation(vehicle);
-      const following=Boolean(live.selectedId);
-      if(selected && state.focus.active)continue;
+      const selected=vehicle.id===live.selectedId,notGps=!isGpsObservation(vehicle);
+      const highlighted=onLine.has(vehicle.id);
+      const mode=highlighted ? 'line' : line || live.selectedId ? 'dim' : 'normal';
       const shown=displayPosition(vehicle) || vehicle;
       const marker=selected
         ? L.marker([shown.latitude,shown.longitude],{
@@ -887,16 +923,14 @@ export async function initializeTimetableView(setupBasemap) {
             alt:t('current.selectedAlt'),
           }).addTo(currentLayer)
         : L.circleMarker([shown.latitude,shown.longitude],{
-            radius:following?3:4,weight:1,
-            color:'#d7e4ea',
-            fillColor:commuter?'#338d82':'#367eb7',
-            fillOpacity:following?0.28:0.9,
-            opacity:following?0.35:0.9,
+            ...timetableFleetDotStyle(vehicle,{mode}),
+            ...(highlighted ? {pane:'timetable-line-trains',renderer:lineTrainRenderer,className:'timetable-line-dot',bubblingMouseEvents:false} : {}),
           }).addTo(currentLayer);
       if(selected){marker.__vialabSelectedTrain=true;marker.setZIndexOffset?.(900);}
+      marker.__vialabFleetDot={id:vehicle.id,mode};
       const tooltip=timetableNode('div');
       tooltip.append(timetableNode('strong',currentName(vehicle)),timetableNode('span',` · ${currentRoute(vehicle)}`));
-      tooltip.append(timetableNode('small',vehicle.fix_source==='synthetic'?t('current.synthetic'):commuter?t('current.feedTime'):t('current.vehicleTime')));
+      tooltip.append(timetableNode('small',vehicle.fix_source==='synthetic'?t('current.synthetic'):notGps?t('current.feedTime'):t('current.vehicleTime')));
       if(shown.projected)tooltip.append(timetableNode('small',t('current.projected')));
       marker.bindTooltip(tooltip);marker.on('click',()=>selectCurrent(vehicle.id));
     }
@@ -1221,6 +1255,15 @@ export async function initializeTimetableView(setupBasemap) {
         marker.__focusId=item.id;
         marker.__focusEstimated=item.estimated;
         marker.bindTooltip(item.tooltip);
+        if(item.id!=='estimate') {
+          const open=()=>{if(item.id!==state.current.selectedId)selectCurrent(item.id);};
+          marker.on('click',open);
+          marker.on('keydown',event=>{
+            if(event.originalEvent?.key!=='Enter' && event.originalEvent?.key!==' ')return;
+            L.DomEvent.stop(event);
+            open();
+          });
+        }
         return marker;
       });
       scheduleFocusMotion();
@@ -1371,7 +1414,7 @@ export async function initializeTimetableView(setupBasemap) {
     chooseLine(state.line.results[0].id);
   });
   timetableElement('timetableLineMore').addEventListener('click',()=>{state.line.limit+=12;fillLineList();});
-  timetableElement('timetableLineStation').addEventListener('change',()=>{state.line.stationCode=timetableElement('timetableLineStation').value;state.line.board=null;state.line.status='idle';state.line.checkedAt=null;stopLinePolling();renderLineBoard();if(lineCanPoll())refreshLineBoard();});
+  timetableElement('timetableLineStation').addEventListener('change',()=>chooseLineStation(timetableElement('timetableLineStation').value));
   timetableElement('timetableRange').addEventListener('input',()=>{state.limit=12;updateResults();});
   timetableElement('timetableSearch').addEventListener('input',()=>{state.limit=12;updateResults();});
   for(const id of ['timetableAV','timetableCommuter'])timetableElement(id).addEventListener('change',()=>{state.limit=12;updateResults();});

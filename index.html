@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap" data-i18n="skip.national">Saltar al mapa</a>
@@ -217,7 +217,7 @@
         <label class="field-label" for="timetableCurrentSearch" data-i18n="search.train">BUSCAR TREN, LÍNEA O ESTACIÓN</label>
         <input id="timetableCurrentSearch" class="timetable-search" type="search" autocomplete="off" data-i18n-placeholder="search.placeholder" placeholder="Ej. 13073, C1 o Sevilla">
         <div class="timetable-current-tools"><label for="timetableCurrentType" data-i18n="current.type">Tipo</label><select id="timetableCurrentType"><option value="all" data-i18n="current.all">Todos</option><option value="long_distance">AV / LD / MD</option><option value="commuter" data-i18n="current.commuter">Cercanías</option></select><label class="timetable-current-map-toggle"><input id="timetableCurrentMap" type="checkbox" checked> <span data-i18n="current.showPoints">Ver puntos en mapa</span></label></div>
-        <p class="timetable-current-legend" data-i18n="current.legend">Puntos: azul AV / LD / MD · verde Cercanías · icono de tren ámbar seleccionado.</p>
+        <p class="timetable-current-legend" data-i18n="current.legend">Puntos: azul AV / LD / MD · verde Cercanías · aro para posición sintética · icono de tren ámbar seleccionado.</p>
         <p id="timetableCurrentStatus" class="timetable-current-status" role="status" data-i18n="current.connecting">Conectando con la flota actual…</p>
         <div id="timetableCurrentResults" class="timetable-results timetable-current-results" data-i18n-aria="current.results" aria-label="Trenes detectados actualmente"></div>
         <button type="button" id="timetableCurrentMore" class="timetable-more" hidden data-i18n="current.more">Mostrar más recorridos</button>
@@ -303,6 +303,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=42"></script>
+  <script type="module" src="src/app.js?v=43"></script>
 </body>
 </html>

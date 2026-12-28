@@ -3,7 +3,7 @@
 // A timetable or board estimate never becomes a GPS observation.
 
 import { isTimetableBoardValueFresh } from './timetable.js?v=16';
-import { stationNamesMatch } from './timetable-follow.js';
+import { stationNamesMatch } from './timetable-follow.js?v=2';
 import { corridorFeatures, preferCorridorGroups } from './route-track.js?v=27';
 import { t, basisLabel } from './i18n.js';
 import { canDrawRadarSnap, decodeRadarTrackPath, displayPosition, isGpsObservation, nearestPointOnPolyline, SHORT_SNAP_METERS } from './live-placement.js?v=1';
