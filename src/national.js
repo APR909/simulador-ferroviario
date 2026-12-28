@@ -1,27 +1,32 @@
 import { LIVE_POLL_MS, summarizeLive, isExpressService } from './realtime.js?v=12';
 import { fetchLivePositions } from './live-source.js?v=19';
-import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind } from './live-motion.js?v=13';
+import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind, trainIndicator } from './live-motion.js?v=14';
 import { displayPosition, isGpsObservation } from './live-placement.js?v=1';
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=27';
 import { initializeLimitations } from './limitations.js?v=35';
 import { initializeCancellations } from './cancellations.js?v=35';
-import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
+import { clusterByPixel, clusterIcon, shouldClusterTrains, TRAIN_OVERLAP_PX } from './cluster.js';
+import { createOverlayHost, loadPublishedOverlay, parseOverlayDocument } from './map-overlay.js';
 import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
 import { t, localeTag, formatLocaleNumber } from './i18n.js';
 
 // National infrastructure is an OSM way extract, not a list of services.
 const NATIONAL_STYLE = {
-  service:{color:'#a8b9ac',weight:1.05,opacity:.58,pane:'nat-service'},
-  rail:{color:'#587a6d',weight:1.45,opacity:.77,pane:'nat-rail'},
-  narrow:{color:'#238994',weight:1.7,opacity:.9,pane:'nat-narrow'},
-  urban:{color:'#9e76b8',weight:1.6,opacity:.8,pane:'nat-urban'},
-  highspeed:{color:'#df644c',weight:2.8,opacity:.98,pane:'nat-highspeed'},
+  service:{color:'#a8b9ac',weight:0.7,opacity:.32,pane:'nat-service'},
+  rail:{color:'#6a877a',weight:1.05,opacity:.7,pane:'nat-rail'},
+  narrow:{color:'#3d8d94',weight:1.05,opacity:.68,pane:'nat-narrow'},
+  urban:{color:'#8d79a3',weight:0.9,opacity:.5,pane:'nat-urban'},
+  highspeed:{color:'#c56b56',weight:1.55,opacity:.86,pane:'nat-highspeed'},
 };
+const NATIONAL_SIMPLE_TRACKS = ['highspeed','rail','narrow'];
 const NATIONAL_ORDER = ['service','rail','narrow','urban','highspeed'];
 const NATIONAL_DARK_COLORS={service:'#779588',rail:'#a2cbb7',narrow:'#68d0db',urban:'#d2aaf2',highspeed:'#ff9676'};
-function nationalCurrentStyle(key) {
-  return {...NATIONAL_STYLE[key], color:document.documentElement.dataset.theme==='dark' ? NATIONAL_DARK_COLORS[key] : NATIONAL_STYLE[key].color};
+function nationalCurrentStyle(key, zoom = 6) {
+  const base={...NATIONAL_STYLE[key], color:document.documentElement.dataset.theme==='dark' ? NATIONAL_DARK_COLORS[key] : NATIONAL_STYLE[key].color};
+  if (zoom < 8) return {...base, weight:Math.max(0.65, base.weight * 0.72), opacity:Math.min(base.opacity, 0.78)};
+  if (zoom >= 12) return {...base, weight:base.weight * 1.35, opacity:Math.min(1, base.opacity + 0.08)};
+  return base;
 }
 const NATIONAL_REGIONS = {
   peninsula:{labelKey:'region.peninsulaLabel',bounds:[[35.05,-9.80],[44.20,4.60]]},
@@ -168,11 +173,12 @@ function nationalVehicleMarker(vehicle) {
     title:t('popup.trainTitle',{service:vehicle.service_name || (commuter ? 'Cercanías' : 'AV / LD / MD'),label:vehicle.label || vehicle.id}),
     alt:t('popup.trainAlt',{label:vehicle.label || vehicle.id}),
   }).bindPopup(nationalLivePopup(vehicle));
-  marker.__liveKind=liveIconKind(vehicle);return marker;
+  marker.__liveKind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}`;return marker;
 }
 function updateNationalLiveMarker(marker,vehicle) {
   marker.setPopupContent(nationalLivePopup(vehicle));
-  const kind=liveIconKind(vehicle);if(kind!==marker.__liveKind){marker.setIcon(createLiveTrainIcon(vehicle,'national'));marker.__liveKind=kind;}
+  const kind=`${liveIconKind(vehicle)}:${trainIndicator(vehicle)}`;
+  if(kind!==marker.__liveKind){marker.setIcon(createLiveTrainIcon(vehicle,'national'));marker.__liveKind=kind;}
 }
 
 /** Initialize once, when the Spain tab is first made visible. */
@@ -202,6 +208,58 @@ export async function initializeNationalMap(setupBasemap) {
   nationalAnimate.addEventListener('change',()=>nationalMotion.setEnabled(nationalAnimate.checked));
   const limitations=initializeLimitations(map);
   const cancellations=initializeCancellations(map);
+  const overlayHost=createOverlayHost(map);
+  const overlayToggle=nationalEl('nationalOverlayToggle');
+  const overlayStatus=nationalEl('nationalOverlayStatus');
+  const overlayFile=nationalEl('nationalOverlayFile');
+  function setOverlayStatus(document, error) {
+    if (!overlayStatus) return;
+    if (error) { overlayStatus.textContent=t('overlay.loadError'); return; }
+    if (!document) { overlayStatus.textContent=t('overlay.waiting'); return; }
+    overlayStatus.textContent=document.features.length
+      ? t('overlay.loaded',{n:document.features.length,name:document.name || t('overlay.heading')})
+      : t('overlay.empty');
+  }
+  async function applyOverlayDocument(document) {
+    overlayHost.setDocument(document);
+    if (overlayToggle) overlayToggle.disabled=!document.features.length;
+    if (overlayToggle && !document.features.length) overlayToggle.checked=false;
+    overlayHost.setEnabled(Boolean(overlayToggle?.checked));
+    setOverlayStatus(document);
+  }
+  overlayToggle?.addEventListener('change',()=>overlayHost.setEnabled(overlayToggle.checked));
+  overlayFile?.addEventListener('change',async()=>{
+    const file=overlayFile.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size>1_000_000) throw new Error('overlay too large');
+      const parsed=parseOverlayDocument(JSON.parse(await file.text()));
+      await applyOverlayDocument(parsed);
+      if (parsed.features.length && overlayToggle) { overlayToggle.checked=true; overlayHost.setEnabled(true); }
+    } catch (_) { setOverlayStatus(overlayHost.document(), true); }
+    overlayFile.value='';
+  });
+  loadPublishedOverlay().then(applyOverlayDocument).catch(()=>setOverlayStatus(null, true));
+  const tracksMaster=nationalEl('nationalTracks');
+  function syncTracksMaster() {
+    if (!tracksMaster) return;
+    tracksMaster.checked=NATIONAL_SIMPLE_TRACKS.every(key=>nationalEl(`nationalLayer-${key}`)?.checked);
+  }
+  tracksMaster?.addEventListener('change',()=>{
+    const want=tracksMaster.checked;
+    for (const key of NATIONAL_SIMPLE_TRACKS) {
+      const input=nationalEl(`nationalLayer-${key}`) || document.querySelector(`[data-national-layer="${key}"]`);
+      if (!input || input.checked===want) continue;
+      input.checked=want;
+      input.dispatchEvent(new Event('change'));
+    }
+    tracksMaster.checked=want;
+  });
+  const ltvToggle=nationalEl('ltvToggle');
+  const ltvChip=nationalEl('ltvMapStatus');
+  function syncLtvChip() { if (ltvChip) ltvChip.hidden=!ltvToggle?.checked; }
+  ltvToggle?.addEventListener('change', syncLtvChip);
+  syncLtvChip();
   let nationalInfraReady=null;
   const ensureNationalInfrastructure=()=>{
     if (!nationalInfraReady) nationalInfraReady=initializeInfrastructure(map,'national');
@@ -246,10 +304,13 @@ export async function initializeNationalMap(setupBasemap) {
       weight:6, opacity:1, className:selectedLineClass(), interactive:false, lineCap:'round', lineJoin:'round',
     }).addTo(map);
   }
-  window.addEventListener('vialab:themechange',()=>{
-    for (const key of NATIONAL_ORDER) if (layers[key]) layers[key].setStyle(nationalCurrentStyle(key));
+  function restyleNationalTracks() {
+    const zoom=map.getZoom();
+    for (const key of NATIONAL_ORDER) if (layers[key]) layers[key].setStyle(nationalCurrentStyle(key, zoom));
     if (selectedTrackFeature) showSelectedTrack(selectedTrackFeature);
-  });
+  }
+  window.addEventListener('vialab:themechange', restyleNationalTracks);
+  map.on('zoomend', restyleNationalTracks);
   window.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change',()=>{
     if (selectedTrackFeature) showSelectedTrack(selectedTrackFeature);
   });
@@ -270,8 +331,10 @@ export async function initializeNationalMap(setupBasemap) {
       const layer=layers[input.dataset.nationalLayer]; if (!layer) return;
       if (input.checked) layer.addTo(map); else map.removeLayer(layer);
       if (!input.checked && selectedTrackFeature?.[1]===input.dataset.nationalLayer) { clearSelectedTrack(); armSelectedLinePulse(''); }
+      syncTracksMaster();
     });
   }
+  syncTracksMaster();
   const legend=nationalEl('nationalLegend'), legendToggle=nationalEl('nationalLegendToggle'), legendBody=nationalEl('nationalLegendBody');
   const mobileLegend=window.matchMedia('(max-width:650px)');
   function setLegendOpen(open) {
@@ -281,9 +344,9 @@ export async function initializeNationalMap(setupBasemap) {
     legendToggle.setAttribute('aria-expanded', String(open));
     legendToggle.textContent=open ? t('legend.hide') : t('legend.show');
   }
-  setLegendOpen(!mobileLegend.matches);
+  setLegendOpen(false);
   legendToggle?.addEventListener('click',()=>setLegendOpen(legendBody.hidden));
-  mobileLegend.addEventListener?.('change', event=>setLegendOpen(!event.matches));
+  mobileLegend.addEventListener?.('change', ()=>setLegendOpen(false));
   function updateSourceStatus() {
     const set=(key,text,state)=>{
       const node=document.querySelector(`#sourceStatus [data-source="${key}"]`);
@@ -340,15 +403,16 @@ export async function initializeNationalMap(setupBasemap) {
     trainClusterLayer.clearLayers();
     const markers=[];
     liveLayer.eachLayer(layer=>{ if (layer.getLatLng) markers.push(layer); });
-    if (!shouldClusterMarkers(map.getZoom()) || markers.length<2) {
-      for (const marker of markers) setTrainMarkerVisible(marker,true);
-      return;
-    }
     const items=markers.map(marker=>{
       const latlng=marker.getLatLng();
       return {lat:latlng.lat,lon:latlng.lng,marker};
     });
-    const clusters=clusterByGrid((lat,lon)=>map.latLngToContainerPoint([lat,lon]), items);
+    const project=(lat,lon)=>map.latLngToContainerPoint([lat,lon]);
+    if (!shouldClusterTrains(project, items, TRAIN_OVERLAP_PX)) {
+      for (const marker of markers) setTrainMarkerVisible(marker,true);
+      return;
+    }
+    const clusters=clusterByPixel(project, items, TRAIN_OVERLAP_PX);
     for (const cluster of clusters) {
       if (cluster.count===1) { setTrainMarkerVisible(cluster.items[0].marker,true); continue; }
       for (const item of cluster.items) setTrainMarkerVisible(item.marker,false);
@@ -471,7 +535,7 @@ export async function initializeNationalMap(setupBasemap) {
     for (const feature of dataset.features) if (grouped[feature[1]] && Array.isArray(feature[6])) grouped[feature[1]].push(feature[6]);
     for (const key of NATIONAL_ORDER) {
       if (layers[key]) map.removeLayer(layers[key]);
-      const style=nationalCurrentStyle(key);
+      const style=nationalCurrentStyle(key, map.getZoom());
       layers[key]=L.polyline(grouped[key],{...style,renderer:renderers[key],interactive:false,smoothFactor:1.2});
       if (isVisible(key)) layers[key].addTo(map);
       nationalEl(`count-${key}`).textContent=formatLocaleNumber(dataset.counts[key]||0);
@@ -484,6 +548,7 @@ export async function initializeNationalMap(setupBasemap) {
     updateSourceStatus();
     nationalEl('nationalNotice').textContent=t('osm.ready');
     nationalEl('nationalNotice').parentElement.classList.remove('error');
+    nationalEl('nationalNotice').parentElement.hidden=true;
     renderStations();
     maybeLoadNationalInfrastructure();
   }
@@ -521,6 +586,7 @@ export async function initializeNationalMap(setupBasemap) {
   } catch (error) {
     nationalEl('nationalNotice').textContent=t('network.loadError',{error:error.message});
     nationalEl('nationalNotice').parentElement.classList.add('error');
+    nationalEl('nationalNotice').parentElement.hidden=false;
     console.error(error);
   }
   if (!document.hidden && !nationalEl('nationalView').hidden) refreshLive();
@@ -538,6 +604,7 @@ export async function initializeNationalMap(setupBasemap) {
     if (livePayload) { lastLiveKey=''; renderLive(); }
     else if (nationalEl('nationalLiveUpdated')?.textContent) updateSourceStatus();
     refreshTrainClusters();
+    setOverlayStatus(overlayHost.document());
     map.closePopup();
   });
   return {

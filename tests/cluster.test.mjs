@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clusterByPixel, clusterByGrid, shouldClusterMarkers, CLUSTER_ZOOM } from '../src/cluster.js';
+import { clusterByPixel, clusterByGrid, shouldClusterMarkers, shouldClusterTrains, CLUSTER_ZOOM } from '../src/cluster.js';
 
 const project = (lat, lon) => ({ x: lon * 10, y: lat * 10 });
 
@@ -32,4 +32,18 @@ test('solo agrupa por debajo del zoom de detalle y rechaza radios inválidos', (
   assert.equal(shouldClusterMarkers(CLUSTER_ZOOM), false);
   assert.equal(shouldClusterMarkers(11), false);
   assert.throws(() => clusterByPixel(project, [], 0));
+});
+
+test('los trenes solo se agrupan cuando los marcadores se tapan', () => {
+  const spread = [
+    { id: 'a', lat: 40.4, lon: -3.7 },
+    { id: 'b', lat: 37.4, lon: -6.0 },
+  ];
+  const stacked = [
+    { id: 'c', lat: 40.40, lon: -3.70 },
+    { id: 'd', lat: 40.41, lon: -3.71 },
+  ];
+  assert.equal(shouldClusterTrains(project, spread, 5), false);
+  assert.equal(shouldClusterTrains(project, stacked, 5), true);
+  assert.equal(shouldClusterTrains(project, [spread[0]], 5), false);
 });

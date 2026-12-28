@@ -165,6 +165,7 @@ export function initializeLimitations(map) {
       el('ltvQueryDate').textContent=mode==='loading' ? t('ltv.loading') : t('ltv.noSnapshot');
       el('ltvMapStatus').textContent=t('ltv.mapNone');
       el('ltvMapStatus').className='ltv-map-status warning';
+      el('ltvMapStatus').hidden=!enabled();
       el('ltvListSummary').textContent=t('ltv.noRecords');
       el('ltvUnlocatedSummary').textContent=t('ltv.noRecords');
       el('ltvCoverage').textContent=t('ltv.unknownCount');
@@ -183,6 +184,7 @@ export function initializeLimitations(map) {
       ? (freshness==='stale' ? t('ltv.mapStale',{day:ltvDay(snapshot.source_edited_at)}) : mode!=='server' ? t('ltv.mapSnapshot',{day:ltvDay(snapshot.source_edited_at)}) : freshness==='unknown' ? t('ltv.mapUnknown',{day:ltvDay(snapshot.source_edited_at)}) : t('ltv.mapLive',{day:ltvDay(snapshot.source_edited_at)}))
       : t('ltv.mapHidden');
     el('ltvMapStatus').className='ltv-map-status warning';
+    el('ltvMapStatus').hidden=!enabled();
     const unknown=Math.max(0,Number(snapshot.unknown_classification)||0);
     el('ltvCoverage').textContent=t('ltv.coverageLine',{stale:freshness==='stale' ? t('ltv.coverageStale') : '',unlocated:snapshot.unlocated.length,unknown:unknown ? t('ltv.unknownPk',{n:unknown}) : '',catalog:ltvDisplayTime(snapshot.catalog_edited_at)});
     el('ltvListSummary').textContent=t('ltv.listCount',{n:snapshot.records.length});

@@ -2,7 +2,7 @@
 
 Demo publicada: [https://apr909.github.io/simulador-ferroviario/](https://apr909.github.io/simulador-ferroviario/)
 
-Vía Lab es un mapa ferroviario web. La vista inicial **España** muestra vías de OpenStreetMap, posiciones recientes de Renfe cuando la fuente las publica y las limitaciones temporales de velocidad de Adif como instantánea fechada. **Itinerarios** permite consultar horarios programados de las últimas 24 horas; no reproduce un histórico GPS. Al seleccionar un tren detectado, el mapa lo marca con un icono de tren ámbar en la posición GPS publicada. Al seleccionar una línea, un viaje o una vía, el trazo parpadea 3 segundos y después queda iluminado.
+Vía Lab es un mapa ferroviario web. La vista inicial **España** muestra el mapa de fondo, vías en trazo simple y cada tren observado con su indicativo publicado. Las limitaciones Adif, las cancelaciones y una **capa extra** se encienden como superposición: el mapa se mantiene y esa información se añade encima, sin depender solo de las capas OSM. La capa extra lee `data/mapa-overlay.json` o un JSON local con el mismo formato; si no hay elementos publicados, no se dibuja nada. **Itinerarios** permite consultar horarios programados de las últimas 24 horas; no reproduce un histórico GPS. Al seleccionar un tren detectado, el mapa lo marca con un icono de tren ámbar en la posición GPS publicada. Al seleccionar una línea, un viaje o una vía, el trazo parpadea 3 segundos y después queda iluminado.
 
 En GitHub Pages la aplicación es estática: las posiciones se consultan a través de RadarDeTrenes. Las cancelaciones AV y las LTV en directo pasan por el Worker público [https://vialab-live.vialab-live.workers.dev](https://vialab-live.vialab-live.workers.dev) cuando la publicación inyecta esa URL; si el Worker no está configurado, las LTV usan la instantánea y las cancelaciones siguen necesitando `servidor.py`. No es un sistema de control ferroviario ni debe usarse para operar trenes.
 
@@ -242,6 +242,8 @@ src/app.js                         cambio de vista, tema y mapa de fondo
 data/espana-osm.json               fragmentos y atributos OSM nacionales, paradas
 data/infraestructura-osm.json      señales, agujas, cruces e hitos OSM
 data/limitaciones-adif.json        instantánea LTV fechada, atribuida a Adif
+data/mapa-overlay.json            capa extra del mapa; vacía si no hay datos publicados
+src/map-overlay.js                 superposición independiente de las capas OSM
 data/europe-madrid-tzdb-2026c.tzif respaldo IANA para la zona Europe/Madrid
 data/TZDB-README.txt               procedencia y licencia del archivo TZif
 scripts/importar_espana_osm.py     extracción nacional desde los dos PBF

@@ -8,13 +8,22 @@ import { displayPosition, isGpsObservation, motionTrackPath, sampleTrackPath } f
 export function liveIconKind(vehicle) {
   return vehicle.source==='cercanias' ? 'C' : isExpressService(vehicle.service_name) ? 'AV' : 'R';
 }
+export function escapeMarkerText(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+/** Published train code, never a guessed commercial name. */
+export function trainIndicator(vehicle) {
+  const raw=typeof vehicle?.label==='string' ? vehicle.label.trim() : '';
+  const cleaned=raw.replace(/[^\w./:-]/g,'').slice(0,8);
+  return cleaned || liveIconKind(vehicle);
+}
 export function createLiveTrainIcon(vehicle,_area='national') {
   const kind=liveIconKind(vehicle),classes=kind==='C'?' commuter':kind==='AV'?' express':'';
-  const pin='national-marker-dot';
-  const wrapper='national-marker';
-  const svg='<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16"><rect x="4" y="2" width="12" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 5.3h7v4.2h-7zM6 17l1.6-2m6.4 2-1.6-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="7" cy="12.5" r=".8" fill="currentColor"/><circle cx="13" cy="12.5" r=".8" fill="currentColor"/></svg>';
-  return L.divIcon({className:wrapper,html:`<span class="${pin} live-observed-pin${classes}">${svg}<b>${kind}</b></span>`,
-                    iconSize:[32,32],iconAnchor:[16,16]});
+  const indicator=trainIndicator(vehicle);
+  const width=Math.max(44, 18 + indicator.length * 8);
+  return L.divIcon({className:'national-marker',
+    html:`<span class="national-marker-dot live-observed-pin${classes}"><b>${escapeMarkerText(indicator)}</b></span>`,
+    iconSize:[width,22],iconAnchor:[width/2,11]});
 }
 
 export const MOTION_MAX_DURATION_MS=30000;
