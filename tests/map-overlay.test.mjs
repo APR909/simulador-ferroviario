@@ -36,6 +36,16 @@ test('el indicador del tren usa el código publicado y escapa el marcado', () =>
   assert.equal(escapeMarkerText('<b>x</b>'), '&lt;b&gt;x&lt;/b&gt;');
 });
 
+test('el marcador nacional es un punto de color sin el indicativo dibujado', async () => {
+  const motion = await read('../src/live-motion.js');
+  assert.match(motion, /national-marker-dot live-observed-pin/);
+  assert.doesNotMatch(motion, /escapeMarkerText\(indicator\)/);
+  assert.match(motion, /iconSize:\[18,18\]/);
+  const national = await read('../src/national.js');
+  assert.match(national, /bindPopup\(nationalLivePopup\(vehicle\)\)/);
+  assert.match(national, /popup\.trainTitle/);
+});
+
 test('el mapa nacional declara la superposición y deja las LTV apagadas', async () => {
   const html = await read('../index.html');
   assert.match(html, /id="nationalOverlayToggle"/);

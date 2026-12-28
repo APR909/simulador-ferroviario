@@ -47,6 +47,8 @@ try {
   await p.goto(baseUrl+'/?lang=es',{waitUntil:'domcontentloaded'});await nationalReady(p);
   await p.waitForFunction(()=>document.querySelector('#nationalAVCount')?.textContent==='2');
   assert.equal(await p.locator('.national-marker').count(),2);
+  assert.equal(await p.locator('.national-marker-dot').count(),2);
+  assert.equal((await p.locator('.national-marker').allInnerTexts()).join('').trim(),'');
   assert.match(await p.locator('#nationalAVStatus').innerText(),/RadarDeTrenes/);
   assert.match(await p.locator('#nationalExpressCount').innerText(),/identificada: 1/);
   await p.locator('#nationalExpressOnly').check();assert.equal(await p.locator('.national-marker').count(),1);

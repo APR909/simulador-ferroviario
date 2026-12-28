@@ -19,11 +19,10 @@ export function trainIndicator(vehicle) {
 }
 export function createLiveTrainIcon(vehicle,_area='national') {
   const kind=liveIconKind(vehicle),classes=kind==='C'?' commuter':kind==='AV'?' express':'';
-  const indicator=trainIndicator(vehicle);
-  const width=Math.max(44, 18 + indicator.length * 8);
+  // Color only: the published indicator stays in the marker title and popup.
   return L.divIcon({className:'national-marker',
-    html:`<span class="national-marker-dot live-observed-pin${classes}"><b>${escapeMarkerText(indicator)}</b></span>`,
-    iconSize:[width,22],iconAnchor:[width/2,11]});
+    html:`<span class="national-marker-dot live-observed-pin${classes}" aria-hidden="true"></span>`,
+    iconSize:[18,18],iconAnchor:[9,9]});
 }
 
 export const MOTION_MAX_DURATION_MS=30000;
