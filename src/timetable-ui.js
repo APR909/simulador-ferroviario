@@ -1,12 +1,13 @@
 import { TIMETABLE_URL, TIMETABLE_WINDOW_MS, TIMETABLE_BOARD_REFRESH_MS, TIMETABLE_BOARD_MAX_AGE_MS, indexTimetable, findTimetableJourneys, formatTimetableTime, timetableSearchText, madridCalendarDate, matchBoardEvent, createBoardSource, isTimetableBoardFresh, isTimetableBoardValueFresh } from './timetable.js?v=16';
 import { LIVE_POLL_MS, summarizeLive, recentTimestamp } from './realtime.js?v=12';
-import { fetchRadarPositions } from './live-source.js?v=18';
+import { fetchRadarPositions } from './live-source.js?v=19';
+import { displayPosition, isGpsObservation } from './live-placement.js?v=1';
 import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
 import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgressKind, liveTimeDiffers } from './timetable-follow.js';
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=33';
+import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=34';
 import { t, localeTag, formatLocaleNumber, basisLabel } from './i18n.js';
 
 const timetableElement = id => document.getElementById(id);
@@ -241,7 +242,7 @@ export async function initializeTimetableView(setupBasemap) {
   function focusTrackWorker() {
     if(focusWorker)return focusWorker;
     try {
-      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=33',import.meta.url),{type:'module'});
+      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=34',import.meta.url),{type:'module'});
       focusWorker.onmessage=event=>{
         const waiter=focusWorkerWaiters.get(event.data?.id);
         if(!waiter)return;
@@ -793,7 +794,8 @@ export async function initializeTimetableView(setupBasemap) {
     const stops=state.index?.metadata?.stops || [],origin=timetableBoardCode(vehicle.origin_code),destination=timetableBoardCode(vehicle.destination_code);
     const start=!vehicle.route_ambiguous && origin ? stops.find(s=>timetableBoardCode(s[0])===origin) : null;
     const end=!vehicle.route_ambiguous && destination ? stops.find(s=>timetableBoardCode(s[0])===destination) : null;
-    const points=[[vehicle.latitude,vehicle.longitude]];
+    const shown=displayPosition(vehicle) || vehicle;
+    const points=[[shown.latitude,shown.longitude]];
     if(start && end && [start[2],start[3],end[2],end[3]].every(Number.isFinite)) {
       const endpoints=[[start[2],start[3]],[end[2],end[3]]];
       const tracked=drawCorridor(endpoints,'',`current:${vehicle.id}`,ready=>{
@@ -850,16 +852,17 @@ export async function initializeTimetableView(setupBasemap) {
     const selectedVehicle=live.vehicles.find(v=>v.id===live.selectedId);
     if(selectedVehicle && !vehicles.some(v=>v.id===selectedVehicle.id))vehicles.push(selectedVehicle);
     for(const vehicle of vehicles) {
-      const selected=vehicle.id===live.selectedId,commuter=vehicle.time_basis==='feed';
+      const selected=vehicle.id===live.selectedId,commuter=!isGpsObservation(vehicle);
       const following=Boolean(live.selectedId);
       if(selected && state.focus.active)continue;
+      const shown=displayPosition(vehicle) || vehicle;
       const marker=selected
-        ? L.marker([vehicle.latitude,vehicle.longitude],{
+        ? L.marker([shown.latitude,shown.longitude],{
             icon:selectedTrainIcon(),keyboard:true,zIndexOffset:900,
             title:t('current.selectedTitle',{name:currentName(vehicle)}),
             alt:t('current.selectedAlt'),
           }).addTo(currentLayer)
-        : L.circleMarker([vehicle.latitude,vehicle.longitude],{
+        : L.circleMarker([shown.latitude,shown.longitude],{
             radius:following?3:4,weight:1,
             color:'#d7e4ea',
             fillColor:commuter?'#338d82':'#367eb7',
@@ -869,7 +872,8 @@ export async function initializeTimetableView(setupBasemap) {
       if(selected){marker.__vialabSelectedTrain=true;marker.setZIndexOffset?.(900);}
       const tooltip=timetableNode('div');
       tooltip.append(timetableNode('strong',currentName(vehicle)),timetableNode('span',` · ${currentRoute(vehicle)}`));
-      tooltip.append(timetableNode('small',commuter?t('current.feedTime'):t('current.vehicleTime')));
+      tooltip.append(timetableNode('small',vehicle.fix_source==='synthetic'?t('current.synthetic'):commuter?t('current.feedTime'):t('current.vehicleTime')));
+      if(shown.projected)tooltip.append(timetableNode('small',t('current.projected')));
       marker.bindTooltip(tooltip);marker.on('click',()=>selectCurrent(vehicle.id));
     }
   }
@@ -987,7 +991,7 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function updateFocusButtons() {
     const enabled=focusAvailable();
-    for(const id of ['timetableLineFocus','timetableMapFocus','timetableJourneyFocus']) {
+    for(const id of ['timetableMapFocus']) {
       const button=timetableElement(id);if(!button)continue;
       button.disabled=!enabled;
       button.setAttribute('aria-pressed',String(state.focus.active));
@@ -1233,7 +1237,7 @@ export async function initializeTimetableView(setupBasemap) {
     updateFocusMarkers();
     if(fit) {
       const vehicles=focusFollowedVehicles();
-      const focusPoints=vehicles.map(vehicle=>[vehicle.latitude,vehicle.longitude]).filter(point=>point.every(Number.isFinite));
+      const focusPoints=vehicles.map(vehicle=>{const shown=displayPosition(vehicle);return shown?[shown.latitude,shown.longitude]:null;}).filter(point=>point&&point.every(Number.isFinite));
       const boundsPoints=path.points.length?path.points:focusPoints;
       scheduleTimetableMapRefresh(()=>{
         if(mapIsZooming())return;
@@ -1311,7 +1315,7 @@ export async function initializeTimetableView(setupBasemap) {
     state.focus.restore?.focus?.({preventScroll:true});
     state.focus.restore=null;
   }
-  for(const id of ['timetableLineFocus','timetableMapFocus','timetableJourneyFocus'])timetableElement(id)?.addEventListener('click',enterFocusMode);
+  timetableElement('timetableMapFocus')?.addEventListener('click',enterFocusMode);
   timetableElement('timetableFocusExit')?.addEventListener('click',exitFocusMode);
   timetableElement('timetableFocusToggle')?.addEventListener('click',()=>setFocusCollapsed(!state.focus.collapsed));
   function refreshFocusData() {

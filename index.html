@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap" data-i18n="skip.national">Saltar al mapa</a>
@@ -58,13 +58,45 @@
   </header>
 
   <div class="app-layout view national-view" id="nationalView">
-    <aside class="sidebar national-sidebar" data-i18n-aria="national.sidebar" aria-label="Capas de la red ferroviaria nacional">
+    <button type="button" id="nationalLayersToggle" class="national-layers-toggle" aria-expanded="false" aria-controls="nationalSidebar" data-i18n="national.layersOpen">Capas y trenes</button>
+    <aside class="sidebar national-sidebar" id="nationalSidebar" data-i18n-aria="national.sidebar" aria-label="Capas de la red ferroviaria nacional">
       <div class="side-intro national-intro">
-        <div class="eyebrow"><span class="index-tag" data-i18n="national.index">01 / RED NACIONAL</span><span class="mini-line"></span></div>
-        <h1><span data-i18n="national.heading1">España en</span><br> <span data-i18n="national.heading2">movimiento</span><span class="heading-dot">.</span></h1>
-        <p data-i18n="national.intro">Vías ferroviarias de OpenStreetMap y posiciones observadas de Renfe cuando son recientes.</p>
-        <p class="independent-note" data-i18n="independent.note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
+        <p data-i18n="national.intro">Mapa nacional. Datos recientes cuando la fuente los publica.</p>
       </div>
+
+      <section class="panel-section national-live" aria-labelledby="national-live-heading">
+        <div class="section-title"><h2 id="national-live-heading"><span class="live-dot"></span> <span data-i18n="live.heading">TRENES OBSERVADOS</span></h2><span id="nationalLiveBadge" class="live-badge" data-i18n="status.checking">VERIFICANDO</span></div>
+        <div class="national-feed-card">
+          <div class="national-feed-title"><b data-i18n="live.av">Renfe AV / Larga / Media</b><strong id="nationalAVCount">—</strong></div>
+          <small id="nationalAVStatus" data-i18n="live.consulting">Consultando…</small>
+          <small id="nationalExpressCount" data-i18n="live.expressWait">Alta velocidad identificada: —</small>
+        </div>
+        <div class="national-feed-card">
+          <div class="national-feed-title"><b data-i18n="live.commuter">Renfe Cercanías</b><strong id="nationalCCCount">—</strong></div>
+          <small id="nationalCCStatus" data-i18n="live.consulting">Consultando…</small>
+        </div>
+        <label class="national-train-option"><input type="checkbox" id="nationalLongDistance" checked><span data-i18n="live.showLong">Mostrar AV / LD / MD de Renfe</span></label>
+        <label class="national-train-option"><input type="checkbox" id="nationalCommuter"><span data-i18n="live.showCommuter">Mostrar Cercanías de Renfe</span></label>
+        <label class="national-train-option"><input type="checkbox" id="nationalExpressOnly" disabled><span data-i18n="live.expressOnly">Solo alta velocidad / AVE / Avlo / Avant</span></label>
+        <label class="national-train-option motion-option"><input type="checkbox" id="nationalAnimate" checked><span data-i18n="live.animate">Animar entre observaciones</span></label>
+        <p id="nationalMotionStatus" class="motion-disclaimer" data-i18n="live.motion">Movimiento estimado entre dos observaciones con hora individual, siguiendo trackPath o la vía OSM si está disponible. Nunca avanza más allá del último dato.</p>
+        <p id="nationalServiceInfo" class="national-hint" data-i18n="live.serviceInfo">El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.</p>
+        <p class="national-disclaimer" data-i18n="live.disclaimer"><b>No es el total de trenes.</b> Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.</p>
+        <div class="live-footer"><span id="nationalLiveUpdated" data-i18n="live.waiting">A la espera de datos</span><button type="button" id="nationalLiveRefresh" data-i18n="action.refresh">Actualizar ↻</button></div>
+      </section>
+
+      <section class="panel-section national-layers" aria-labelledby="national-layers-heading">
+        <div class="section-title"><h2 id="national-layers-heading" data-i18n="layers.heading">CAPAS DE INFRAESTRUCTURA</h2><span class="section-number">OSM</span></div>
+        <label class="national-layer"><input type="checkbox" data-national-layer="highspeed" checked><span class="national-swatch highspeed"></span><span><b data-i18n="layers.highspeed">Alta velocidad</b><small data-i18n="layers.highspeedHint">Etiquetada highspeed=yes</small></span><strong id="count-highspeed">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="rail" checked><span class="national-swatch rail"></span><span><b data-i18n="layers.rail">Ferrocarril convencional</b><small data-i18n="layers.railHint">Vías OSM railway=rail</small></span><strong id="count-rail">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="narrow" checked><span class="national-swatch narrow"></span><span><b data-i18n="layers.narrow">Vía estrecha</b><small data-i18n="layers.narrowHint">Red ferroviaria</small></span><strong id="count-narrow">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="urban" checked><span class="national-swatch urban"></span><span><b data-i18n="layers.urban">Metro y tranvía</b><small data-i18n="layers.urbanHint">También en Canarias</small></span><strong id="count-urban">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="service" checked><span class="national-swatch service"></span><span><b data-i18n="layers.service">Vías de servicio</b><small data-i18n="layers.serviceHint">Apartaderos y maniobras</small></span><strong id="count-service">—</strong></label>
+        <p class="national-hint" data-i18n="layers.hint">Cifras en fragmentos OSM, no en líneas comerciales. Toca una vía para consultar sus etiquetas.</p>
+      </section>
+
+      <details class="national-more" id="nationalMore">
+        <summary data-i18n="national.more">Más</summary>
 
       <section class="panel-section national-cancellations" aria-labelledby="cancel-heading">
         <div class="section-title"><h2 id="cancel-heading" data-i18n="cancel.heading">CANCELACIONES AV · RENFE</h2><span id="cancelBadge" class="live-badge offline" data-i18n="status.loading">CARGANDO</span></div>
@@ -99,16 +131,6 @@
         <a class="ltv-incidents-link" href="https://www.adif.es/viajeros/estado-de-la-red" target="_blank" rel="noopener noreferrer" data-i18n="ltv.incidents">Consultar cortes y avisos actuales en Adif ↗</a>
       </section>
 
-      <section class="panel-section national-layers" aria-labelledby="national-layers-heading">
-        <div class="section-title"><h2 id="national-layers-heading" data-i18n="layers.heading">CAPAS DE INFRAESTRUCTURA</h2><span class="section-number">OSM</span></div>
-        <label class="national-layer"><input type="checkbox" data-national-layer="highspeed" checked><span class="national-swatch highspeed"></span><span><b data-i18n="layers.highspeed">Alta velocidad</b><small data-i18n="layers.highspeedHint">Etiquetada highspeed=yes</small></span><strong id="count-highspeed">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="rail" checked><span class="national-swatch rail"></span><span><b data-i18n="layers.rail">Ferrocarril convencional</b><small data-i18n="layers.railHint">Vías OSM railway=rail</small></span><strong id="count-rail">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="narrow" checked><span class="national-swatch narrow"></span><span><b data-i18n="layers.narrow">Vía estrecha</b><small data-i18n="layers.narrowHint">Red ferroviaria</small></span><strong id="count-narrow">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="urban" checked><span class="national-swatch urban"></span><span><b data-i18n="layers.urban">Metro y tranvía</b><small data-i18n="layers.urbanHint">También en Canarias</small></span><strong id="count-urban">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="service" checked><span class="national-swatch service"></span><span><b data-i18n="layers.service">Vías de servicio</b><small data-i18n="layers.serviceHint">Apartaderos y maniobras</small></span><strong id="count-service">—</strong></label>
-        <p class="national-hint" data-i18n="layers.hint">Cifras en fragmentos OSM, no en líneas comerciales. Toca una vía para consultar sus etiquetas.</p>
-      </section>
-
       <section class="panel-section national-infra" aria-labelledby="national-infra-heading">
         <div class="section-title"><h2 id="national-infra-heading" data-i18n="infra.heading">ELEMENTOS DE VÍA</h2><span class="section-number">OSM</span></div>
         <label class="national-layer"><input type="checkbox" id="nationalInfra-signal" checked><i class="infra-key signal"></i><span><b data-i18n="infra.signals">Señales ferroviarias</b><small data-i18n="infra.signalsHint">Sin estado en tiempo real</small></span><strong id="nationalInfraCount-signal">—</strong></label>
@@ -121,29 +143,10 @@
         <p id="nationalOsmRefreshStatus" class="national-hint" aria-live="polite" data-i18n="infra.refreshHint">Vuelve a cargar las vías y los elementos OSM publicados, sin usar la caché del navegador. No consulta OpenStreetMap en directo.</p>
         <p class="infra-warning" data-i18n="infra.warning">La señalización es información estática e incompleta, no muestra aspectos actuales ni sirve para operar trenes.</p>
       </section>
-
-      <section class="panel-section national-live" aria-labelledby="national-live-heading">
-        <div class="section-title"><h2 id="national-live-heading"><span class="live-dot"></span> <span data-i18n="live.heading">TRENES OBSERVADOS</span></h2><span id="nationalLiveBadge" class="live-badge" data-i18n="status.checking">VERIFICANDO</span></div>
-        <div class="national-feed-card">
-          <div class="national-feed-title"><b data-i18n="live.av">Renfe AV / Larga / Media</b><strong id="nationalAVCount">—</strong></div>
-          <small id="nationalAVStatus" data-i18n="live.consulting">Consultando…</small>
-          <small id="nationalExpressCount" data-i18n="live.expressWait">Alta velocidad identificada: —</small>
-        </div>
-        <div class="national-feed-card">
-          <div class="national-feed-title"><b data-i18n="live.commuter">Renfe Cercanías</b><strong id="nationalCCCount">—</strong></div>
-          <small id="nationalCCStatus" data-i18n="live.consulting">Consultando…</small>
-        </div>
-        <label class="national-train-option"><input type="checkbox" id="nationalLongDistance" checked><span data-i18n="live.showLong">Mostrar AV / LD / MD de Renfe</span></label>
-        <label class="national-train-option"><input type="checkbox" id="nationalCommuter"><span data-i18n="live.showCommuter">Mostrar Cercanías de Renfe</span></label>
-        <label class="national-train-option"><input type="checkbox" id="nationalExpressOnly" disabled><span data-i18n="live.expressOnly">Solo alta velocidad / AVE / Avlo / Avant</span></label>
-        <label class="national-train-option motion-option"><input type="checkbox" id="nationalAnimate" checked><span data-i18n="live.animate">Animar entre observaciones</span></label>
-        <p id="nationalMotionStatus" class="motion-disclaimer" data-i18n="live.motion">Movimiento en línea recta estimado entre dos GPS recibidos; puede no seguir la vía y nunca avanza más allá del último dato.</p>
-        <p id="nationalServiceInfo" class="national-hint" data-i18n="live.serviceInfo">El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.</p>
-        <p class="national-disclaimer" data-i18n="live.disclaimer"><b>No es el total de trenes.</b> Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.</p>
-        <div class="live-footer"><span id="nationalLiveUpdated" data-i18n="live.waiting">A la espera de datos</span><button type="button" id="nationalLiveRefresh" data-i18n="action.refresh">Actualizar ↻</button></div>
-        <div class="live-sources"><span data-i18n="live.sources">Origen: Renfe y ADIF ·</span> <a href="https://data.renfe.com/dataset/posicion-vehiculos-av-ld-md" target="_blank" rel="noopener noreferrer">Renfe AV / LD / MD</a> · <a href="https://data.renfe.com/dataset/ubicacion-vehiculos" target="_blank" rel="noopener noreferrer">Cercanías</a> · <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer" data-i18n="live.radar">RadarDeTrenes, intermediario independiente</a></div>
-      </section>
+      <div class="live-sources"><span data-i18n="live.sources">Origen: Renfe y ADIF ·</span> <a href="https://data.renfe.com/dataset/posicion-vehiculos-av-ld-md" target="_blank" rel="noopener noreferrer">Renfe AV / LD / MD</a> · <a href="https://data.renfe.com/dataset/ubicacion-vehiculos" target="_blank" rel="noopener noreferrer">Cercanías</a> · <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer" data-i18n="live.radar">RadarDeTrenes, intermediario independiente</a></div>
+      <p class="independent-note" data-i18n="independent.note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
       <div class="sidebar-foot"><span class="foot-icon">i</span><span data-i18n="national.foot">La clasificación de vía depende de las etiquetas OSM y puede ser incompleta. No es un sistema operativo ferroviario.</span></div>
+      </details>
     </aside>
 
     <main class="map-panel national-map-panel">
@@ -183,12 +186,11 @@
 
   <div class="app-layout view timetable-layout" id="timetableView" hidden>
     <aside class="sidebar timetable-sidebar" data-i18n-aria="timetable.sidebar" aria-label="Línea de tiempo de horarios">
-      <div class="side-intro timetable-intro">
-        <div class="eyebrow"><span class="index-tag" data-i18n="timetable.index">02 / ITINERARIOS</span><span class="mini-line"></span></div>
-        <h1><span data-i18n="timetable.heading1">Viajes en</span><br> <span data-i18n="timetable.heading2">el tiempo</span><span class="heading-dot">.</span></h1>
+      <details class="timetable-more-info" id="timetableMoreInfo">
+        <summary data-i18n="national.more">Más</summary>
         <p><span data-i18n="timetable.intro">Explora los itinerarios programados de las últimas 24 horas.</span> <b data-i18n="timetable.introStrong">No son posiciones GPS históricas ni confirman que el tren circulase.</b></p>
         <p class="independent-note" data-i18n="independent.note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
-      </div>
+      </details>
       <div class="timetable-tabs" role="tablist" data-i18n-aria="timetable.tabs" aria-label="Secciones de itinerarios">
         <button type="button" role="tab" id="timetableTabCurrent" data-timetable-tab="current" aria-selected="true" aria-controls="timetablePanelCurrent" data-i18n="timetable.tabCurrent">En curso</button>
         <button type="button" role="tab" id="timetableTabLine" data-timetable-tab="line" aria-selected="false" aria-controls="timetablePanelLine" data-i18n="timetable.tabLine">Línea</button>
@@ -215,7 +217,6 @@
         <input id="timetableLineSearch" class="timetable-search" type="search" autocomplete="off" data-i18n-placeholder="line.searchPlaceholder" placeholder="Ej. C1, AVE o Santa Justa" disabled>
         <label class="field-label timetable-search-label" for="timetableLineSelect" data-i18n="line.select">LÍNEA</label>
         <select id="timetableLineSelect" class="timetable-search" disabled><option value="" data-i18n="line.loading">Cargando líneas…</option></select>
-        <button type="button" id="timetableLineFocus" class="timetable-focus-enter" disabled data-i18n="focus.enter">Modo foco</button>
         <label class="field-label timetable-search-label" for="timetableLineStation" data-i18n="line.station">ESTACIÓN DEL TABLÓN</label>
         <select id="timetableLineStation" class="timetable-search" disabled><option value="" data-i18n="line.choose">Elige una línea</option></select>
         <p id="timetableLineStatus" class="timetable-current-status" role="status" data-i18n="line.wait">Las líneas aparecen al cargar los horarios.</p>
@@ -276,8 +277,8 @@
         </div>
       </div>
       <section class="timetable-detail" aria-labelledby="timetableJourneyHeading">
-        <div class="timetable-detail-heading"><div><span class="field-label" data-i18n="detail.label">DETALLE DEL ITINERARIO · ACTUALIZACIÓN AUTOMÁTICA</span><h3 id="timetableJourneyHeading" data-i18n="detail.select">Selecciona un viaje</h3><p id="timetableJourneyMeta" data-i18n="detail.meta">Se mostrarán las paradas y sus horas publicadas.</p></div><div class="timetable-detail-actions"><button type="button" id="timetableJourneyFocus" class="timetable-focus-enter" disabled data-i18n="focus.enter">Modo foco</button><button type="button" id="timetableBoardRefresh" class="timetable-board-button" disabled data-i18n-title="detail.refreshTitle" title="Consultar de nuevo los tablones y la posición del tren" data-i18n="detail.refresh">Actualizar ahora ↻</button></div></div>
-        <p class="timetable-detail-caution" data-i18n="detail.caution">Se consulta el viaje seleccionado cada ~45 s mientras esta vista está abierta. Se muestran la hora <b>programada</b> y, si hay coincidencia, la <b>estimada</b> o <b>real</b> del tablón actual. El avance de paradas solo usa la próxima estación o la posición publicadas; el horario solo no demuestra que el tren haya pasado. No se guarda histórico.</p>
+        <div class="timetable-detail-heading"><div><span class="field-label" data-i18n="detail.label">DETALLE DEL ITINERARIO · ACTUALIZACIÓN AUTOMÁTICA</span><h3 id="timetableJourneyHeading" data-i18n="detail.select">Selecciona un viaje</h3><p id="timetableJourneyMeta" data-i18n="detail.meta">Se mostrarán las paradas y sus horas publicadas.</p></div><div class="timetable-detail-actions"><button type="button" id="timetableBoardRefresh" class="timetable-board-button" disabled data-i18n-title="detail.refreshTitle" title="Consultar de nuevo los tablones y la posición del tren" data-i18n="detail.refresh">Actualizar ahora ↻</button></div></div>
+        <p class="timetable-detail-caution" data-i18n="detail.caution">Hora programada y, si hay coincidencia, estimada o real. El horario no demuestra que el tren haya pasado.</p>
         <p id="timetableBoardStatus" class="timetable-board-status" role="status" data-i18n="detail.boardWait">Selecciona un viaje para activar la consulta automática.</p>
         <div class="timetable-table-wrap"><table class="timetable-table"><thead><tr><th scope="col" data-i18n="detail.stop">PARADA</th><th scope="col" data-i18n="detail.arrival">LLEGADA</th><th scope="col" data-i18n="detail.departure">SALIDA</th></tr></thead><tbody id="timetableStops"><tr><td colspan="3" data-i18n="detail.selectList">Selecciona un viaje en la lista.</td></tr></tbody></table></div>
       </section>
@@ -285,6 +286,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=35"></script>
+  <script type="module" src="src/app.js?v=36"></script>
 </body>
 </html>

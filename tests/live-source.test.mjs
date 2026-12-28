@@ -107,6 +107,22 @@ test('una ruta contradictoria en duplicados no se usa para emparejar itinerarios
   assert.equal(parsed.valid[0].route_ambiguous,true);assert.equal(parsed.valid[0].destination_code,'');
 });
 
+test('la flota conserva fixSource, el punto publicado y el encaje Radar',()=>{
+  const parsed=parseRadarBrowserFleet(fleet([
+    train('gps',{fixSource:'gps',fixTime:(NOW-4)*1000,snapState:'snapped',snapped:{lat:37.391,lon:-5.981,bearing:12},trackPath:[20,-10],trackTailM:15,speedKmh:90}),
+    train('fake',{fixSource:'synthetic',snapState:'snapped',snapped:{lat:37.392,lon:-5.982}}),
+    train('off',{fixSource:'feed',snapState:'unsnapped',latitude:40.4,longitude:-3.7}),
+  ]));
+  const snapshot=radarBrowserSnapshot(parsed,'espana',NOW);
+  const gps=snapshot.feeds.larga_distancia.vehicles.find(v=>v.label==='gps');
+  const fake=snapshot.feeds.larga_distancia.vehicles.find(v=>v.label==='fake');
+  const off=snapshot.feeds.larga_distancia.vehicles.find(v=>v.label==='off');
+  assert.equal(gps.latitude,37.39);assert.equal(gps.snapped_latitude,37.391);assert.equal(gps.fix_source,'gps');
+  assert.equal(gps.time_basis,'vehicle');assert.equal(gps.observed_at,NOW-4);assert.equal(gps.speed_kmh,90);
+  assert.equal(fake.fix_source,'synthetic');assert.equal(fake.time_basis,'synthetic');
+  assert.equal(off.snap_state,'unsnapped');assert.equal(off.snapped_latitude,null);
+});
+
 test('un mismo identificador de Radar en tipos distintos no mezcla los trenes',()=>{
   const parsed=parseRadarBrowserFleet(fleet([
     train('mismo-id',{trainCode:'01307',originCode:'51003',destinationCode:'51405'}),

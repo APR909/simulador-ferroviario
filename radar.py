@@ -66,6 +66,33 @@ def in_boxes(lat,lon,boxes):
     return any(box['south']<=lat<=box['north'] and box['west']<=lon<=box['east'] for box in boxes)
 
 
+def radar_placement(item):
+    source=item.get('fixSource') if isinstance(item,dict) else None
+    fix_source=source if source in ('gps','feed','synthetic') else None
+    state=item.get('snapState') if isinstance(item,dict) else None
+    snap_state=state if state in ('snapped','unsnapped','ambiguous') else None
+    snapped=item.get('snapped') if isinstance(item,dict) else None
+    snapped_lat=finite(snapped.get('lat')) if isinstance(snapped,dict) else None
+    snapped_lon=finite(snapped.get('lon')) if isinstance(snapped,dict) else None
+    bearing=finite(snapped.get('bearing')) if isinstance(snapped,dict) else None
+    if snap_state=='snapped' and (snapped_lat is None or snapped_lon is None or not (-90<=snapped_lat<=90 and -180<=snapped_lon<=180)):
+        snap_state='unsnapped';snapped_lat=None;snapped_lon=None;bearing=None
+    elif snap_state!='snapped':
+        snapped_lat=None;snapped_lon=None
+    path=item.get('trackPath') if isinstance(item,dict) else None
+    track_path=path if isinstance(path,list) and len(path)<=800 and all(isinstance(n,int) and not isinstance(n,bool) for n in path) else None
+    tail=item.get('trackTailM') if isinstance(item,dict) else None
+    track_tail_m=tail if isinstance(tail,int) and not isinstance(tail,bool) and 0<=tail<=20000 else None
+    speed=finite(item.get('speedKmh')) if isinstance(item,dict) else None
+    speed_kmh=speed if speed is not None and 0<=speed<=450 else None
+    time_basis='vehicle'
+    if fix_source=='feed': time_basis='feed'
+    elif fix_source=='synthetic': time_basis='synthetic'
+    elif fix_source=='gps': time_basis='vehicle'
+    return {'fix_source':fix_source,'snap_state':snap_state,'snapped_latitude':snapped_lat,'snapped_longitude':snapped_lon,
+            'bearing':bearing,'track_path':track_path,'track_tail_m':track_tail_m,'speed_kmh':speed_kmh,'time_basis':time_basis}
+
+
 def parse_radar(payload):
     if not isinstance(payload,dict): raise ValueError('Respuesta de flota RadarDeTrenes inválida')
     header=iso_timestamp(payload.get('updatedAt'));trains=payload.get('trains');count=payload.get('count')
@@ -80,9 +107,18 @@ def parse_radar(payload):
         if not identifier or not code or lat is None or lon is None or not (-90<=lat<=90 and -180<=lon<=180) or observed is None:
             invalid+=1;continue
         trip_id=text(item.get('tripId'),100)
+        placement=radar_placement(item)
+        fix_time=item.get('fixTime')
+        observed_at=observed
+        if placement['fix_source']=='gps' and isinstance(fix_time,(int,float)) and not isinstance(fix_time,bool) and fix_time>0:
+            observed_at=fix_time/1000
         candidate={'id':'radar:'+identifier,'label':code,'trip_id':trip_id,'trip_ids':[trip_id] if trip_id else [],
-                   'latitude':lat,'longitude':lon,'observed_at':observed,'time_basis':'vehicle',
-                   'speed_mps':None,'bearing':None,'service_name':text(item.get('productName'),100) or None,
+                   'latitude':lat,'longitude':lon,'observed_at':observed_at,'time_basis':placement['time_basis'],
+                   'speed_mps':None if placement['speed_kmh'] is None else placement['speed_kmh']/3.6,
+                   'bearing':placement['bearing'],'fix_source':placement['fix_source'],'snap_state':placement['snap_state'],
+                   'snapped_latitude':placement['snapped_latitude'],'snapped_longitude':placement['snapped_longitude'],
+                   'track_path':placement['track_path'],'track_tail_m':placement['track_tail_m'],'speed_kmh':placement['speed_kmh'],
+                   'service_name':text(item.get('productName'),100) or None,
                    'product_category':text(item.get('productCategory'),30),
                    'origin':text(item.get('originName')),'destination':text(item.get('destinationName')),
                    'origin_code':text(item.get('originCode'),30),'destination_code':text(item.get('destinationCode'),30),

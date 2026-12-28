@@ -30,6 +30,15 @@ class RadarParsingTests(unittest.TestCase):
   self.assertEqual(len(parsed['all_vehicles']),1);self.assertEqual(parsed['invalid'],2)
   self.assertEqual(parsed['all_vehicles'][0]['service_name'],'Alta Velocidad')
   self.assertEqual(parsed['all_vehicles'][0]['time_basis'],'vehicle')
+ def test_placement_fields_keep_published_point_and_radar_snap(self):
+  values=feed({**item(),'fixSource':'gps','fixTime':(NOW-3)*1000,'snapState':'snapped','snapped':{'lat':40.401,'lon':-3.701,'bearing':8},'trackPath':[12,-4],'trackTailM':9,'speedKmh':85},
+              {**item('ld-syn'),'fixSource':'synthetic','snapState':'snapped','snapped':{'lat':40.402,'lon':-3.702}})
+  parsed=radar.parse_radar(values)
+  by_id={row['label']:row for row in parsed['all_vehicles']}
+  gps=by_id['1'];fake=by_id['syn']
+  self.assertEqual(gps['latitude'],40.4);self.assertEqual(gps['snapped_latitude'],40.401)
+  self.assertEqual(gps['fix_source'],'gps');self.assertEqual(gps['time_basis'],'vehicle');self.assertEqual(gps['observed_at'],NOW-3)
+  self.assertEqual(fake['fix_source'],'synthetic');self.assertEqual(fake['time_basis'],'synthetic')
  def test_duplicate_positions_same_time_are_not_invented(self):
   parsed=radar.parse_radar(feed(item('ld-1',40.4,-3.7),item('ld-1',40.5,-3.8),item('ld-2')))
   self.assertEqual(len(parsed['all_vehicles']),1);self.assertEqual(len(parsed['ambiguous_vehicles']),1)
