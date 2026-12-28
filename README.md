@@ -1,5 +1,9 @@
 # Vía Lab · España
 
+<p align="center">
+  <img src="favicon.svg" alt="Logotipo de Vía Lab" width="72" height="72">
+</p>
+
 Demo publicada: [https://apr909.github.io/simulador-ferroviario/](https://apr909.github.io/simulador-ferroviario/)
 
 Vía Lab es un mapa ferroviario web. La vista inicial **España** muestra el mapa de fondo, vías en trazo simple y cada tren observado como un punto de color. Si la fuente publica origen y destino, el marcador muestra ese trayecto. El indicativo comercial aparece al pulsar el tren o en su ficha. Las limitaciones Adif, las cancelaciones y una **capa extra** se encienden como superposición: el mapa se mantiene y esa información se añade encima, sin depender solo de las capas OSM. La capa extra lee `data/mapa-overlay.json` o un JSON local con el mismo formato; si no hay elementos publicados, no se dibuja nada. **Itinerarios** permite consultar horarios programados de las últimas 24 horas; no reproduce un histórico GPS. Al seleccionar un tren detectado, el mapa lo marca con un icono de tren ámbar en la posición GPS publicada. Al seleccionar una línea, un viaje o una vía, el trazo parpadea 3 segundos y después queda iluminado.
@@ -7,6 +11,16 @@ Vía Lab es un mapa ferroviario web. La vista inicial **España** muestra el map
 En GitHub Pages la aplicación es estática: las posiciones se consultan a través de RadarDeTrenes. Las cancelaciones AV y las LTV en directo pasan por el Worker público [https://vialab-live.vialab-live.workers.dev](https://vialab-live.vialab-live.workers.dev) cuando la publicación inyecta esa URL; si el Worker no está configurado, las LTV usan la instantánea y las cancelaciones siguen necesitando `servidor.py`. No es un sistema de control ferroviario ni debe usarse para operar trenes.
 
 Si encuentras un fallo en la alpha, usa **Informar de un fallo** en la cabecera o abre una incidencia en [GitHub](https://github.com/APR909/simulador-ferroviario/issues/new).
+
+## Capturas
+
+Capturas de la aplicación en la vista **España**. Los trenes y trayectos cambian con las posiciones publicadas; estas imágenes no son un inventario fijo.
+
+![Mapa de España con trenes etiquetados por origen y destino publicados](docs/capturas/mapa-espana.png)
+
+![Corredor ampliado con el trayecto publicado de un tren](docs/capturas/corredor.png)
+
+![Ficha de un tren con el indicativo comercial y el trayecto publicado](docs/capturas/ficha-tren.png)
 
 Las notas detalladas de datos, límites y generación siguen a continuación.
 
