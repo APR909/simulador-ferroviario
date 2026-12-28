@@ -50,7 +50,7 @@ try {
     const current=await page.evaluate(()=>Date.now());return route.fulfill({json:{updatedAt:current,arrivals:[],departures:[]}});
   });
   await page.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
-  await page.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
+  await page.locator('#timetableRange:not([disabled])').waitFor({state:'attached',timeout:45000});
   await page.locator('#timetableCurrentCount').filter({hasText:'2 / 2'}).waitFor({timeout:15000});
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
   assert.equal(calls,1,'la lista se carga automáticamente sin servidor propio');
@@ -65,7 +65,7 @@ try {
   assert.match(await card.innerText(),/01307.*DETECTADO/s);
   assert.match(await card.innerText(),/Paradas programadas disponibles/);
   await page.locator('#timetableTabTimeline').click();
-  await page.locator('.timetable-result').filter({hasText:'01307'}).first().click();
+  await page.locator('#timetableResults .timetable-result').filter({hasText:'01307'}).first().click();
   assert.match(await page.locator('#timetableJourneyMeta').innerText(),/detectado en la última instantánea/);
   assert.match(await page.locator('#timetableMapNotice').innerText(),/icono de tren ámbar es el tren detectado/);
   await page.locator('#timetableMap .vialab-line-pulse').first().waitFor({timeout:15000});

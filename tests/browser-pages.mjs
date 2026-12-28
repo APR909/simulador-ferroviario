@@ -32,8 +32,8 @@ try {
   await p.waitForFunction(()=>['NO DISPONIBLE AQUÍ','SIN SERVIDOR'].includes(document.querySelector('#cancelBadge')?.textContent));
   assert.equal(await p.locator('.national-cancellations').evaluate(node=>node.classList.contains('is-static-unavailable')),true);
   assert.equal(await p.locator('.cancel-card').isVisible(),false);
-  assert.match(await p.locator('.cancel-static-note').innerText(),/publicación estática no consulta el feed de cancelaciones/);
-  assert.match(await p.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
+  assert.match(await p.locator('.cancel-static-note').textContent(),/publicación estática no consulta el feed de cancelaciones/);
+  assert.match(await p.locator('#ltvBadge').textContent(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
   await p.locator('#nationalExpressOnly').check();assert.equal(await p.locator('.national-marker').count(),1);
   await p.locator('#nationalExpressOnly').uncheck();
   assert.equal(await markerLat(p,'SINTETICO'),37.39);

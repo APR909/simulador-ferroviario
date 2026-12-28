@@ -1,5 +1,5 @@
 // Builds the continuous OSM focus path away from the page thread.
-import { buildFocusTrackPath } from './timetable-focus.js?v=34';
+import { buildFocusTrackPath } from './timetable-focus.js?v=35';
 
 self.onmessage = event => {
   const { id, points, features, kind } = event.data || {};

@@ -7,7 +7,7 @@ import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgre
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine } from './timetable-lines.js?v=26';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=34';
+import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=35';
 import { t, localeTag, formatLocaleNumber, basisLabel } from './i18n.js';
 
 const timetableElement = id => document.getElementById(id);
@@ -242,7 +242,7 @@ export async function initializeTimetableView(setupBasemap) {
   function focusTrackWorker() {
     if(focusWorker)return focusWorker;
     try {
-      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=34',import.meta.url),{type:'module'});
+      focusWorker=new Worker(new URL('./timetable-focus-worker.js?v=35',import.meta.url),{type:'module'});
       focusWorker.onmessage=event=>{
         const waiter=focusWorkerWaiters.get(event.data?.id);
         if(!waiter)return;

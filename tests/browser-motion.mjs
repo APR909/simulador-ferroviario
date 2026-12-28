@@ -75,6 +75,15 @@ try {
   await mobile.goto(baseUrl+'/?lang=es',{waitUntil:'domcontentloaded'});await nationalReady(mobile);
   const widths=await mobile.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);assert.ok(widths[1]<=widths[0]+1);
   assert.equal(await mobile.locator('#showSevilla').count(),0);
+  const headerClear=await mobile.evaluate(()=>{
+    const sels=['#showNational','#showTimetable','#langSwitch [data-lang="es"]','#langSwitch [data-lang="en"]','#themeToggle','.feedback-link'];
+    return sels.every(sel=>{
+      const el=document.querySelector(sel);const r=el.getBoundingClientRect();
+      const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      return Boolean(hit&&(el===hit||el.contains(hit)));
+    });
+  });
+  assert.equal(headerClear,true,'los controles de la cabecera móvil no deben taparse');
   await mobile.locator('#showTimetable').click();
   await mobile.locator('#timetableView').waitFor({state:'visible'});
   const mobileItineraries=await mobile.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);assert.ok(mobileItineraries[1]<=mobileItineraries[0]+1);
@@ -84,7 +93,7 @@ try {
   const standalone=await page({viewport:{width:1280,height:820}});await standalone.context().setOffline(true);
   await standalone.goto(pathToFileURL(resolve('simulador.html')).href+'?lang=es',{waitUntil:'domcontentloaded'});await nationalReady(standalone);
   await standalone.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS');
-  assert.equal(await standalone.locator('.national-marker').count(),0);assert.match(await standalone.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
+  assert.equal(await standalone.locator('.national-marker').count(),0);assert.match(await standalone.locator('#ltvBadge').textContent(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
   await standalone.locator('#showTimetable').click();
   await standalone.locator('#timetableView').waitFor({state:'visible'});
   await standalone.close();
@@ -95,7 +104,7 @@ try {
   await isolated.setContent(`<iframe title="demo" sandbox="allow-scripts" src="${baseUrl}/simulador.html?lang=es" style="width:1100px;height:750px"></iframe>`);
   const frame=await (await isolated.$('iframe')).contentFrame();await nationalReady(frame);
   await frame.waitForFunction(()=>document.querySelector('#nationalLiveBadge')?.textContent==='SIN DATOS',null,{timeout:30000});
-  assert.match(await frame.locator('#ltvBadge').innerText(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
+  assert.match(await frame.locator('#ltvBadge').textContent(),/DATO ANTIGUO|INSTANTÁNEA|FECHA DESCONOCIDA/);
   await frame.locator('#showTimetable').click();
   await frame.locator('#timetableView').waitFor({state:'visible'});
   await isolated.close();

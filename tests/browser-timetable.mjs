@@ -32,10 +32,11 @@ try {
     return route.fulfill({json:{updatedAt:sourceTime,departures:dep,arrivals:arr}});
   });
   await page.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
-  await page.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
+  await page.locator('#timetableRange:not([disabled])').waitFor({state:'attached',timeout:45000});
+  await page.locator('#timetableTabTimeline').click();
   assert.equal(await page.locator('#timetableTime').innerText(),'31/10 · 00:30');
   assert.equal(await page.locator('#timetableCount').innerText(),'1');
-  await page.locator('.timetable-result').first().click();
+  await page.locator('#timetableResults .timetable-result').first().click();
   const start=page.locator('#timetable-stop-0 td').nth(2),end=page.locator('#timetable-stop-2 td').nth(1);
   await start.locator('.timetable-time-live.real').waitFor({timeout:15000});
   assert.equal(boardCalls,3,'la primera consulta debe iniciarse sin pulsar el botón');
@@ -123,8 +124,9 @@ try {
     return route.fulfill({json:{updatedAt:current,arrivals:[],departures:[]}});
   });
   await throttle.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
-  await throttle.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
-  await throttle.locator('.timetable-result').first().click();
+  await throttle.locator('#timetableRange:not([disabled])').waitFor({state:'attached',timeout:45000});
+  await throttle.locator('#timetableTabTimeline').click();
+  await throttle.locator('#timetableResults .timetable-result').first().click();
   await throttle.locator('#timetableBoardStatus').filter({hasText:'limita las consultas'}).waitFor({timeout:15000});
   assert.equal(await throttle.locator('#timetableBoardRefresh').isDisabled(),true);
   await throttle.clock.pauseAt(new Date(await throttle.evaluate(()=>Date.now())+1000));
@@ -151,9 +153,10 @@ try {
     try {await route.fulfill({json:{updatedAt:now,departures:dep,arrivals:[]}});} catch (_) { /* the old request was aborted */ }
   });
   await race.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
-  await race.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
-  await race.locator('.timetable-result').first().click();await entered;
-  phase='new';await race.locator('.timetable-result').nth(1).click();
+  await race.locator('#timetableRange:not([disabled])').waitFor({state:'attached',timeout:45000});
+  await race.locator('#timetableTabTimeline').click();
+  await race.locator('#timetableResults .timetable-result').first().click();await entered;
+  phase='new';await race.locator('#timetableResults .timetable-result').nth(1).click();
   await race.locator('#timetable-stop-0 .timetable-time-live small').filter({hasText:'real · +9 min'}).waitFor({timeout:15000});
   releaseOld();
   assert.match(await race.locator('#timetableJourneyHeading').innerText(),/01308/);
@@ -167,10 +170,10 @@ try {
   await mobile.route('https://radardetrenes.com/api/v1/stations/*/board-renfe',route=>route.fulfill({json:{updatedAt:now,arrivals:[],departures:[]}}));
   await mobile.goto(`${url}/?lang=es#itinerarios`,{waitUntil:'domcontentloaded',timeout:45000});
   await mobile.locator('#timetableTabTimeline').click();
-  await mobile.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
+  await mobile.locator('#timetableRange:not([disabled])').waitFor({state:'attached',timeout:45000});
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no debe haber desbordamiento horizontal');
   assert.equal(await mobile.locator('#showTimetable').isVisible(),true);
-  await mobile.locator('.timetable-result').first().click();
+  await mobile.locator('#timetableResults .timetable-result').first().click();
   assert.match(await mobile.locator('#timetableJourneyHeading').innerText(),/01307/);
   await mobile.locator('#timetableBoardStatus').filter({hasText:'3 estaciones recientes'}).waitFor({timeout:15000});
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'la tabla no debe desbordar la página móvil');
@@ -179,7 +182,8 @@ try {
   const offline=await browser.newContext({offline:true});
   const file=await offline.newPage();const fileErrors=[];file.on('pageerror',e=>fileErrors.push(e.message));
   await file.goto(pathToFileURL(`${process.cwd()}/simulador.html`).href+'?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
-  await file.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
+  await file.locator('#timetableRange:not([disabled])').waitFor({state:'attached',timeout:45000});
+  await file.locator('#timetableTabTimeline').click();
   assert.match(await file.locator('#timetableDatasetStatus').innerText(),/Instantánea/);
   assert.deepEqual(fileErrors,[]);
   await offline.close();

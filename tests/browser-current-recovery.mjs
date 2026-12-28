@@ -45,7 +45,7 @@ try {
     const current=await page.evaluate(()=>Date.now());return route.fulfill({json:{updatedAt:current,arrivals:[],departures:[]}});
   });
   await page.goto(base+'/?lang=es#itinerarios',{waitUntil:'domcontentloaded',timeout:45000});
-  await page.locator('#timetableRange:not([disabled])').waitFor({timeout:45000});
+  await page.locator('#timetableRange:not([disabled])').waitFor({state:'attached',timeout:45000});
   await page.locator('#timetableCurrentCount').filter({hasText:'2 / 2'}).waitFor({timeout:15000});
   // Freeze after startup so wall/monotonic time cannot race asynchronous route
   // handlers while the test advances the polling and Retry-After clocks.

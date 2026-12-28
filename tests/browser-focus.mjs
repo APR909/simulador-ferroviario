@@ -220,7 +220,7 @@ try {
   await page.clock.install({ time: new Date(now) });
   await mockNetwork(page);
   await page.goto(`${url}/?lang=es#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await page.locator('#timetableRange:not([disabled])').waitFor({ timeout: 45000 });
+  await page.locator('#timetableRange:not([disabled])').waitFor({ state: 'attached', timeout: 45000 });
   assert.equal(await page.locator('#timetableMapFocus').isDisabled(), true);
 
   await page.locator('#timetableTabLine').click();
@@ -399,7 +399,7 @@ try {
   await normal.clock.install({ time: new Date(now) });
   await mockNetwork(normal);
   await normal.goto(`${url}/?lang=es#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await normal.locator('#timetableRange:not([disabled])').waitFor({ timeout: 45000 });
+  await normal.locator('#timetableRange:not([disabled])').waitFor({ state: 'attached', timeout: 45000 });
   await normal.locator('#timetableTabLine').click();
   await normal.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
   const normalLabels = await normal.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
