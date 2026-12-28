@@ -187,6 +187,98 @@ export function buildTimetableLines(index) {
     .sort((a, b) => Number(isReplacementBusLine(a)) - Number(isReplacementBusLine(b)) || a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label, 'es', { numeric: true }));
 }
 
+/** Split a line query into words. "C-1" becomes "c1"; other hyphens separate words. */
+export function lineSearchTokens(value) {
+  return timetableSearchText(value)
+    .replace(/(^|[^a-z0-9])([a-z]{1,3})[-‐‑–—]+(?=\d)/g, '$1$2')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+/** The two ends of the published route drawn for a line. */
+export function timetableLineEndpoints(line) {
+  const visits = line?.spine?.visits || [];
+  let from = visits[0]?.station, to = visits.at(-1)?.station;
+  if (line?.kind === 'long_distance' && line.corridor?.length === 2) {
+    const ends = line.corridor.map(code => line.stations.find(station => timetableStationCode(station.code) === code));
+    if (ends[0] && ends[1]) [from, to] = ends;
+  }
+  const circular = Boolean(from && to && timetableStationCode(from.code) === timetableStationCode(to.code));
+  if (circular) to = visits[Math.floor(visits.length / 2)]?.station || to;
+  return { from: from?.name || '', to: to?.name || '', circular };
+}
+
+const lineSearchIndex = new WeakMap();
+function lineSearchEntry(line) {
+  let entry = lineSearchIndex.get(line);
+  if (entry) return entry;
+  const ends = timetableLineEndpoints(line);
+  entry = {
+    route: [...new Set(lineSearchTokens(line.route))],
+    ends: [...new Set(lineSearchTokens(`${ends.from} ${ends.to}`))],
+    stations: [...new Set((line.stations || []).flatMap(station => lineSearchTokens(station.name)))],
+  };
+  lineSearchIndex.set(line, entry);
+  return entry;
+}
+
+function lineCodeMatches(token, word) {
+  if (word === token) return true;
+  return /^[a-z]+\d+$/.test(token) && word.length === token.length + 1 && word.startsWith(token) && /[a-z]$/.test(word);
+}
+
+function lineWordMatches(token, word) {
+  return /\d/.test(token) ? word === token : word.startsWith(token);
+}
+
+/** Search every line type. Each word of the query must match the line code,
+ * product or one of its stations; exact codes and endpoints rank first. */
+export function searchTimetableLines(lines, query) {
+  const pool = Array.isArray(lines) ? lines : [];
+  const tokens = [...new Set(lineSearchTokens(query))];
+  if (!tokens.length) return pool.slice();
+  const routeWords = new Set(pool.flatMap(line => lineSearchEntry(line).route));
+  const found = [];
+  for (const line of pool) {
+    const entry = lineSearchEntry(line);
+    let score = 0, matched = true;
+    for (const token of tokens) {
+      const coded = /\d/.test(token);
+      if (entry.route.some(word => coded ? lineCodeMatches(token, word) : word === token)) {
+        score += entry.route.includes(token) ? 40 : 30;
+        continue;
+      }
+      if (!coded && routeWords.has(token)) { matched = false; break; }
+      if (!coded && entry.route.some(word => word.startsWith(token))) { score += 20; continue; }
+      const end = entry.ends.find(word => lineWordMatches(token, word));
+      if (end) { score += entry.ends.includes(token) ? 12 : 8; continue; }
+      if (entry.stations.some(word => lineWordMatches(token, word))) { score += entry.stations.includes(token) ? 4 : 2; continue; }
+      matched = false; break;
+    }
+    if (matched) found.push({ line, score });
+  }
+  return found.sort((a, b) =>
+    Number(isReplacementBusLine(a.line)) - Number(isReplacementBusLine(b.line)) ||
+    b.score - a.score ||
+    (b.line.patterns?.length || 0) - (a.line.patterns?.length || 0) ||
+    a.line.label.localeCompare(b.line.label, 'es', { numeric: true })).map(item => item.line);
+}
+
+/** The station of a line that best matches the place words of a query. */
+export function stationForLineQuery(line, query) {
+  if (!line) return null;
+  const route = lineSearchEntry(line).route;
+  const tokens = [...new Set(lineSearchTokens(query))].filter(token => !route.some(word => lineCodeMatches(token, word) || lineWordMatches(token, word)));
+  if (!tokens.length) return null;
+  let best = null, bestScore = 0;
+  for (const station of line.stations || []) {
+    const words = lineSearchTokens(station.name);
+    const score = tokens.reduce((sum, token) => sum + (words.includes(token) ? 2 : words.some(word => lineWordMatches(token, word)) ? 1 : 0), 0);
+    if (score > bestScore) { best = station; bestScore = score; }
+  }
+  return best;
+}
+
 export function lineById(lines, id) {
   return (lines || []).find(line => line.id === id) || null;
 }

@@ -633,3 +633,19 @@ html[data-theme="dark"] .national-more>summary,html[data-theme="dark"] .timetabl
   html[data-theme="dark"] .national-view .national-sidebar{background:#14211e}
   #nationalView[hidden] .national-layers-toggle,#nationalView[hidden] .national-sidebar{display:none!important}
 }
+.timetable-line-kind[hidden]{display:none}
+.timetable-line .timetable-line-list-heading{margin:12px 0 6px}
+#timetableLineList.timetable-line-list{max-height:min(30vh,280px)}
+.timetable-line-option{display:flex;flex-direction:column;gap:3px;width:100%;min-height:44px;padding:8px 10px;border:1px solid #e0eae0;border-radius:5px;background:#fff;color:#426356;text-align:left;cursor:pointer}
+.timetable-line-option:hover,.timetable-line-option.selected{border-color:#76b8a0;background:#ecf8f0}
+.timetable-line-option.selected{box-shadow:inset 3px 0 #27967f}
+.timetable-line-option:focus-visible{outline:3px solid #58b5a5;outline-offset:1px}
+.timetable-line-option-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.timetable-line-option-head strong{font-size:12px;color:#215e4d}
+.timetable-line-option-head small{font-size:10px;font-weight:700;color:#63796a}
+.timetable-line-option-ends{font-size:11px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+html[data-theme="dark"] .timetable-line-option{background:#172b22;border-color:#405e4d;color:#d5eadc}
+html[data-theme="dark"] .timetable-line-option:hover,html[data-theme="dark"] .timetable-line-option.selected{background:#294e3d;border-color:#79b99c}
+html[data-theme="dark"] .timetable-line-option-head strong{color:#e7f7ee}
+html[data-theme="dark"] .timetable-line-option-head small{color:#adc6b5}
+@media(max-width:650px){#timetableLineList.timetable-line-list{max-height:260px}}

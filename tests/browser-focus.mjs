@@ -224,10 +224,10 @@ try {
   assert.equal(await page.locator('#timetableMapFocus').isDisabled(), true);
 
   await page.locator('#timetableTabLine').click();
-  await page.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
-  const lineValues = await page.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
+  await page.locator('#timetableLineList .timetable-line-option').first().waitFor({ timeout: 45000 });
+  const lineValues = await page.locator('#timetableLineList .timetable-line-option').evaluateAll(options=>options.map(option=>option.dataset.lineLabel));
   const sevilla = lineValues.find(label => label.includes('Sevilla') || label.includes('San Bernardo') || label.startsWith('C1'));
-  await page.locator('#timetableLineSelect').selectOption({ label: sevilla });
+  await page.locator(`#timetableLineList [data-line-label="${sevilla}"]`).click();
   await page.locator('#timetableMapFocus:not([disabled])').waitFor({ timeout: 15000 });
   await page.locator('#timetableMapFocus').click();
   await page.locator('#timetableFocus:not([hidden])').waitFor({ timeout: 10000 });
@@ -297,9 +297,9 @@ try {
     return Boolean(range && !range.disabled);
   }, null, { timeout: 45000 });
   await mobile.locator('#timetableTabLine').click();
-  await mobile.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
-  const mobileLines = await mobile.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
-  await mobile.locator('#timetableLineSelect').selectOption({ label: mobileLines.find(label => label.startsWith('C1') || label.includes('Sevilla')) });
+  await mobile.locator('#timetableLineList .timetable-line-option').first().waitFor({ timeout: 45000 });
+  const mobileLines = await mobile.locator('#timetableLineList .timetable-line-option').evaluateAll(options=>options.map(option=>option.dataset.lineLabel));
+  await mobile.locator(`#timetableLineList [data-line-label="${mobileLines.find(label => label.startsWith('C1') || label.includes('Sevilla'))}"]`).click();
   await mobile.locator('#timetableTabMap').click();
   await mobile.locator('#timetableMapFocus:not([disabled])').click();
   await mobile.locator('#timetableFocus:not([hidden])').waitFor({ timeout: 10000 });
@@ -344,9 +344,9 @@ try {
       return Boolean(range && !range.disabled);
     }, null, { timeout: 45000 });
     await page.locator('#timetableTabLine').click();
-    await page.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
-    const labels = await page.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
-    await page.locator('#timetableLineSelect').selectOption({ label: labels.find(label => label.startsWith('C1') || label.includes('Sevilla')) });
+    await page.locator('#timetableLineList .timetable-line-option').first().waitFor({ timeout: 45000 });
+    const labels = await page.locator('#timetableLineList .timetable-line-option').evaluateAll(options=>options.map(option=>option.dataset.lineLabel));
+    await page.locator(`#timetableLineList [data-line-label="${labels.find(label => label.startsWith('C1') || label.includes('Sevilla'))}"]`).click();
     if (viewport.mobile) await page.locator('#timetableTabMap').click();
     await page.locator('#timetableMapFocus:not([disabled])').click();
     await page.locator('#timetableFocus:not([hidden])').waitFor({ timeout: 10000 });
@@ -401,9 +401,9 @@ try {
   await normal.goto(`${url}/?lang=es#itinerarios`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await normal.locator('#timetableRange:not([disabled])').waitFor({ state: 'attached', timeout: 45000 });
   await normal.locator('#timetableTabLine').click();
-  await normal.locator('#timetableLineSelect:not([disabled])').waitFor({ timeout: 45000 });
-  const normalLabels = await normal.locator('#timetableLineSelect option').evaluateAll(options => options.map(option => option.textContent));
-  await normal.locator('#timetableLineSelect').selectOption({ label: normalLabels.find(label => label.startsWith('C1') || label.includes('Sevilla')) });
+  await normal.locator('#timetableLineList .timetable-line-option').first().waitFor({ timeout: 45000 });
+  const normalLabels = await normal.locator('#timetableLineList .timetable-line-option').evaluateAll(options=>options.map(option=>option.dataset.lineLabel));
+  await normal.locator(`#timetableLineList [data-line-label="${normalLabels.find(label => label.startsWith('C1') || label.includes('Sevilla'))}"]`).click();
   await normal.waitForTimeout(600);
   await zoomWithButtons(normal);
   const normalZoom = await boxes(normal, '.timetable-map-wrap .leaflet-control-zoom-in');

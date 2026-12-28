@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=39">
+  <link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap" data-i18n="skip.national">Saltar al mapa</a>
@@ -225,12 +225,15 @@
       <section class="panel-section timetable-line" id="timetablePanelLine" aria-labelledby="timetable-line-heading">
         <div class="section-title"><h2 id="timetable-line-heading" data-i18n="line.heading">SEGUIR UNA LÍNEA</h2><span class="section-number" data-i18n="line.section">LÍNEA</span></div>
         <p class="timetable-current-description" data-i18n="line.description">Elige una línea de Cercanías o un corredor de AV / LD / MD. Las horas estimadas salen del tablón actual; el horario solo no demuestra que el tren haya pasado.</p>
-        <label class="field-label" for="timetableLineKind" data-i18n="line.kind">TIPO</label>
-        <select id="timetableLineKind" class="timetable-search"><option value="commuter" data-i18n="current.commuter">Cercanías</option><option value="long_distance">AV / LD / MD</option></select>
-        <label class="field-label timetable-search-label" for="timetableLineSearch" data-i18n="line.search">BUSCAR LÍNEA O ESTACIÓN</label>
-        <input id="timetableLineSearch" class="timetable-search" type="search" autocomplete="off" data-i18n-placeholder="line.searchPlaceholder" placeholder="Ej. C1, AVE o Santa Justa" disabled>
-        <label class="field-label timetable-search-label" for="timetableLineSelect" data-i18n="line.select">LÍNEA</label>
-        <select id="timetableLineSelect" class="timetable-search" disabled><option value="" data-i18n="line.loading">Cargando líneas…</option></select>
+        <label class="field-label" for="timetableLineSearch" data-i18n="line.search">BUSCAR LÍNEA O ESTACIÓN</label>
+        <input id="timetableLineSearch" class="timetable-search" type="search" autocomplete="off" aria-controls="timetableLineList" data-i18n-placeholder="line.searchPlaceholder" placeholder="Ej. C5 Madrid, AVE o Santa Justa" disabled>
+        <div id="timetableLineKindWrap" class="timetable-line-kind">
+          <label class="field-label timetable-search-label" for="timetableLineKind" data-i18n="line.kind">TIPO</label>
+          <select id="timetableLineKind" class="timetable-search"><option value="commuter" data-i18n="current.commuter">Cercanías</option><option value="long_distance">AV / LD / MD</option></select>
+        </div>
+        <div class="timetable-results-heading timetable-line-list-heading"><span id="timetableLineListLabel" data-i18n="line.select">LÍNEA</span><strong id="timetableLineCount" aria-live="polite">—</strong></div>
+        <div id="timetableLineList" class="timetable-results timetable-line-list" role="group" aria-labelledby="timetableLineListLabel"><p class="timetable-empty" data-i18n="line.loading">Cargando líneas…</p></div>
+        <button type="button" id="timetableLineMore" class="timetable-more" hidden data-i18n="line.more">Mostrar más líneas</button>
         <label class="field-label timetable-search-label" for="timetableLineStation" data-i18n="line.station">ESTACIÓN DEL TABLÓN</label>
         <select id="timetableLineStation" class="timetable-search" disabled><option value="" data-i18n="line.choose">Elige una línea</option></select>
         <p id="timetableLineStatus" class="timetable-current-status" role="status" data-i18n="line.wait">Las líneas aparecen al cargar los horarios.</p>
@@ -300,6 +303,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=41"></script>
+  <script type="module" src="src/app.js?v=42"></script>
 </body>
 </html>
