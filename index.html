@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=34">
+  <link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap" data-i18n="skip.national">Saltar al mapa</a>
@@ -65,38 +65,54 @@
       </div>
 
       <section class="panel-section national-live" aria-labelledby="national-live-heading">
-        <div class="section-title"><h2 id="national-live-heading"><span class="live-dot"></span> <span data-i18n="live.heading">TRENES OBSERVADOS</span></h2><span id="nationalLiveBadge" class="live-badge" data-i18n="status.checking">VERIFICANDO</span></div>
-        <div class="national-feed-card">
-          <div class="national-feed-title"><b data-i18n="live.av">Renfe AV / Larga / Media</b><strong id="nationalAVCount">—</strong></div>
-          <small id="nationalAVStatus" data-i18n="live.consulting">Consultando…</small>
-          <small id="nationalExpressCount" data-i18n="live.expressWait">Alta velocidad identificada: —</small>
+        <div class="section-title"><h2 id="national-live-heading"><span class="live-dot"></span> <span data-i18n="live.heading">TRENES</span></h2><span id="nationalLiveBadge" class="live-badge" data-i18n="status.checking">VERIFICANDO</span></div>
+        <div class="national-feed-compact">
+          <div class="national-feed-card">
+            <div class="national-feed-title"><b data-i18n="live.av">AV / LD / MD</b><strong id="nationalAVCount">—</strong></div>
+            <small id="nationalAVStatus" data-i18n="live.consulting">Consultando…</small>
+            <small id="nationalExpressCount" data-i18n="live.expressWait">Alta velocidad identificada: —</small>
+          </div>
+          <div class="national-feed-card">
+            <div class="national-feed-title"><b data-i18n="live.commuter">Cercanías</b><strong id="nationalCCCount">—</strong></div>
+            <small id="nationalCCStatus" data-i18n="live.consulting">Consultando…</small>
+          </div>
         </div>
-        <div class="national-feed-card">
-          <div class="national-feed-title"><b data-i18n="live.commuter">Renfe Cercanías</b><strong id="nationalCCCount">—</strong></div>
-          <small id="nationalCCStatus" data-i18n="live.consulting">Consultando…</small>
-        </div>
-        <label class="national-train-option"><input type="checkbox" id="nationalLongDistance" checked><span data-i18n="live.showLong">Mostrar AV / LD / MD de Renfe</span></label>
-        <label class="national-train-option"><input type="checkbox" id="nationalCommuter"><span data-i18n="live.showCommuter">Mostrar Cercanías de Renfe</span></label>
-        <label class="national-train-option"><input type="checkbox" id="nationalExpressOnly" disabled><span data-i18n="live.expressOnly">Solo alta velocidad / AVE / Avlo / Avant</span></label>
-        <label class="national-train-option motion-option"><input type="checkbox" id="nationalAnimate" checked><span data-i18n="live.animate">Animar entre observaciones</span></label>
-        <p id="nationalMotionStatus" class="motion-disclaimer" data-i18n="live.motion">Movimiento estimado entre dos observaciones con hora individual, siguiendo trackPath o la vía OSM si está disponible. Nunca avanza más allá del último dato.</p>
-        <p id="nationalServiceInfo" class="national-hint" data-i18n="live.serviceInfo">El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.</p>
-        <p class="national-disclaimer" data-i18n="live.disclaimer"><b>No es el total de trenes.</b> Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.</p>
+        <label class="national-train-option"><input type="checkbox" id="nationalLongDistance" checked><span data-i18n="live.showLong">AV / LD / MD</span></label>
+        <label class="national-train-option"><input type="checkbox" id="nationalCommuter"><span data-i18n="live.showCommuter">Cercanías</span></label>
+        <label class="national-train-option"><input type="checkbox" id="nationalExpressOnly" disabled><span data-i18n="live.expressOnly">Solo alta velocidad</span></label>
+        <label class="national-train-option motion-option"><input type="checkbox" id="nationalAnimate" checked><span data-i18n="live.animate">Animar</span></label>
         <div class="live-footer"><span id="nationalLiveUpdated" data-i18n="live.waiting">A la espera de datos</span><button type="button" id="nationalLiveRefresh" data-i18n="action.refresh">Actualizar ↻</button></div>
       </section>
 
       <section class="panel-section national-layers" aria-labelledby="national-layers-heading">
-        <div class="section-title"><h2 id="national-layers-heading" data-i18n="layers.heading">CAPAS DE INFRAESTRUCTURA</h2><span class="section-number">OSM</span></div>
-        <label class="national-layer"><input type="checkbox" data-national-layer="highspeed" checked><span class="national-swatch highspeed"></span><span><b data-i18n="layers.highspeed">Alta velocidad</b><small data-i18n="layers.highspeedHint">Etiquetada highspeed=yes</small></span><strong id="count-highspeed">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="rail" checked><span class="national-swatch rail"></span><span><b data-i18n="layers.rail">Ferrocarril convencional</b><small data-i18n="layers.railHint">Vías OSM railway=rail</small></span><strong id="count-rail">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="narrow" checked><span class="national-swatch narrow"></span><span><b data-i18n="layers.narrow">Vía estrecha</b><small data-i18n="layers.narrowHint">Red ferroviaria</small></span><strong id="count-narrow">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="urban" checked><span class="national-swatch urban"></span><span><b data-i18n="layers.urban">Metro y tranvía</b><small data-i18n="layers.urbanHint">También en Canarias</small></span><strong id="count-urban">—</strong></label>
-        <label class="national-layer"><input type="checkbox" data-national-layer="service" checked><span class="national-swatch service"></span><span><b data-i18n="layers.service">Vías de servicio</b><small data-i18n="layers.serviceHint">Apartaderos y maniobras</small></span><strong id="count-service">—</strong></label>
-        <p class="national-hint" data-i18n="layers.hint">Cifras en fragmentos OSM, no en líneas comerciales. Toca una vía para consultar sus etiquetas.</p>
+        <div class="section-title"><h2 id="national-layers-heading" data-i18n="layers.heading">VÍAS</h2></div>
+        <label class="national-train-option"><input type="checkbox" id="nationalTracks" checked><span data-i18n="layers.showTracks">Mostrar vías</span></label>
+      </section>
+
+      <section class="panel-section national-overlays" aria-labelledby="national-overlays-heading">
+        <div class="section-title"><h2 id="national-overlays-heading" data-i18n="overlay.heading">SUPERPOSICIÓN</h2></div>
+        <p class="national-hint" data-i18n="overlay.hint">El mapa se mantiene. Encima se puede añadir información que no es una capa OSM.</p>
+        <label class="national-train-option ltv-option"><input type="checkbox" id="ltvToggle"><span data-i18n="ltv.toggle">LTV Adif</span></label>
+        <label class="national-train-option cancel-option"><input type="checkbox" id="cancelToggle"><span data-i18n="cancel.toggle">Cancelaciones Renfe</span></label>
+        <label class="national-train-option"><input type="checkbox" id="nationalOverlayToggle" disabled><span data-i18n="overlay.toggle">Capa extra</span></label>
+        <p id="nationalOverlayStatus" class="national-hint" data-i18n="overlay.waiting">Consultando capa extra…</p>
+        <label class="national-overlay-file"><span data-i18n="overlay.file">Añadir capa extra (JSON)</span><input type="file" id="nationalOverlayFile" accept="application/json,.json"></label>
       </section>
 
       <details class="national-more" id="nationalMore">
         <summary data-i18n="national.more">Más</summary>
+
+        <p id="nationalMotionStatus" class="motion-disclaimer" data-i18n="live.motion">Movimiento estimado entre dos observaciones con hora individual, siguiendo trackPath o la vía OSM si está disponible. Nunca avanza más allá del último dato.</p>
+        <p id="nationalServiceInfo" class="national-hint" data-i18n="live.serviceInfo">El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.</p>
+        <p class="national-disclaimer" data-i18n="live.disclaimer"><b>No es el total de trenes.</b> Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.</p>
+
+        <div class="section-title"><h2 data-i18n="layers.detailHeading">TIPOS DE VÍA OSM</h2><span class="section-number">OSM</span></div>
+        <label class="national-layer"><input type="checkbox" data-national-layer="highspeed" checked><span class="national-swatch highspeed"></span><span><b data-i18n="layers.highspeed">Alta velocidad</b><small data-i18n="layers.highspeedHint">Etiquetada highspeed=yes</small></span><strong id="count-highspeed">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="rail" checked><span class="national-swatch rail"></span><span><b data-i18n="layers.rail">Ferrocarril convencional</b><small data-i18n="layers.railHint">Vías OSM railway=rail</small></span><strong id="count-rail">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="narrow" checked><span class="national-swatch narrow"></span><span><b data-i18n="layers.narrow">Vía estrecha</b><small data-i18n="layers.narrowHint">Red ferroviaria</small></span><strong id="count-narrow">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="urban"><span class="national-swatch urban"></span><span><b data-i18n="layers.urban">Metro y tranvía</b><small data-i18n="layers.urbanHint">También en Canarias</small></span><strong id="count-urban">—</strong></label>
+        <label class="national-layer"><input type="checkbox" data-national-layer="service"><span class="national-swatch service"></span><span><b data-i18n="layers.service">Vías de servicio</b><small data-i18n="layers.serviceHint">Apartaderos y maniobras</small></span><strong id="count-service">—</strong></label>
+        <p class="national-hint" data-i18n="layers.hint">Cifras en fragmentos OSM, no en líneas comerciales. Toca una vía para consultar sus etiquetas.</p>
 
       <section class="panel-section national-cancellations" aria-labelledby="cancel-heading">
         <div class="section-title"><h2 id="cancel-heading" data-i18n="cancel.heading">CANCELACIONES AV · RENFE</h2><span id="cancelBadge" class="live-badge offline" data-i18n="status.loading">CARGANDO</span></div>
@@ -106,7 +122,6 @@
           <div id="cancelSourceDate" class="ltv-date" data-i18n="cancel.consulting">Consultando el feed de Renfe…</div>
           <div id="cancelCoverage" class="ltv-date" data-i18n="cancel.coverageWait">Se comprobarán fecha y viaje antes de mostrar un marcador.</div>
         </div>
-        <label class="national-train-option cancel-option"><input type="checkbox" id="cancelToggle" checked><span data-i18n="cancel.toggle">Mostrar cancelaciones de viajes Renfe</span></label>
         <p class="cancel-warning" data-i18n="cancel.warning"><b>El símbolo marca la estación de salida prevista</b>, no la ubicación de una avería. Solo se muestran cancelaciones identificadas de Renfe; otras operadoras y causas no están cubiertas. El feed puede carecer de fecha individual.</p>
         <details class="ltv-details"><summary id="cancelListSummary" data-i18n="cancel.list">Ver cancelaciones identificadas</summary><div id="cancelList" class="ltv-list"></div></details>
         <div class="live-footer ltv-footer"><span data-i18n="cancel.auto">Consulta automática cada 30 s con servidor</span><button type="button" id="cancelRefresh" data-i18n="action.query">Consultar ↻</button></div>
@@ -121,7 +136,6 @@
           <div id="ltvFileDate" class="ltv-date" data-i18n="ltv.fileWait">Fecha del archivo: —</div>
           <div id="ltvQueryDate" class="ltv-date" data-i18n="ltv.snapshotWait">Cargando instantánea…</div>
         </div>
-        <label class="national-train-option ltv-option"><input type="checkbox" id="ltvToggle" checked><span data-i18n="ltv.toggle">Mostrar marcadores LTV de Adif</span></label>
         <p class="ltv-warning" data-i18n="ltv.warning"><b>La vigencia no está confirmada.</b> La fuente puede actualizarse con días de retraso: una LTV no equivale a una avería ni a un corte. No usar para operar trenes.</p>
         <p id="ltvCoverage" class="national-hint" data-i18n="ltv.coverage">Clasificación por tramos y puntos kilométricos del catálogo de Adif.</p>
         <details class="ltv-details"><summary id="ltvListSummary" data-i18n="ltv.list">Ver referencias localizadas</summary><div id="ltvList" class="ltv-list"></div></details>
@@ -133,10 +147,10 @@
 
       <section class="panel-section national-infra" aria-labelledby="national-infra-heading">
         <div class="section-title"><h2 id="national-infra-heading" data-i18n="infra.heading">ELEMENTOS DE VÍA</h2><span class="section-number">OSM</span></div>
-        <label class="national-layer"><input type="checkbox" id="nationalInfra-signal" checked><i class="infra-key signal"></i><span><b data-i18n="infra.signals">Señales ferroviarias</b><small data-i18n="infra.signalsHint">Sin estado en tiempo real</small></span><strong id="nationalInfraCount-signal">—</strong></label>
-        <label class="national-layer"><input type="checkbox" id="nationalInfra-switch" checked><i class="infra-key switch"></i><span><b data-i18n="infra.switches">Agujas</b><small data-i18n="infra.switchesHint">Desvíos cartografiados</small></span><strong id="nationalInfraCount-switch">—</strong></label>
-        <label class="national-layer"><input type="checkbox" id="nationalInfra-crossing" checked><i class="infra-key crossing"></i><span><b data-i18n="infra.crossings">Cruces y pasos a nivel</b><small data-i18n="infra.crossingsHint">Sin estado de barrera</small></span><strong id="nationalInfraCount-crossing">—</strong></label>
-        <label class="national-layer"><input type="checkbox" id="nationalInfra-milestone" checked><i class="infra-key milestone"></i><span><b data-i18n="infra.milestones">Hitos kilométricos</b><small data-i18n="infra.milestonesHint">Marcadores PK en OSM</small></span><strong id="nationalInfraCount-milestone">—</strong></label>
+        <label class="national-layer"><input type="checkbox" id="nationalInfra-signal"><i class="infra-key signal"></i><span><b data-i18n="infra.signals">Señales ferroviarias</b><small data-i18n="infra.signalsHint">Sin estado en tiempo real</small></span><strong id="nationalInfraCount-signal">—</strong></label>
+        <label class="national-layer"><input type="checkbox" id="nationalInfra-switch"><i class="infra-key switch"></i><span><b data-i18n="infra.switches">Agujas</b><small data-i18n="infra.switchesHint">Desvíos cartografiados</small></span><strong id="nationalInfraCount-switch">—</strong></label>
+        <label class="national-layer"><input type="checkbox" id="nationalInfra-crossing"><i class="infra-key crossing"></i><span><b data-i18n="infra.crossings">Cruces y pasos a nivel</b><small data-i18n="infra.crossingsHint">Sin estado de barrera</small></span><strong id="nationalInfraCount-crossing">—</strong></label>
+        <label class="national-layer"><input type="checkbox" id="nationalInfra-milestone"><i class="infra-key milestone"></i><span><b data-i18n="infra.milestones">Hitos kilométricos</b><small data-i18n="infra.milestonesHint">Marcadores PK en OSM</small></span><strong id="nationalInfraCount-milestone">—</strong></label>
         <p id="nationalInfraStatus" class="infra-status" aria-live="polite" data-i18n="infra.statusWait">Acerca el mapa (zoom 12+) para cargar elementos OSM.</p>
         <button type="button" id="nationalInfraExample" class="infra-example" data-i18n="infra.example">Localizar una señal de ejemplo</button>
         <div class="live-footer osm-refresh-footer"><span data-i18n="infra.snapshot">Instantánea OSM publicada</span><button type="button" id="nationalOsmRefresh" data-i18n="infra.refresh">Actualizar instantánea OSM ↻</button></div>
@@ -157,7 +171,7 @@
       <div class="map-wrap national-map-wrap">
         <div id="nationalMap" role="application" data-i18n-aria="map.nationalAria" aria-label="Mapa nacional de vías y observaciones Renfe"></div>
         <div class="map-notice national-notice" role="status"><span class="notice-dot"></span><span id="nationalNotice" data-i18n="map.loadingNetwork">Cargando la red ferroviaria nacional…</span></div>
-        <div class="ltv-map-status warning" id="ltvMapStatus" role="status" data-i18n="ltv.mapLoading">LTV ADIF · CARGANDO</div>
+        <div class="ltv-map-status warning" id="ltvMapStatus" role="status" hidden data-i18n="ltv.mapLoading">LTV ADIF · CARGANDO</div>
         <div class="map-card national-map-card"><div class="map-card-label"><span data-i18n="map.osmCard">INFRAESTRUCTURA OSM</span> <span class="map-card-dot">●</span></div><div class="map-card-main"><strong id="nationalWayCount">—</strong><span data-i18n="map.fragments">fragmentos</span></div><div class="map-card-sub" id="nationalDataDate" data-i18n="map.osmSnapshot">Instantánea OSM</div><div class="base-status" aria-live="polite"><span id="nationalBaseStatus" data-i18n="basemap.connecting">Conectando mapa de fondo…</span><button type="button" id="nationalBaseRetry" hidden data-i18n="basemap.retry">Reintentar</button></div></div>
         <div class="map-legend national-legend" id="nationalLegend" data-i18n-aria="legend.aria" aria-label="Leyenda del mapa nacional">
           <button type="button" class="legend-toggle" id="nationalLegendToggle" aria-expanded="true" aria-controls="nationalLegendBody" data-i18n="legend.show">Leyenda</button>
@@ -286,6 +300,6 @@
   </div>
 
   <script src="vendor/leaflet.js"></script>
-  <script type="module" src="src/app.js?v=36"></script>
+  <script type="module" src="src/app.js?v=37"></script>
 </body>
 </html>

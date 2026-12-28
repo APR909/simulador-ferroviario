@@ -3,9 +3,16 @@
 export const CLUSTER_ZOOM = 8;
 export const CLUSTER_RADIUS_PX = 44;
 export const CLUSTER_CELL_PX = 56;
+export const TRAIN_OVERLAP_PX = 34;
 
 export function shouldClusterMarkers(zoom, limit = CLUSTER_ZOOM) {
   return Number.isFinite(zoom) && zoom < limit;
+}
+
+/** Cluster trains only when markers would actually cover each other. */
+export function shouldClusterTrains(project, items, radius = TRAIN_OVERLAP_PX) {
+  if (typeof project !== 'function' || !Array.isArray(items) || items.length < 2) return false;
+  return clusterByPixel(project, items, radius).some(cluster => cluster.count >= 2);
 }
 
 /**
