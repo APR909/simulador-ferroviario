@@ -8,7 +8,7 @@ Web principal: [https://vialab.pages.dev/](https://vialab.pages.dev/) (Cloudflar
 
 Espejo de respaldo: [https://apr909.github.io/simulador-ferroviario/](https://apr909.github.io/simulador-ferroviario/) (GitHub Pages). Ver [Cloudflare Pages](#cloudflare-pages).
 
-Vía Lab es un mapa ferroviario didáctico de España. La vista **España** muestra las vías y cada tren observado como un punto de color; si la fuente publica origen y destino, el marcador indica ese trayecto. El indicativo comercial aparece al pulsar el tren. **Itinerarios** consulta horarios programados de las últimas 24 horas.
+Vía Lab es un mapa ferroviario didáctico de toda España, con la red de vías de OpenStreetMap y los trenes de Renfe (AV, LD, MD y Cercanías) a partir de sus datos oficiales. En la vista **España** cada tren observado es un punto de color y, si la fuente publica origen y destino, el marcador indica ese trayecto; el indicativo comercial aparece al pulsar el tren. **Itinerarios** consulta los horarios programados de las últimas 24 horas.
 
 No es un sistema de control ferroviario. Las posiciones, limitaciones y cancelaciones son datos publicados con cobertura parcial: no sirven para operar trenes ni para diagnosticar la red. Para avisos de tráfico, consulta el [estado de la red de Adif](https://www.adif.es/viajeros/estado-de-la-red).
 
@@ -33,13 +33,13 @@ En Cloudflare Pages y GitHub Pages la aplicación es estática y no puede ejecut
 - La cabecera de `vehicle_positions_LD.json` llega con un desfase igual al de `Europe/Madrid`. El Worker la corrige solo si la cabecera HTTP `Last-Modified` del mismo archivo lo confirma, y lo indica en `clock_correction`.
 - Las posiciones oficiales se rotulan con hora de feed. Entre dos observaciones consecutivas de un tren en marcha se interpola el movimiento como estimación visual.
 - La demora sale de `trip_updates`: se usa el campo `delay` o la diferencia entre la hora estimada y la programada. También se acepta el formato anterior de Renfe, con `delay` y sin `startDate`, deduciendo el día de servicio. Si la mayoría de horas absolutas de un feed da demoras inverosímiles, esas demoras no se muestran.
-- **Demora estimada en AV/LD/MD.** Cuando [`trip_updates_LD`](https://data.renfe.com/dataset/horarios-viaje-alta-velocidad-larga-media-distancia) no trae `delay` y sus horas son pasos ya ocurridos (observado el 29/12/2026, con el mismo desfase de `Europe/Madrid`), Vía Lab la calcula: hora de paso por la última parada servida menos su salida programada. La posición del tren decide si esa parada es la indicada o la anterior. Se rotula «Demora estimada». Se descartan pasos de hace más de 90 minutos, demoras fuera de −20 a +360 minutos y feeds con menos de 10 trenes o incoherentes. En dos muestras del 29/12/2026 la diferencia con RadarDeTrenes fue de 1 minuto de mediana y unos 6 en el percentil 90; en tramos largos sin paradas puede quedarse atrás.
+- **Demora estimada en AV/LD/MD.** Cuando [`trip_updates_LD`](https://data.renfe.com/dataset/horarios-viaje-alta-velocidad-larga-media-distancia) no trae `delay` y sus horas son pasos ya ocurridos (observado el 29/12/2026, con el mismo desfase de `Europe/Madrid`), Vía Lab la calcula: hora de paso por la última parada servida menos su salida programada. La posición del tren decide si esa parada es la indicada o la anterior. Se rotula «Demora estimada». Se descartan pasos de hace más de 90 minutos, demoras fuera de −20 a +360 minutos y feeds con menos de 10 trenes o incoherentes. En dos muestras del 29/12/2026 la diferencia con RadarDeTrenes fue de 1 minuto de mediana y unos 6 en el percentil 90; en tramos largos sin paradas (sobre todo AVE) puede quedarse atrás. Es una estimación propia y solo se ha validado con datos de un día, en horario de invierno.
 - No se muestran los trenes de Cercanías que esperan en origen más de 15 minutos antes de su salida.
 - [RadarDeTrenes](https://radardetrenes.com/docs) queda solo como respaldo: se consulta si el Worker o uno de los feeds no tiene datos recientes. Si responde con HTTP 429, se respeta `Retry-After`.
 
 La consulta se repite como máximo cada 30 segundos por pestaña y se pausa al cambiar de vista u ocultar la pestaña. La cobertura es parcial; el reloj del dispositivo debe estar bien ajustado.
 
-Además, al seleccionar un itinerario el navegador construye los tablones con el horario GTFS y los retrasos oficiales, propagando la demora a las paradas siguientes. Renfe no publica horas reales en estos feeds, así que solo aparecen horas estimadas o programadas. En GitHub Pages las cancelaciones y las LTV en directo se consultan en `https://vialab-live.vialab-live.workers.dev` después de publicar con esa URL; si esa publicación aún no la inyecta, el panel de cancelaciones se reduce a una nota discreta y las LTV muestran la instantánea incluida. Con `servidor.py` el panel completo sigue disponible en local, sin pasar por el Worker. Si el Worker responde, las LTV dejan de ser solo instantánea y se marcan según la fecha de Adif, incluido **DATO ANTIGUO** cuando corresponda. La instantánea OSM también es estática: **Actualizar instantánea OSM** recarga los JSON publicados con un parámetro que evita la caché del navegador. No sustituye una consulta Overpass ni un extracto más reciente que el publicado.
+Además, al seleccionar un itinerario el navegador construye los tablones con el horario GTFS y los retrasos oficiales, propagando la demora a las paradas siguientes. Renfe no publica horas reales en estos feeds, así que solo aparecen horas estimadas o programadas. En las dos copias publicadas, las cancelaciones y las LTV en directo se consultan en el Worker `https://vialab-live.vialab-live.workers.dev`; si la página no tiene configurada esa URL, el panel de cancelaciones se reduce a una nota discreta y las LTV muestran la instantánea incluida. Con `servidor.py` el panel completo sigue disponible en local, sin pasar por el Worker. Si el Worker responde, las LTV dejan de ser solo instantánea y se marcan según la fecha de Adif, incluido **DATO ANTIGUO** cuando corresponda. La instantánea OSM también es estática: **Actualizar instantánea OSM** recarga los JSON publicados con un parámetro que evita la caché del navegador. No sustituye una consulta Overpass ni un extracto más reciente que el publicado.
 
 Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif. Las atribuciones de OpenStreetMap, Renfe («Origen de los datos: Renfe Operadora», CC BY 4.0), Adif y RadarDeTrenes (respaldo) se mantienen en la interfaz.
 
@@ -60,7 +60,7 @@ Los tablones se consultan directamente desde cada navegador y no requieren servi
 
 **No hay histórico GPS:** la vista no guarda posiciones y la línea discontinua une estaciones en línea recta; no representa una vía ni un trayecto efectivamente recorrido. Cuando hay extracto OSM, el trazo continuo muestra vías reales cercanas a esas cuerdas. Fuera del modo foco, el punto del tren sigue en el GPS publicado. En **Modo foco**, un GPS cercano se proyecta sobre esa vía y se etiqueta como observación; entre dos GPS individuales el avance visual sigue esa vía y no se presenta como una medición de ese instante. Sin GPS, el icono es una estimación de horario o tablón. El horario no prueba que el tren circulase. Metro, tranvía y otros operadores no están en estos GTFS de Renfe. Para planificar viajes consulta al operador.
 
-Los calendarios son una **instantánea estática** de [Renfe AV/LD/MD](https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia) y [Cercanías](https://data.renfe.com/dataset/horarios-cercanias), CC BY 4.0. El archivo inicial incluido en el repositorio se generó el **31-10-2026** (hora de Madrid), con días de servicio AV/LD/MD del **29-10 al 30-11-2026** y Cercanías del **30-10 al 28-11-2026**. GitHub Pages intenta publicar una instantánea renovada cada día mediante GitHub Actions; la fecha y cobertura visibles en la aplicación corresponden al despliegue efectivamente publicado. Los horarios pueden cambiar y algunas circulaciones se omiten por validaciones conservadoras. La aplicación avisa cuando el instante queda fuera de cobertura: no interpreta la falta de horarios como ausencia de trenes.
+Los calendarios son una **instantánea estática** de [Renfe AV/LD/MD](https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia) y [Cercanías](https://data.renfe.com/dataset/horarios-cercanias), CC BY 4.0. El archivo inicial incluido en el repositorio se generó el **31-10-2026** (hora de Madrid), con días de servicio AV/LD/MD del **29-10 al 30-11-2026** y Cercanías del **30-10 al 28-11-2026**. El flujo de GitHub Actions intenta publicar cada día una instantánea renovada en Cloudflare Pages y en GitHub Pages; la fecha y cobertura visibles en la aplicación corresponden al despliegue efectivamente publicado. Los horarios pueden cambiar y algunas circulaciones se omiten por validaciones conservadoras. La aplicación avisa cuando el instante queda fuera de cobertura: no interpreta la falta de horarios como ausencia de trenes.
 
 El flujo descarga los dos GTFS, recupera la instantánea de horarios previamente publicada y conserva días de servicio pasados solo si desaparecieron por completo del nuevo GTFS. Se etiquetan como **instantánea previa** y pueden omitir cambios; no se guarda ningún histórico GPS. También intenta renovar las instantáneas LTV y OSM. Si la descarga, la validación o las pruebas fallan, el flujo no despliega datos nuevos y permanece visible la última versión válida. Si solo falla OSM o LTV, se publica la instantánea anterior de esa fuente. Las ejecuciones programadas pueden retrasarse o detenerse; revisa su estado en **Actions** y la fecha mostrada en la aplicación. El flujo publica un artefacto generado, **sin actualizar mediante commits los archivos base del repositorio**.
 
@@ -117,7 +117,7 @@ Cuando la publicación en Cloudflare sale bien, las URL canónicas, `og:url` y e
 
 Una web estática caída no puede redirigir por sí sola: si `vialab.pages.dev` no responde, hay que abrir la dirección de GitHub Pages. Las dos copias comparten el mismo Worker.
 
-Mientras no existan los secretos, el flujo `.github/workflows/publicar-pages.yml` solo publica en GitHub Pages y sin redirección. Para activar Cloudflare:
+El flujo `.github/workflows/publicar-pages.yml` se ejecuta en cada push a `main`, a mano desde Actions y una vez al día (05:17 UTC) para renovar los datos. Si faltan los secretos de Cloudflare, solo publica en GitHub Pages y sin redirección. Para activar Cloudflare:
 
 1. En Cloudflare, crea un token de API (My Profile → API Tokens → Create Token → Custom token) limitado a tu cuenta, con los permisos **Account → Cloudflare Pages → Edit** y **Account → Workers Scripts → Edit**.
 2. En GitHub (Settings → Secrets and variables → Actions → Secrets) añade `CLOUDFLARE_API_TOKEN` con ese token y `CLOUDFLARE_ACCOUNT_ID` con el identificador de la cuenta.
@@ -130,7 +130,11 @@ Si algún día quieres retirar también el espejo:
 
 ### Analíticas
 
-La web usa [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/) mediante la baliza manual incluida al final de `index.html`. No usa cookies ni guarda datos personales; solo recoge métricas agregadas de visitas y rendimiento. El HTML autocontenido `simulador.html` no la incluye.
+La web usa [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/) mediante la baliza manual incluida al final de `index.html`. No usa cookies ni guarda datos personales; solo recoge métricas agregadas de visitas y rendimiento. Solo se carga en los sitios publicados (`vialab.pages.dev`, sus vistas previas y `apr909.github.io`), no en local ni en `file://`. El HTML autocontenido `simulador.html` no la incluye.
+
+### Páginas legales
+
+El [aviso legal](https://vialab.pages.dev/aviso-legal) (`aviso-legal.html`) y la [política de privacidad](https://vialab.pages.dev/privacidad) (`privacidad.html`) están enlazados al final de las barras laterales. Los datos del titular están en `legal-datos.js` y también escritos en las propias páginas, para que se vean sin JavaScript.
 
 ### HTML autocontenido
 
@@ -167,7 +171,7 @@ Estas pruebas comprueban, entre otras cosas, interpolación, caducidad, navegaci
 
 ### España: infraestructura OSM
 
-La vista nacional utiliza los extractos de [España](https://download.geofabrik.de/europe/spain.html) y [Canarias](https://download.geofabrik.de/africa/canary-islands.html) de Geofabrik, instantánea OSM del **25 de diciembre de 2026**. España y Canarias son dos ficheros distintos. La selección también incluye Baleares y puede contener vías en áreas vecinas. Las islas sin vías de las categorías incluidas no presentan trazos; no se inventa una red. `data/espana-osm.json` contiene **45.772 fragmentos OSM**, con cero referencias de nodos ausentes al generarlo, y 2.938 nodos de estaciones/paradas con nombre. No son 45.772 líneas comerciales ni 2.938 estaciones únicas. GitHub Pages intenta renovar esta instantánea cada día a partir de los extractos `latest` de Geofabrik; la fecha visible en la aplicación es la del despliegue publicado.
+La vista nacional utiliza los extractos de [España](https://download.geofabrik.de/europe/spain.html) y [Canarias](https://download.geofabrik.de/africa/canary-islands.html) de Geofabrik, instantánea OSM del **25 de diciembre de 2026**. España y Canarias son dos ficheros distintos. La selección también incluye Baleares y puede contener vías en áreas vecinas. Las islas sin vías de las categorías incluidas no presentan trazos; no se inventa una red. `data/espana-osm.json` contiene **45.772 fragmentos OSM**, con cero referencias de nodos ausentes al generarlo, y 2.938 nodos de estaciones/paradas con nombre. No son 45.772 líneas comerciales ni 2.938 estaciones únicas. El flujo de GitHub Actions intenta renovar esta instantánea cada día a partir de los extractos `latest` de Geofabrik; la fecha visible en la aplicación es la del despliegue publicado.
 
 Para que la primera carga sea rápida, el mapa pide los trenes sin esperar a la red OSM y dibuja primero `data/espana-osm-resumen.json`, una versión ligera con los fragmentos unidos y simplificados. El extracto completo se descarga después en segundo plano y sustituye a esa vista; las fichas de cada tramo, las paradas y la animación sobre la vía usan siempre el extracto completo.
 
@@ -255,16 +259,20 @@ Con un único GPS, sin hora individual, con un salto sospechoso o al desmarcar *
 
 ```text
 index.html                         interfaz modular
+aviso-legal.html                   aviso legal
+privacidad.html                    política de privacidad
+legal-datos.js                     datos del titular para las páginas legales
 simulador.html                     versión autocontenida
 styles.css                         interfaz y estilos del mapa
 servidor.py                        HTTP estático + API de Renfe y LTV
 limitaciones.py                    cliente ArcGIS ADIF, clasificación AV y caché
 cancelaciones.py                   cancelaciones Renfe + horarios/fechas GTFS exactos
 radar.py                           respaldo atribuido y validación de RadarDeTrenes
-workers/live-proxy/                Worker Cloudflare de cancelaciones AV y LTV
+workers/live-proxy/                Worker Cloudflare: GTFS-RT oficial de Renfe, cancelaciones AV y LTV
 scripts/generar_catalogo_cancelaciones.py  catálogo GTFS compacto para el Worker
 src/realtime.js                    caducidad y agregación de observaciones
 src/live-source.js                 selección de fuente en vivo y respaldo RadarDeTrenes
+src/live-placement.js              posición mostrada y proyección sobre la vía OSM
 src/renfe-rt.js                    flota y tablones oficiales de Renfe vía Worker
 scripts/preparar_publicacion.py    salida estática para Cloudflare Pages y GitHub Pages
 src/live-motion.js                 interpolación visual acotada de posiciones recibidas
@@ -277,6 +285,7 @@ src/timetable.js                   calendario GTFS, ventana y validación de tab
 src/timetable-follow.js            nombre del tren seguido y avance entre paradas
 src/timetable-lines.js             líneas y tablones de la pestaña Línea
 src/timetable-focus.js             modo foco: vía OSM, estimado entre paradas y cuenta atrás
+src/timetable-focus-worker.js      construye el trazado OSM del modo foco fuera del hilo principal
 src/live-journeys.js               asociación conservadora de flota y horarios
 src/timetable-ui.js                línea de tiempo, paradas y mapa de itinerarios
 src/limitations.js                 capa y ficha LTV, validación y estado de frescura
@@ -304,6 +313,7 @@ data/cancelaciones-catalogo.json    catálogo compacto AV para cruzar cancelacio
 scripts/crear_html_autocontenido.py empaquetado del HTML
 tests/                             pruebas Node y Python con fixtures sintéticos
 vendor/                            Leaflet, MapLibre y licencias
+LICENSE                            GNU AGPL v3.0
 ```
 
 `GET /api/trenes` y `GET /api/trenes?ambito=espana` usan los dos rectángulos nacionales. Se informa del catálogo de servicios cuando está disponible. La respuesta contiene el instante del servidor y las dos fuentes, cada una con `status`, `count`, `header_timestamp` cuando existe y una lista de posiciones recientes. El proveedor alternativo se indica con `source_provider: "radar"` y conserva el estado previo `direct_status`; no se fusiona con el feed directo. El navegador usa una URL relativa; no llama a `localhost` ni directamente a Renfe. El servidor no acepta URL externas suministradas por el cliente. Los candados evitan consultas duplicadas concurrentes y los feeds directos se consultan en paralelo con timeout. Los fallos de una fuente no ocultan la otra.
