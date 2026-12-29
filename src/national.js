@@ -7,7 +7,7 @@ import { initializeLimitations } from './limitations.js?v=50';
 import { initializeCancellations } from './cancellations.js?v=50';
 import { clusterByPixel, clusterIcon, shouldClusterTrains, TRAIN_OVERLAP_PX } from './cluster.js';
 import { createOverlayHost, loadPublishedOverlay, parseOverlayDocument } from './map-overlay.js';
-import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=27';
+import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork, loadSpainOverview } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
 import { t, localeTag, formatLocaleNumber } from './i18n.js';
 
@@ -201,7 +201,7 @@ export async function initializeNationalMap(setupBasemap) {
   const selectedRenderer=L.svg({pane:'nat-selected',padding:.5});
   const stationLayer=L.layerGroup().addTo(map),liveLayer=L.layerGroup().addTo(map),trainClusterLayer=L.layerGroup().addTo(map);
   let selectedTrack=null, selectedTrackFeature=null;
-  let dataset=null, featureIndex=null, livePayload=null, liveReceivedAt=0, liveBusy=false, lastLiveKey='';
+  let dataset=null, overview=null, featureIndex=null, livePayload=null, liveReceivedAt=0, liveBusy=false, lastLiveKey='';
   let lastRequestAt=0,liveTimer=null;
   const nationalAnimate=nationalEl('nationalAnimate');
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)nationalAnimate.checked=false;
@@ -356,8 +356,9 @@ export async function initializeNationalMap(setupBasemap) {
       node.textContent=text;
       node.dataset.state=state;
     };
-    const osmDate=dataset?.source_date || t('date.unknown');
-    set('osm', t('source.osmDate',{date:osmDate}), dataset ? 'ok' : 'warn');
+    const shownNetwork=dataset || overview;
+    const osmDate=shownNetwork?.source_date || t('date.unknown');
+    set('osm', t('source.osmDate',{date:osmDate}), shownNetwork ? 'ok' : 'warn');
     const liveBadge=nationalEl('nationalLiveBadge');
     const liveText=liveBadge?.textContent || '';
     set('renfe', t('source.renfeBadge',{badge:liveText || t('source.noData')}), liveBadge?.classList.contains('fresh') || liveBadge?.classList.contains('partial') ? 'ok' : 'warn');
@@ -530,27 +531,38 @@ export async function initializeNationalMap(setupBasemap) {
     const age=osmSnapshotAgeDays(dateText);
     return age!==null && age>14 ? t('osm.snapshotOld',{date}) : t('osm.snapshotDate',{date});
   }
+  function drawNationalGroup(key,lines) {
+    if (layers[key]) map.removeLayer(layers[key]);
+    const style=nationalCurrentStyle(key, map.getZoom());
+    layers[key]=L.polyline(lines,{...style,renderer:renderers[key],interactive:false,smoothFactor:1.2});
+    if (isVisible(key)) layers[key].addTo(map);
+  }
+  function labelNationalNetwork() {
+    const shown=dataset || overview;
+    for (const key of NATIONAL_ORDER) nationalEl(`count-${key}`).textContent=formatLocaleNumber(shown.counts[key]||0);
+    nationalEl('nationalWayCount').textContent=formatLocaleNumber(dataset ? dataset.features.length : overview.total);
+    nationalEl('nationalDataDate').textContent=osmDateLabel(shown.source_date);
+    if (!nationalEl('nationalNotice').parentElement.classList.contains('error')) nationalEl('nationalNotice').textContent=t('osm.ready');
+  }
+  function markNationalNetworkReady() {
+    labelNationalNetwork();
+    updateSourceStatus();
+    nationalEl('nationalNotice').textContent=t('osm.ready');
+    nationalEl('nationalNotice').parentElement.classList.remove('error');
+    nationalEl('nationalNotice').parentElement.hidden=true;
+  }
   async function applyNationalDataset(next) {
     if (!Array.isArray(next.features) || !next.counts) throw new Error(t('network.invalid'));
     dataset=next;
     const grouped=Object.fromEntries(NATIONAL_ORDER.map(key=>[key,[]]));
     for (const feature of dataset.features) if (grouped[feature[1]] && Array.isArray(feature[6])) grouped[feature[1]].push(feature[6]);
     for (const key of NATIONAL_ORDER) {
-      if (layers[key]) map.removeLayer(layers[key]);
-      const style=nationalCurrentStyle(key, map.getZoom());
-      layers[key]=L.polyline(grouped[key],{...style,renderer:renderers[key],interactive:false,smoothFactor:1.2});
-      if (isVisible(key)) layers[key].addTo(map);
-      nationalEl(`count-${key}`).textContent=formatLocaleNumber(dataset.counts[key]||0);
+      drawNationalGroup(key,grouped[key]);
       // Let the browser paint between large classes of railway ways.
       await new Promise(resolve=>requestAnimationFrame(resolve));
     }
     featureIndex=nationalIndexFeatures(dataset.features);
-    nationalEl('nationalWayCount').textContent=formatLocaleNumber(dataset.features.length);
-    nationalEl('nationalDataDate').textContent=osmDateLabel(dataset.source_date);
-    updateSourceStatus();
-    nationalEl('nationalNotice').textContent=t('osm.ready');
-    nationalEl('nationalNotice').parentElement.classList.remove('error');
-    nationalEl('nationalNotice').parentElement.hidden=true;
+    markNationalNetworkReady();
     renderStations();
     maybeLoadNationalInfrastructure();
   }
@@ -577,32 +589,39 @@ export async function initializeNationalMap(setupBasemap) {
   }
   osmRefreshButton?.addEventListener('click',refreshOsmSnapshot);
 
-  try {
-    await applyNationalDataset(await loadSpainNetwork());
-    nationalEl('nationalInfraStatus').textContent=t('infra.loadingCounts');
-    ensureNationalInfrastructure().then(()=>{
-      if (map.getZoom()<12) nationalEl('nationalInfraStatus').textContent=t('infra.zoom',{zoom:12});
-    }).catch(()=>{
-      nationalEl('nationalInfraStatus').textContent=t('infra.loadError');
-    });
-  } catch (error) {
-    nationalEl('nationalNotice').textContent=t('network.loadError',{error:error.message});
-    nationalEl('nationalNotice').parentElement.classList.add('error');
-    nationalEl('nationalNotice').parentElement.hidden=false;
-    console.error(error);
+  // The first positions do not depend on the OSM network.
+  const firstLive=!document.hidden && !nationalEl('nationalView').hidden ? refreshLive() : null;
+  async function loadNationalNetwork() {
+    try {
+      const preview=await loadSpainOverview();
+      if (preview && !dataset) {
+        overview=preview;
+        for (const key of NATIONAL_ORDER) drawNationalGroup(key,preview.lines[key] || []);
+        markNationalNetworkReady();
+        // Leave the bandwidth to the first trains before fetching the full network.
+        await firstLive;
+      }
+      if (!dataset) await applyNationalDataset(await loadSpainNetwork());
+      nationalEl('nationalInfraStatus').textContent=t('infra.loadingCounts');
+      ensureNationalInfrastructure().then(()=>{
+        if (map.getZoom()<12) nationalEl('nationalInfraStatus').textContent=t('infra.zoom',{zoom:12});
+      }).catch(()=>{
+        nationalEl('nationalInfraStatus').textContent=t('infra.loadError');
+      });
+    } catch (error) {
+      nationalEl('nationalNotice').textContent=t('network.loadError',{error:error.message});
+      nationalEl('nationalNotice').parentElement.classList.add('error');
+      nationalEl('nationalNotice').parentElement.hidden=false;
+      console.error(error);
+    }
   }
-  if (!document.hidden && !nationalEl('nationalView').hidden) refreshLive();
+  // Not awaited, so returning to this tab resumes live updates while the network loads.
+  loadNationalNetwork();
   window.addEventListener('vialab:langchange',()=>{
     const active=document.querySelector('[data-national-region].active')?.dataset.nationalRegion || 'peninsula';
     nationalEl('nationalArea').textContent=t(NATIONAL_REGIONS[active]?.labelKey || 'region.peninsulaLabel');
     setLegendOpen(!legendBody?.hidden);
-    if (dataset) {
-      for (const key of NATIONAL_ORDER) nationalEl(`count-${key}`).textContent=formatLocaleNumber(dataset.counts[key]||0);
-      nationalEl('nationalWayCount').textContent=formatLocaleNumber(dataset.features.length);
-      nationalEl('nationalDataDate').textContent=osmDateLabel(dataset.source_date);
-      if (!nationalEl('nationalNotice').parentElement.classList.contains('error')) nationalEl('nationalNotice').textContent=t('osm.ready');
-      renderStations();
-    }
+    if (dataset || overview) { labelNationalNetwork(); renderStations(); }
     if (livePayload) { lastLiveKey=''; renderLive(); }
     else if (nationalEl('nationalLiveUpdated')?.textContent) updateSourceStatus();
     refreshTrainClusters();

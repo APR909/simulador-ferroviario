@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,6 +47,27 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn('nofailover', self.read('index.html'))
         for name in ('index.html', 'robots.txt', 'sitemap.xml'):
             self.assertIn(build.CLOUDFLARE_SITE, self.read(name))
+
+    def test_cloudflare_caches_only_versioned_assets(self):
+        (self.root / 'index.html').write_text(build.NEEDLE + '<script src="src/app.js?v=1"></script><link href="styles.css">', encoding='utf-8')
+        (self.root / 'src/app.js').write_text("import './dep.js'; import './dep.js?v=9'; fetch('./data/x.json');", encoding='utf-8')
+        (self.root / 'src/dep.js').write_text('// uno', encoding='utf-8')
+        build.build(self.out, cloudflare=True, root=self.root)
+        versions = set(re.findall(r'\?v=(\w+)', self.read('index.html') + self.read('src/app.js')))
+        self.assertEqual(len(versions), 1)
+        self.assertIn("'./data/x.json'", self.read('src/app.js'))
+        cached = re.findall(r'(/\S*)\n  Cache-Control: public, max-age=31536000, immutable', self.read('_headers'))
+        self.assertEqual(cached, ['/src/app.js', '/src/dep.js', '/styles.css'])
+        (self.root / 'src/dep.js').write_text('// dos', encoding='utf-8')
+        build.build(self.out, cloudflare=True, root=self.root)
+        self.assertNotIn(versions.pop(), self.read('index.html'))
+
+    def test_every_real_asset_reference_is_versioned(self):
+        build.build(self.out, cloudflare=True)
+        for path in [*self.out.glob('*.html'), *self.out.glob('src/*.js')]:
+            text = path.read_text(encoding='utf-8')
+            loose = re.findall(r'''["'`](?:\./|\.\./vendor/|src/|vendor/)?[\w-]+\.(?:m?js|css)(?:\?v=\d{1,4})?["'`]''', text)
+            self.assertEqual(loose, [], path.name)
 
     def test_rejects_insecure_proxy(self):
         with self.assertRaises(SystemExit):

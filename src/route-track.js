@@ -125,6 +125,26 @@ export function loadSpainNetwork({refresh=false}={}) {
   return networkPromise;
 }
 
+/** Lightweight merged geometry for the first paint. Null when the full network is at hand or it fails. */
+export async function loadSpainOverview() {
+  if(networkPromise || window.RAIL_SPAIN_SAMPLE?.features || window.RAIL_SPAIN_NETWORK?.features)return null;
+  try {
+    const response=await fetch('./data/espana-osm-resumen.json');
+    if(!response.ok)return null;
+    const payload=await response.json();
+    if(!payload?.counts || !payload.lines || !(payload.scale>0))return null;
+    const lines={};
+    for(const [group,encoded] of Object.entries(payload.lines)) {
+      lines[group]=encoded.map(deltas=>{
+        const points=[];let lat=0,lon=0;
+        for(let i=0;i+1<deltas.length;i+=2) {lat+=deltas[i];lon+=deltas[i+1];points.push([lat/payload.scale,lon/payload.scale]);}
+        return points;
+      });
+    }
+    return {...payload,lines};
+  } catch (_) {return null;}
+}
+
 export function prefersReducedMotion() {
   return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }

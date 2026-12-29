@@ -10,7 +10,7 @@ import {
 import { createRtCache } from './renfe-rt.js';
 import bundledCatalog from './bundled-catalog.js';
 
-const USER_AGENT = 'ViaLab-Espana/0.17.0 (educational live proxy)';
+const USER_AGENT = 'ViaLab-Espana/0.18.0 (educational live proxy)';
 const MAX_JSON_BYTES = 8_000_000;
 const ALLOWED_ORIGINS = new Set([
   'https://apr909.github.io',
