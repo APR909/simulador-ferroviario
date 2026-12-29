@@ -51,6 +51,8 @@ html = replace_required(html, '<link rel="stylesheet" href="vendor/maplibre-gl.c
 html = replace_required(html, '<link rel="stylesheet" href="styles.css?v=42">', f'<style>\n{style}\n</style>')
 html = replace_required(html, '<script src="vendor/leaflet.js"></script>', '<script>\n' + leaflet_js.replace('</script', '<\\/script') + '\n</script>')
 html = replace_required(html, '<script type="module" src="src/app.js?v=44"></script>', '<script>window.RAIL_SPAIN_SAMPLE = ' + embedded_spain + '; window.RAIL_INFRASTRUCTURE = ' + embedded_infrastructure + '; window.RAIL_LTV_SAMPLE = ' + embedded_ltv + '; window.RAIL_TIMETABLE_SAMPLE = ' + embedded_timetable + '; window.RAIL_OVERLAY_SAMPLE = ' + embedded_overlay + ';</script>\n' + embedded_maplibre + '<script type="module">\n' + ''.join(modules).replace('</script', '<\\/script') + '\n</script>')
+# El HTML autocontenido debe funcionar sin red: se quita la baliza de analíticas.
+html = re.sub(r'[ \t]*<!-- Cloudflare Web Analytics -->.*?<!-- End Cloudflare Web Analytics -->\s*', '', html, flags=re.DOTALL)
 output = root / 'simulador.html'
 output.write_text(html, encoding='utf-8')
 print(f'Generado {output} ({output.stat().st_size:,} bytes)')
