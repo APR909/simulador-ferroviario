@@ -1,7 +1,7 @@
 // Match current, attributed fleet observations to scheduled Renfe journeys.
 // A match enriches the live card with planned stops; it does not prove the
 // actual path taken, nor turn a scheduled arrival into a real arrival.
-import { gtfsServiceStart, madridCalendarDate } from './timetable.js?v=16';
+import { gtfsServiceStart, madridCalendarDate } from './timetable.js?v=50';
 
 const liveJourneyDayMs=86400000;
 const liveJourneyAfterArrivalMs=6*60*60*1000;
@@ -60,7 +60,9 @@ export function matchLiveJourneys(index,vehicles,now=Date.now()) {
       matches.push({pattern,dayIndex:day.dayIndex,serviceStart:day.serviceStart,serviceDate:day.serviceDate,
         departure,arrival,key:`${pattern.id}:${day.dayIndex}`});
     }
-    if(matches.length===1)result.set(vehicle.id,matches[0]);
+    // Official Renfe fixes carry the run resolved from the trip update.
+    const chosen=vehicle.journey_key ? matches.filter(match=>match.key===vehicle.journey_key) : matches;
+    if(chosen.length===1)result.set(vehicle.id,chosen[0]);
   }
   return result;
 }

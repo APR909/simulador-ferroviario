@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Prepara los archivos públicos para GitHub Pages o Cloudflare Pages.
+
+Las rutas de la aplicación son relativas, así que el mismo contenido sirve en
+ambos alojamientos. Cloudflare Pages es el sitio principal; con --principal-cloudflare
+la copia de GitHub Pages apunta su URL canónica allí y redirige si responde.
+"""
+import argparse
+import json
+import os
+import shutil
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+FILES = ('index.html', 'styles.css', 'simulador.html', 'og-preview.png', 'favicon.svg', 'favicon.ico',
+         'favicon-32.png', 'apple-touch-icon.png', 'robots.txt', 'sitemap.xml')
+DIRS = ('src', 'data', 'vendor')
+NEEDLE = '<script>try { document.documentElement.dataset.theme'
+DEFAULT_PROXY = 'https://vialab-live.vialab-live.workers.dev'
+GITHUB_SITE = 'https://apr909.github.io/simulador-ferroviario/'
+CLOUDFLARE_SITE = 'https://vialab.pages.dev/'
+CLOUDFLARE_MAX_BYTES = 25 * 1024 * 1024
+HEADERS = """/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+/vialab-ok.txt
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-store
+"""
+PROBE = 'vialab-ok'
+# Solo se ejecuta en GitHub Pages, así que no puede entrar en bucle.
+FAILOVER = """<script>(function () {
+  var primary = 'https://vialab.pages.dev', base = '/simulador-ferroviario';
+  if (location.hostname !== 'apr909.github.io' || location.pathname.indexOf(base) !== 0) return;
+  if (new URLSearchParams(location.search).has('nofailover')) return;
+  var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 2500);
+  fetch(primary + '/vialab-ok.txt', { cache: 'no-store', credentials: 'omit', signal: controller.signal })
+    .then(function (r) { return r.ok ? r.text() : ''; })
+    .then(function (text) {
+      clearTimeout(timer);
+      if (text.trim() !== 'vialab-ok' || controller.signal.aborted) return;
+      var path = location.pathname.slice(base.length) || '/';
+      location.replace(primary + path + location.search + location.hash);
+    })
+    .catch(function () { clearTimeout(timer); });
+})();</script>
+  """
+NOT_FOUND = ('<!doctype html><html lang="es"><meta charset="utf-8"><title>404 · Vía Lab</title>'
+             '<p>Página no encontrada. <a href="/">Volver a Vía Lab</a></p></html>\n')
+
+
+def proxy_origin(value):
+    parsed = urlparse((value or '').strip() or DEFAULT_PROXY)
+    if parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password:
+        raise SystemExit('VIALAB_LIVE_PROXY debe ser un origen HTTPS público.')
+    return parsed.scheme + '://' + parsed.netloc
+
+
+def build(output, proxy='', cloudflare=False, root=ROOT, primary_cloudflare=False):
+    insert = ('<script>window.VIALAB_LIVE_PROXY = ' + json.dumps(proxy_origin(proxy)) + ';</script>\n  '
+              '<script>window.VIALAB_STATIC_HOST = true;</script>\n  ' + NEEDLE)
+    if output.exists():
+        shutil.rmtree(output)
+    output.mkdir(parents=True)
+    for name in FILES:
+        # El HTML autocontenido roza el límite de 25 MiB por archivo de Cloudflare Pages.
+        if not (cloudflare and name == 'simulador.html'):
+            shutil.copy2(root / name, output / name)
+    for name in DIRS:
+        shutil.copytree(root / name, output / name)
+    for name in ('index.html', 'simulador.html'):
+        path = output / name
+        if not path.exists():
+            continue
+        text = path.read_text(encoding='utf-8')
+        if NEEDLE not in text:
+            raise SystemExit(f'No se pudo marcar la publicación estática en {name}.')
+        head = FAILOVER + insert if primary_cloudflare and not cloudflare and name == 'index.html' else insert
+        path.write_text(text.replace(NEEDLE, head, 1), encoding='utf-8', newline='\n')
+    if cloudflare or primary_cloudflare:
+        for name in ('index.html', 'robots.txt', 'sitemap.xml'):
+            path = output / name
+            path.write_text(path.read_text(encoding='utf-8').replace(GITHUB_SITE, CLOUDFLARE_SITE), encoding='utf-8', newline='\n')
+    if cloudflare:
+        (output / 'vialab-ok.txt').write_text(PROBE, encoding='utf-8')
+        (output / '_headers').write_text(HEADERS, encoding='utf-8', newline='\n')
+        # Sin 404.html, Cloudflare Pages responde a rutas inexistentes con index.html.
+        (output / '404.html').write_text(NOT_FOUND, encoding='utf-8', newline='\n')
+        for path in output.rglob('*'):
+            if path.is_file() and path.stat().st_size > CLOUDFLARE_MAX_BYTES:
+                raise SystemExit(f'{path} supera los 25 MiB por archivo de Cloudflare Pages.')
+    return output
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--cloudflare', action='store_true')
+    parser.add_argument('--principal-cloudflare', action='store_true')
+    args = parser.parse_args()
+    print(f'Publicación preparada en {build(args.output, os.environ.get("VIALAB_LIVE_PROXY", ""), args.cloudflare, primary_cloudflare=args.principal_cloudflare)}')

@@ -1,9 +1,10 @@
-// A static host such as GitHub Pages cannot run servidor.py. Prefer our
-// same-origin API when present, otherwise consume the attributed public
-// RadarDeTrenes API directly in the browser (never a generic CORS proxy).
+// Prefer our same-origin API when present. Static hosts read official Renfe
+// GTFS-RT through the Vía Lab Worker. The attributed RadarDeTrenes API is only
+// a fallback for feeds that are unavailable (never a generic CORS proxy).
 import { LIVE_POLL_MS, recentTimestamp } from './realtime.js?v=12';
-import { shouldUseLocalApi, markLocalApiMissing } from './host.js?v=35';
-import { parseRadarPlacement } from './live-placement.js?v=1';
+import { shouldUseLocalApi, markLocalApiMissing } from './host.js?v=50';
+import { parseRadarPlacement } from './live-placement.js?v=50';
+import { sharedRenfeRt } from './renfe-rt.js?v=1';
 
 export const RADAR_BROWSER_URL='https://radardetrenes.com/api/v1/fleet?type=all';
 const RADAR_BROWSER_MAX_TRAINS=20000;
@@ -119,7 +120,7 @@ export function radarBrowserSnapshot(parsed,scope,now,fetchedAt=now) {
 
 /** One shared upstream fetch per browser per 30 s, including failed attempts. */
 export function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now()/1000,
-  monotonic=()=>performance.now(),protocol=()=>globalThis.location?.protocol||'https:'}={}) {
+  monotonic=()=>performance.now(),protocol=()=>globalThis.location?.protocol||'https:',official=sharedRenfeRt}={}) {
   let cached=null,lastAttempt=null,pending=null,lastError=null,retryUntil=null;
   async function directSnapshot(scope,{force=false}={}) {
     const current=monotonic(),elapsed=lastAttempt===null ? Infinity : current-lastAttempt;
@@ -174,7 +175,24 @@ export function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args)
         return payload;
       } catch(error) {if(signal?.aborted)throw error;}
     }
-    const payload=await directSnapshot(scope,{force});
+    let payload=null;
+    if(official?.available()) {
+      try {payload=await official.fleet({force});} catch(_) {payload=null;}
+      if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
+      const usable=feed=>['fresh','partial'].includes(feed?.status);
+      const missing=payload ? Object.keys(payload.feeds).filter(key=>!usable(payload.feeds[key])) : [];
+      if(missing.length) {
+        try {
+          const alternate=await directSnapshot(scope,{force});
+          for(const key of missing) {
+            if(!usable(alternate.feeds[key]))continue;
+            payload.feeds[key]={...alternate.feeds[key],access_mode:'fallback',direct_status:payload.feeds[key].status};
+            if(key==='larga_distancia')payload.service_catalog=alternate.service_catalog;
+          }
+        } catch(_) {/* Keep the official status for that feed. */}
+      }
+    }
+    payload ||= await directSnapshot(scope,{force});
     if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
     return payload;
   }
@@ -182,5 +200,5 @@ export function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args)
 }
 const sharedLiveSource=createLiveSource();
 export function fetchLivePositions(scope,options) {return sharedLiveSource.get(scope,options);}
-/** Consistent attributed fleet for itinerary matching, even with a local API. */
+/** Enriched fleet for itinerary matching: official Renfe first, Radar as fallback. */
 export function fetchRadarPositions(scope,options={}) {return sharedLiveSource.get(scope,{...options,forceRadar:true});}

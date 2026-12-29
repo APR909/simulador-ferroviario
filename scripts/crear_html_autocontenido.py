@@ -13,7 +13,7 @@ maplibre_css = (root / 'vendor/maplibre-gl.css').read_text(encoding='utf-8')
 style = (root / 'styles.css').read_text(encoding='utf-8')
 leaflet_js = (root / 'vendor/leaflet.js').read_text(encoding='utf-8')
 modules = []
-for name in ('i18n.js', 'host.js', 'cluster.js', 'realtime.js', 'live-placement.js', 'live-source.js', 'live-motion.js', 'infrastructure.js', 'theme.js', 'limitations.js', 'cancellations.js', 'route-track.js', 'map-popup.js', 'map-overlay.js', 'national.js', 'timetable.js', 'timetable-follow.js', 'timetable-lines.js', 'timetable-focus.js', 'live-journeys.js', 'timetable-ui.js', 'app.js'):
+for name in ('i18n.js', 'host.js', 'cluster.js', 'realtime.js', 'live-placement.js', 'timetable.js', 'renfe-rt.js', 'live-source.js', 'live-motion.js', 'infrastructure.js', 'theme.js', 'limitations.js', 'cancellations.js', 'route-track.js', 'map-popup.js', 'map-overlay.js', 'national.js', 'timetable-follow.js', 'timetable-lines.js', 'timetable-focus.js', 'live-journeys.js', 'timetable-ui.js', 'app.js'):
     code = (root / 'src' / name).read_text(encoding='utf-8')
     code = re.sub(r'^import .+? from [\'"].+?[\'"];\s*$', '', code, flags=re.MULTILINE)
     code = re.sub(r'^export (?=(?:async )?(?:function|class|const|let|var)\b)', '', code, flags=re.MULTILINE)
@@ -48,9 +48,9 @@ def replace_required(content, old, new):
 
 html = replace_required(html, '<link rel="stylesheet" href="vendor/leaflet.css">', f'<style>\n{leaflet_css}\n</style>')
 html = replace_required(html, '<link rel="stylesheet" href="vendor/maplibre-gl.css">', f'<style>\n{maplibre_css}\n</style>')
-html = replace_required(html, '<link rel="stylesheet" href="styles.css?v=41">', f'<style>\n{style}\n</style>')
+html = replace_required(html, '<link rel="stylesheet" href="styles.css?v=42">', f'<style>\n{style}\n</style>')
 html = replace_required(html, '<script src="vendor/leaflet.js"></script>', '<script>\n' + leaflet_js.replace('</script', '<\\/script') + '\n</script>')
-html = replace_required(html, '<script type="module" src="src/app.js?v=43"></script>', '<script>window.RAIL_SPAIN_SAMPLE = ' + embedded_spain + '; window.RAIL_INFRASTRUCTURE = ' + embedded_infrastructure + '; window.RAIL_LTV_SAMPLE = ' + embedded_ltv + '; window.RAIL_TIMETABLE_SAMPLE = ' + embedded_timetable + '; window.RAIL_OVERLAY_SAMPLE = ' + embedded_overlay + ';</script>\n' + embedded_maplibre + '<script type="module">\n' + ''.join(modules).replace('</script', '<\\/script') + '\n</script>')
+html = replace_required(html, '<script type="module" src="src/app.js?v=44"></script>', '<script>window.RAIL_SPAIN_SAMPLE = ' + embedded_spain + '; window.RAIL_INFRASTRUCTURE = ' + embedded_infrastructure + '; window.RAIL_LTV_SAMPLE = ' + embedded_ltv + '; window.RAIL_TIMETABLE_SAMPLE = ' + embedded_timetable + '; window.RAIL_OVERLAY_SAMPLE = ' + embedded_overlay + ';</script>\n' + embedded_maplibre + '<script type="module">\n' + ''.join(modules).replace('</script', '<\\/script') + '\n</script>')
 output = root / 'simulador.html'
 output.write_text(html, encoding='utf-8')
 print(f'Generado {output} ({output.stat().st_size:,} bytes)')

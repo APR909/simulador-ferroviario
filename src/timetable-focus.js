@@ -2,11 +2,11 @@
 // connected corridor exists; otherwise the stop chord is used and labelled.
 // A timetable or board estimate never becomes a GPS observation.
 
-import { isTimetableBoardValueFresh } from './timetable.js?v=16';
-import { stationNamesMatch } from './timetable-follow.js?v=2';
+import { isTimetableBoardValueFresh } from './timetable.js?v=50';
+import { stationNamesMatch } from './timetable-follow.js?v=50';
 import { corridorFeatures, preferCorridorGroups } from './route-track.js?v=27';
 import { t, basisLabel } from './i18n.js';
-import { canDrawRadarSnap, decodeRadarTrackPath, displayPosition, isGpsObservation, nearestPointOnPolyline, SHORT_SNAP_METERS } from './live-placement.js?v=1';
+import { canDrawRadarSnap, decodeRadarTrackPath, displayPosition, isGpsObservation, canInterpolateObservation, nearestPointOnPolyline, SHORT_SNAP_METERS } from './live-placement.js?v=50';
 
 const SNAP_STATION_METERS = 2500;
 const SNAP_GPS_METERS = SHORT_SNAP_METERS;
@@ -529,7 +529,7 @@ function focusObservedGps(vehicle) {
  * past the latest observation. When both fixes sit near the drawn track, the
  * estimate follows that track instead of cutting the chord. */
 export function makeFocusGpsMotion({ previous, next, path, fromPoint, monotonicNow } = {}) {
-  if (!previous || !next || !isGpsObservation(previous) || !isGpsObservation(next) || !sameFocusTrip(previous, next)) return null;
+  if (!previous || !next || !canInterpolateObservation(previous) || !canInterpolateObservation(next) || !sameFocusTrip(previous, next)) return null;
   const seconds = next.observed_at - previous.observed_at;
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > FOCUS_MOTION_MAX_GAP_SECONDS || !Number.isFinite(monotonicNow)) return null;
   const prevGps = focusGpsPair(previous), nextGps = focusGpsPair(next);
@@ -649,7 +649,7 @@ export function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
       snapMeters: snapped.distance,
       sourceLabel: onTrack
         ? t(isGpsObservation(vehicle) ? 'focus.gpsSnapped' : 'focus.feedSnapped', { path: focusPathSourceLabel(path) })
-        : t(isGpsObservation(vehicle) ? 'focus.gpsOff' : 'focus.feedOff'),
+        : t(isGpsObservation(vehicle) ? 'focus.gpsOff' : vehicle.source_provider === 'renfe' ? 'focus.feedOffRenfe' : 'focus.feedOff'),
     };
   }
   if (gps) {
@@ -659,7 +659,7 @@ export function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
       basis: isGpsObservation(vehicle) ? 'gps' : (vehicle?.fix_source === 'feed' || vehicle?.time_basis === 'feed' ? 'feed' : 'gps'),
       snapped: false,
       snapMeters: Infinity,
-      sourceLabel: t(isGpsObservation(vehicle) ? 'focus.gps' : 'focus.feed'),
+      sourceLabel: t(isGpsObservation(vehicle) ? 'focus.gps' : vehicle.source_provider === 'renfe' ? 'focus.feedRenfe' : 'focus.feed'),
     };
   }
   if (!path?.points?.length || !progress || progress.status === 'unknown') {

@@ -19,6 +19,10 @@ export function isGithubPagesHost(hostname = globalThis.location?.hostname || ''
   return hostname === 'github.io' || hostname.endsWith('.github.io');
 }
 
+export function isStaticPagesHost(hostname = globalThis.location?.hostname || '') {
+  return isGithubPagesHost(hostname) || hostname.endsWith('.pages.dev');
+}
+
 /** True when the browser should call same-origin /api/* endpoints. */
 export function shouldUseLocalApi({
   staticHost = globalThis.VIALAB_STATIC_HOST,
@@ -27,7 +31,7 @@ export function shouldUseLocalApi({
 } = {}) {
   if (localApiMissing || staticHost === true) return false;
   if (!/^https?:$/.test(protocol)) return false;
-  if (isGithubPagesHost(hostname)) return false;
+  if (isStaticPagesHost(hostname)) return false;
   return true;
 }
 
@@ -53,7 +57,7 @@ export function shouldUseLiveProxy({
 } = {}) {
   if (shouldUseLocalApi({ staticHost, hostname, protocol })) return false;
   if (!/^https?:$/.test(protocol)) return false;
-  if (!(staticHost === true || isGithubPagesHost(hostname))) return false;
+  if (!(staticHost === true || isStaticPagesHost(hostname))) return false;
   return Boolean(liveProxyOrigin({ proxy }));
 }
 

@@ -1,10 +1,10 @@
 import { LIVE_POLL_MS, summarizeLive, isExpressService } from './realtime.js?v=12';
-import { fetchLivePositions } from './live-source.js?v=19';
-import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind, trainIndicator, trainRouteLabel } from './live-motion.js?v=17';
-import { displayPosition, isGpsObservation } from './live-placement.js?v=1';
+import { fetchLivePositions } from './live-source.js?v=50';
+import { createLiveMotionLayer, createLiveTrainIcon, liveIconKind, trainIndicator, trainRouteLabel } from './live-motion.js?v=50';
+import { displayPosition, isGpsObservation } from './live-placement.js?v=50';
 import { initializeInfrastructure, infrastructureTrackPopup } from './infrastructure.js?v=27';
-import { initializeLimitations } from './limitations.js?v=35';
-import { initializeCancellations } from './cancellations.js?v=35';
+import { initializeLimitations } from './limitations.js?v=50';
+import { initializeCancellations } from './cancellations.js?v=50';
 import { clusterByPixel, clusterIcon, shouldClusterTrains, TRAIN_OVERLAP_PX } from './cluster.js';
 import { createOverlayHost, loadPublishedOverlay, parseOverlayDocument } from './map-overlay.js';
 import { armSelectedLinePulse, selectedLineClass, loadSpainNetwork } from './route-track.js?v=27';
@@ -67,7 +67,8 @@ function nationalFeedStatus(feed) {
   if (feed.excluded_reported_stale) notes.push(t('feed.excludedReported',{n:feed.excluded_reported_stale}));
   if (feed.feed_time_fallback) notes.push(t('feed.noGps',{n:feed.feed_time_fallback}));
   if (feed.excluded_invalid) notes.push(t('feed.excludedInvalid',{n:feed.excluded_invalid}));
-  const prefix=feed.source_provider==='radar' ? t('feed.radarPrefix') : t('feed.prefix');
+  if (feed.stale) notes.push(t('feed.cached'));
+  const prefix=feed.source_provider==='radar' ? t('feed.radarPrefix') : feed.source_provider==='renfe' ? t('feed.renfePrefix') : t('feed.prefix');
   if (feed.source_provider==='radar') {
     if(feed.access_mode==='browser')notes.push(t('feed.browser'));
     else if(feed.direct_status)notes.push(feed.direct_status==='partial' ? t('feed.directPartial') : t('feed.directStale'));
@@ -139,6 +140,7 @@ function nationalTrackPopup(feature) {
   return infrastructureTrackPopup({id:feature[0],tags,name:feature[2],groupLabel:groups[feature[1]] || t('track.osm')});
 }
 function nationalFixSourceLabel(vehicle) {
+  if (vehicle.source_provider==='renfe') return t('popup.fixRenfe');
   if (vehicle.fix_source==='gps') return t('popup.fixGps');
   if (vehicle.fix_source==='feed') return t('popup.fixFeed');
   if (vehicle.fix_source==='synthetic') return t('popup.fixSynthetic');

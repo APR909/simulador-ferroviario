@@ -1,13 +1,14 @@
-import { TIMETABLE_URL, TIMETABLE_WINDOW_MS, TIMETABLE_BOARD_REFRESH_MS, TIMETABLE_BOARD_MAX_AGE_MS, indexTimetable, findTimetableJourneys, formatTimetableTime, timetableSearchText, madridCalendarDate, matchBoardEvent, createBoardSource, isTimetableBoardFresh, isTimetableBoardValueFresh } from './timetable.js?v=16';
+import { TIMETABLE_URL, TIMETABLE_WINDOW_MS, TIMETABLE_BOARD_REFRESH_MS, TIMETABLE_BOARD_MAX_AGE_MS, indexTimetable, findTimetableJourneys, formatTimetableTime, timetableSearchText, madridCalendarDate, matchBoardEvent, createBoardSource, isTimetableBoardFresh, isTimetableBoardValueFresh } from './timetable.js?v=50';
 import { LIVE_POLL_MS, summarizeLive, recentTimestamp } from './realtime.js?v=12';
-import { fetchRadarPositions } from './live-source.js?v=19';
-import { displayPosition, isGpsObservation } from './live-placement.js?v=1';
-import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=16';
-import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgressKind, liveTimeDiffers, timetableFleetDotStyle } from './timetable-follow.js?v=2';
-import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine, searchTimetableLines, lineSearchTokens, timetableLineEndpoints, stationForLineQuery } from './timetable-lines.js?v=27';
+import { fetchRadarPositions } from './live-source.js?v=50';
+import { sharedRenfeRt, loadRenfeRtIndex } from './renfe-rt.js?v=1';
+import { displayPosition, isGpsObservation } from './live-placement.js?v=50';
+import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=50';
+import { followedTrainName, timetablePatternLabel, stopProgressLabel, stopProgressKind, liveTimeDiffers, timetableFleetDotStyle } from './timetable-follow.js?v=50';
+import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine, searchTimetableLines, lineSearchTokens, timetableLineEndpoints, stationForLineQuery } from './timetable-lines.js?v=50';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=36';
+import { buildFocusTrackPath, estimateFocusProgress, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=50';
 import { t, localeTag, formatLocaleNumber, basisLabel } from './i18n.js';
 
 const timetableElement = id => document.getElementById(id);
@@ -59,7 +60,7 @@ export async function initializeTimetableView(setupBasemap) {
   const stopRenderer=L.svg({pane:'timetable-stops',padding:.5,updateWhenZooming:false});
   map.createPane('timetable-line-trains'); map.getPane('timetable-line-trains').style.zIndex='450';
   const lineTrainRenderer=L.svg({pane:'timetable-line-trains',padding:.5,updateWhenZooming:false});
-  const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),focusLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
+  const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),focusLayer=L.layerGroup().addTo(map),boardSource=createBoardSource({official:sharedRenfeRt});
   let spainNetwork=window.RAIL_SPAIN_SAMPLE||null;
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',datasetMeta:null,
@@ -942,10 +943,11 @@ export async function initializeTimetableView(setupBasemap) {
     if(live.status==='loading'){status.textContent=t('current.loadingFleet');return;}
     if(live.status==='rate'){status.textContent=t('current.rate');return;}
     if(live.status!=='ready'){status.textContent=t('current.unavailable');return;}
-    const observed=summary?.cercanias?.feed_time_fallback ?? live.vehicles.filter(v=>v.time_basis==='feed').length;
+    const official=[summary?.cercanias,summary?.larga].filter(f=>['fresh','partial'].includes(f?.status)).every(f=>f.source_provider==='renfe');
+    const observed=official ? live.vehicles.filter(v=>v.time_basis==='feed').length : summary?.cercanias?.feed_time_fallback ?? live.vehicles.filter(v=>v.time_basis==='feed').length;
     const times=[summary?.cercanias?.header_timestamp,summary?.larga?.header_timestamp].filter(Number.isFinite);
     const last=times.length ? timetableLiveClock().format(new Date(Math.min(...times)*1000)) : '—';
-    status.textContent=t('current.status',{time:last,n:observed,limit:live.filtered.length>800?t('current.mapLimit'):''});
+    status.textContent=t(official?'current.statusRenfe':'current.status',{time:last,n:observed,limit:live.filtered.length>800?t('current.mapLimit'):''});
   }
   function updateCurrentFromPayload() {
     const live=state.current,summary=live.payload ? summarizeLive(live.payload,Date.now()/1000) : null;
@@ -1446,8 +1448,10 @@ export async function initializeTimetableView(setupBasemap) {
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
     try {
       let payload=window.RAIL_TIMETABLE_SAMPLE;
-      if(!payload){const response=await fetch(TIMETABLE_URL,{signal:controller.signal});if(!response.ok)throw new Error(`HTTP ${response.status}`);payload=await response.json();}
-      state.index=indexTimetable(payload);state.timetableStatus='ready';
+      if(sharedRenfeRt.available()){state.index=await loadRenfeRtIndex();payload=state.index.metadata;}
+      else{if(!payload){const response=await fetch(TIMETABLE_URL,{signal:controller.signal});if(!response.ok)throw new Error(`HTTP ${response.status}`);payload=await response.json();}
+      state.index=indexTimetable(payload);}
+      state.timetableStatus='ready';
       const [av,cer]=payload.sources;
       const captured=Date.parse(payload.generated_at);
       const date=Number.isFinite(captured)?formatTimetableTime(captured):t('dataset.unknownDate');

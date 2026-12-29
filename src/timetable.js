@@ -166,11 +166,17 @@ export function matchBoardEvent(board, journey, stopIndex, kind, now=Date.now())
   return {...matches[0],validUntil:Math.min(...matches.map(match=>match.validUntil))};
 }
 
-export function createBoardSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now()}={}) {
+export function createBoardSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now(),official=null}={}) {
   const cache=new Map();
   async function get(code,{signal,force=false}={}) {
     if(typeof code!=='string' || !/^\d{1,8}$/.test(code))throw new Error('Código de estación no válido.');
     if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
+    if(official?.available()) {
+      let board=null;
+      try {board=await official.board(code,{force});} catch(_) {/* Fall back to RadarDeTrenes. */}
+      if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
+      if(board)return board;
+    }
     const key=timetableCanonicalCode(code),now=clock();
     for(const [cachedKey,item] of cache)if(!item.pending && (now-item.at<0 || now-item.at>=30000))cache.delete(cachedKey);
     const old=cache.get(key);

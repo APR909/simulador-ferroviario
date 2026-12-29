@@ -21,6 +21,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 80
+    env:
+      CLOUDFLARE_READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    outputs:
+      uploaded: ${{ steps.upload.outcome }}
     steps:
       - name: Obtener proyecto
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -37,7 +41,9 @@ jobs:
           previous="$RUNNER_TEMP/vialab-horarios-previos.json"
           # La primera vez no existe este archivo en Pages. La instantánea del
           # repositorio sirve de respaldo. Nunca se guardan posiciones GPS.
-          if [[ "$BASE_URL" == https://* ]] && curl --fail --silent --show-error --location --proto '=https' --connect-timeout 10 --max-time 45 --max-filesize 10000000 "${BASE_URL%/}/data/itinerarios-renfe.json" -o "$previous"; then
+          if [[ "$CLOUDFLARE_READY" == true ]] && curl --fail --silent --location --proto '=https' --connect-timeout 10 --max-time 45 --max-filesize 10000000 "https://vialab.pages.dev/data/itinerarios-renfe.json" -o "$previous"; then
+            echo 'Instantánea previa recuperada de Cloudflare Pages.'
+          elif [[ "$BASE_URL" == https://* ]] && curl --fail --silent --show-error --location --proto '=https' --connect-timeout 10 --max-time 45 --max-filesize 10000000 "${BASE_URL%/}/data/itinerarios-renfe.json" -o "$previous"; then
             echo 'Instantánea previa recuperada de Pages.'
           else
             echo 'Se usará la instantánea inicial del repositorio.'
@@ -93,44 +99,52 @@ jobs:
           node tests/browser-timetable.mjs
           node tests/browser-focus.mjs
           node tests/browser-pages.mjs
+          node tests/browser-renfe.mjs
           node tests/browser-polling.mjs
+      # Cloudflare solo se usa cuando existen los dos secretos.
+      - name: Preparar los archivos para Cloudflare Pages
+        id: cloudflare_build
+        continue-on-error: true
+        if: env.CLOUDFLARE_READY == 'true'
+        run: python3 scripts/preparar_publicacion.py "$RUNNER_TEMP/cloudflare" --cloudflare
+        env:
+          VIALAB_LIVE_PROXY: ${{ vars.VIALAB_LIVE_PROXY }}
+      - name: Publicar el Worker y Cloudflare Pages
+        id: cloudflare
+        if: steps.cloudflare_build.outcome == 'success'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: |
+            deploy --config workers/live-proxy/wrangler.toml
+            pages deploy ${{ runner.temp }}/cloudflare --project-name=vialab --branch=main --commit-dirty=true
       - name: Preparar los archivos públicos
+        # Con Cloudflare publicado, GitHub Pages queda como espejo de respaldo.
         run: |
-          set -eu
-          mkdir -p public
-          cp index.html styles.css simulador.html og-preview.png favicon.svg favicon.ico favicon-32.png apple-touch-icon.png robots.txt sitemap.xml public/
-          cp -R src data vendor public/
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          from urllib.parse import urlparse
-          needle = '<script>try { document.documentElement.dataset.theme'
-          default_proxy = 'https://vialab-live.vialab-live.workers.dev'
-          proxy = os.environ.get('VIALAB_LIVE_PROXY', '').strip() or default_proxy
-          parsed = urlparse(proxy)
-          if parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password:
-              raise SystemExit('VIALAB_LIVE_PROXY debe ser un origen HTTPS público.')
-          origin = parsed.scheme + '://' + parsed.netloc
-          insert = (
-              '<script>window.VIALAB_LIVE_PROXY = ' + json.dumps(origin) + ';</script>\n  '
-              '<script>window.VIALAB_STATIC_HOST = true;</script>\n  ' + needle
-          )
-          for name in ('index.html', 'simulador.html'):
-              path = Path('public') / name
-              text = path.read_text(encoding='utf-8')
-              if needle not in text:
-                  raise SystemExit(f'No se pudo marcar la publicación estática en {name}.')
-              path.write_text(text.replace(needle, insert, 1), encoding='utf-8')
-          PY
+          if [ "${{ steps.cloudflare.outcome }}" = "success" ]; then
+            python3 scripts/preparar_publicacion.py public --principal-cloudflare
+          else
+            python3 scripts/preparar_publicacion.py public
+          fi
         env:
           VIALAB_LIVE_PROXY: ${{ vars.VIALAB_LIVE_PROXY }}
       - name: Subir artefacto estático
+        id: upload
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: public
+      - name: Avisar si Cloudflare falló
+        if: env.CLOUDFLARE_READY == 'true' && steps.cloudflare.outcome != 'success'
+        run: |
+          echo '::error::No se pudo publicar en Cloudflare; GitHub Pages se publica sin redirección.'
+          exit 1
 
   deploy:
     needs: build
+    # Un fallo de Cloudflare no detiene GitHub Pages.
+    if: ${{ !cancelled() && needs.build.outputs.uploaded == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
