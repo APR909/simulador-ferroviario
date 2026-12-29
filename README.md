@@ -110,7 +110,7 @@ El flujo de Pages inyecta `https://vialab-live.vialab-live.workers.dev` en `inde
 
 ### Cloudflare Pages
 
-El sitio principal es el proyecto `vialab` de Cloudflare Pages, en [https://vialab.pages.dev/](https://vialab.pages.dev/). GitHub Pages se mantiene como espejo de respaldo y el mismo flujo publica los dos. `scripts/preparar_publicacion.py` genera ambas copias con rutas relativas. La de Cloudflare omite `simulador.html` porque roza el límite de 25 MiB por archivo.
+El sitio principal es el proyecto `vialab` de Cloudflare Pages, en [https://vialab.pages.dev/](https://vialab.pages.dev/). GitHub Pages se mantiene como espejo de respaldo y el mismo flujo publica los dos. `scripts/preparar_publicacion.py` genera ambas copias con rutas relativas. La de Cloudflare omite `simulador.html` porque roza el límite de 25 MiB por archivo. También añade a cada referencia JS y CSS un `?v=` con el hash del código y sirve esos archivos con caché de un año; el HTML y `data/*.json` se siguen revalidando.
 
 Cuando la publicación en Cloudflare sale bien, las URL canónicas, `og:url` y el sitemap de las dos copias apuntan a `vialab.pages.dev`. La copia de GitHub Pages comprueba `https://vialab.pages.dev/vialab-ok.txt`: si responde en menos de 2,5 s, redirige allí conservando ruta, parámetros y ancla; si no, se queda en GitHub Pages y funciona con normalidad. Añade `?nofailover=1` para quedarte en el espejo. La comprobación solo se ejecuta en `apr909.github.io`, así que no puede entrar en bucle.
 
@@ -167,6 +167,8 @@ Estas pruebas comprueban, entre otras cosas, interpolación, caducidad, navegaci
 ### España: infraestructura OSM
 
 La vista nacional utiliza los extractos de [España](https://download.geofabrik.de/europe/spain.html) y [Canarias](https://download.geofabrik.de/africa/canary-islands.html) de Geofabrik, instantánea OSM del **25 de diciembre de 2026**. España y Canarias son dos ficheros distintos. La selección también incluye Baleares y puede contener vías en áreas vecinas. Las islas sin vías de las categorías incluidas no presentan trazos; no se inventa una red. `data/espana-osm.json` contiene **45.772 fragmentos OSM**, con cero referencias de nodos ausentes al generarlo, y 2.938 nodos de estaciones/paradas con nombre. No son 45.772 líneas comerciales ni 2.938 estaciones únicas. GitHub Pages intenta renovar esta instantánea cada día a partir de los extractos `latest` de Geofabrik; la fecha visible en la aplicación es la del despliegue publicado.
+
+Para que la primera carga sea rápida, el mapa pide los trenes sin esperar a la red OSM y dibuja primero `data/espana-osm-resumen.json`, una versión ligera con los fragmentos unidos y simplificados. El extracto completo se descarga después en segundo plano y sustituye a esa vista; las fichas de cada tramo, las paradas y la animación sobre la vía usan siempre el extracto completo.
 
 | Capa | Fragmentos | Criterio simplificado |
 |---|---:|---|
@@ -283,6 +285,7 @@ src/theme.js                       selector claro/oscuro y persistencia
 src/i18n.js                        idioma ES/EN, detección y textos de interfaz
 src/app.js                         cambio de vista, tema y mapa de fondo
 data/espana-osm.json               fragmentos y atributos OSM nacionales, paradas
+data/espana-osm-resumen.json       trazado simplificado para la primera carga
 data/infraestructura-osm.json      señales, agujas, cruces e hitos OSM
 data/limitaciones-adif.json        instantánea LTV fechada, atribuida a Adif
 data/mapa-overlay.json            capa extra del mapa; vacía si no hay datos publicados
@@ -292,6 +295,7 @@ data/TZDB-README.txt               procedencia y licencia del archivo TZif
 scripts/importar_espana_osm.py     extracción nacional desde los dos PBF
 scripts/importar_infraestructura_osm.py  etiquetas de vías y nodos ferroviarios
 scripts/actualizar_osm.py          renueva los extractos OSM desde Geofabrik latest
+scripts/generar_resumen_osm.py     genera el trazado simplificado
 scripts/actualizar_limitaciones.py  actualiza la instantánea de Adif si es válida
 scripts/generar_itinerarios_renfe.py descarga y compacta calendarios/horarios GTFS
 data/itinerarios-renfe.json         instantánea estática de horarios GTFS de Renfe
@@ -341,6 +345,7 @@ python3 scripts/importar_infraestructura_osm.py \
   --ways spain-261225-ways.osm.pbf canary-islands-261225-ways.osm.pbf \
   --nodes spain-261225-infra.osm.pbf canary-islands-261225-infra.osm.pbf \
   --date 2026-12-25
+python3 scripts/generar_resumen_osm.py
 python3 scripts/crear_html_autocontenido.py
 npm test
 ```

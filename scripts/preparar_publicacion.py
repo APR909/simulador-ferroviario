@@ -6,8 +6,10 @@ ambos alojamientos. Cloudflare Pages es el sitio principal; con --principal-clou
 la copia de GitHub Pages apunta su URL canónica allí y redirige si responde.
 """
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 from urllib.parse import urlparse
@@ -30,6 +32,8 @@ HEADERS = """/*
   Cache-Control: no-store
 """
 PROBE = 'vialab-ok'
+IMMUTABLE = '  Cache-Control: public, max-age=31536000, immutable\n'
+ASSET_REF = re.compile(r'''(["'])((?:\.\./|\./)?(?:src/|vendor/)?[\w-]+\.(?:m?js|css))(?:\?v=\w+)?\1''')
 # Solo se ejecuta en GitHub Pages, así que no puede entrar en bucle.
 FAILOVER = """<script>(function () {
   var primary = 'https://vialab.pages.dev', base = '/simulador-ferroviario';
@@ -56,6 +60,32 @@ def proxy_origin(value):
     if parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.password:
         raise SystemExit('VIALAB_LIVE_PROXY debe ser un origen HTTPS público.')
     return parsed.scheme + '://' + parsed.netloc
+
+
+def version_assets(output):
+    """Pone el mismo ?v=<hash> en cada referencia a JS y CSS y devuelve sus cabeceras.
+
+    El hash cubre todo el código: si cambia cualquier archivo cambian todas las
+    URL, y un módulo importado desde varios sitios conserva una única URL.
+    """
+    assets = sorted(p for p in [*output.glob('*.js'), *output.glob('*.css'), *output.glob('src/*'), *output.glob('vendor/*')]
+                    if p.suffix in ('.js', '.mjs', '.css'))
+    digest = hashlib.sha256()
+    for path in assets:
+        digest.update(path.relative_to(output).as_posix().encode() + b'\0' + path.read_bytes())
+    version = digest.hexdigest()[:12]
+    known = {asset.resolve(): asset.relative_to(output).as_posix() for asset in assets}
+    versioned = set()
+    for path in [*output.glob('*.html'), *output.glob('src/*.js')]:
+        def stamp(match):
+            quote, ref = match.groups()
+            name = known.get((path.parent / ref).resolve())
+            if not name:
+                return match.group(0)
+            versioned.add(name)
+            return f'{quote}{ref}?v={version}{quote}'
+        path.write_text(ASSET_REF.sub(stamp, path.read_text(encoding='utf-8')), encoding='utf-8', newline='\n')
+    return ''.join(f'/{name}\n{IMMUTABLE}' for name in sorted(versioned))
 
 
 def build(output, proxy='', cloudflare=False, root=ROOT, primary_cloudflare=False):
@@ -93,7 +123,7 @@ def build(output, proxy='', cloudflare=False, root=ROOT, primary_cloudflare=Fals
             path.write_text(path.read_text(encoding='utf-8').replace(GITHUB_SITE, CLOUDFLARE_SITE), encoding='utf-8', newline='\n')
     if cloudflare:
         (output / 'vialab-ok.txt').write_text(PROBE, encoding='utf-8')
-        (output / '_headers').write_text(HEADERS, encoding='utf-8', newline='\n')
+        (output / '_headers').write_text(HEADERS + version_assets(output), encoding='utf-8', newline='\n')
         # Sin 404.html, Cloudflare Pages responde a rutas inexistentes con index.html.
         (output / '404.html').write_text(NOT_FOUND, encoding='utf-8', newline='\n')
         for path in output.rglob('*'):

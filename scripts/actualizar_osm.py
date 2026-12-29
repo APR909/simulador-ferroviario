@@ -22,6 +22,7 @@ CANARY_LATEST = 'https://download.geofabrik.de/africa/canary-islands-latest.osm.
 DATED_PBF = re.compile(r'(?:spain|canary-islands)-(\d{2})(\d{2})(\d{2})\.osm\.pbf(?:$|\?)')
 NETWORK = ROOT / 'data/espana-osm.json'
 INFRA = ROOT / 'data/infraestructura-osm.json'
+OVERVIEW = ROOT / 'data/espana-osm-resumen.json'
 
 
 def snapshot_date_from_url(url: str) -> str:
@@ -79,7 +80,7 @@ def validate_outputs(expected_date: str) -> None:
 
 
 def restore(backup_dir: Path) -> None:
-    for name in ('espana-osm.json', 'infraestructura-osm.json'):
+    for name in ('espana-osm.json', 'infraestructura-osm.json', 'espana-osm-resumen.json'):
         source = backup_dir / name
         if source.exists():
             shutil.copy2(source, ROOT / 'data' / name)
@@ -122,6 +123,7 @@ def refresh(work_dir: Path) -> str:
         '--date', spain_date,
     ])
     validate_outputs(spain_date)
+    run([sys.executable, str(ROOT / 'scripts/generar_resumen_osm.py')])
     return spain_date
 
 
@@ -132,6 +134,7 @@ def main() -> None:
     backup_dir = Path(tempfile.mkdtemp(prefix='vialab-osm-backup-'))
     shutil.copy2(NETWORK, backup_dir / NETWORK.name)
     shutil.copy2(INFRA, backup_dir / INFRA.name)
+    shutil.copy2(OVERVIEW, backup_dir / OVERVIEW.name)
     work_dir = args.work_dir or Path(tempfile.mkdtemp(prefix='vialab-osm-work-'))
     work_dir.mkdir(parents=True, exist_ok=True)
     try:

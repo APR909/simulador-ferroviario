@@ -28,13 +28,16 @@ try {
       originCode:'51003',destinationCode:'51405',originName:'Sevilla',destinationName:'Cádiz',productName:'MD'}]}}));
   await page.goto(base+'/?lang=es#espana',{waitUntil:'commit',timeout:45000});
   await requested;
+  // Live data and the light overview must not wait for the full extract.
+  await page.waitForFunction(()=>document.querySelector('#nationalAVCount')?.textContent==='0',null,{timeout:15000});
+  await page.waitForFunction(()=>/^\d{1,3}(\.\d{3})+$/.test(document.querySelector('#nationalWayCount')?.textContent||''),null,{timeout:15000});
   await page.locator('#showTimetable').click();
   await page.locator('#timetableView').waitFor({state:'visible',timeout:5000});
   await page.locator('#timetableCurrentCount').filter({hasText:'1 / 1'}).waitFor({timeout:15000});
   assert.equal(await page.locator('#showSevilla').count(),0);
   release();
   await page.locator('#showNational').click();
-  await page.waitForFunction(()=>/^\d{1,3}(\.\d{3})+$/.test(document.querySelector('#nationalWayCount')?.textContent||''),null,{timeout:60000});
+  await page.waitForFunction(()=>Boolean(window.RAIL_SPAIN_NETWORK),null,{timeout:60000});
   await page.locator('#showTimetable').click();
   await page.locator('#timetableCurrentCount').filter({hasText:'1 / 1'}).waitFor({timeout:15000});
   assert.deepEqual(errors,[]);

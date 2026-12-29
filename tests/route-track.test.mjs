@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { armSelectedLinePulse, corridorFeatures, inSpainExtract, selectedLineClass, SELECTED_LINE_PULSE_MS } from '../src/route-track.js';
+import { armSelectedLinePulse, corridorFeatures, inSpainExtract, loadSpainOverview, selectedLineClass, SELECTED_LINE_PULSE_MS } from '../src/route-track.js';
 
 function meters(lat,lon,a,b) {
   const lat0=(lat+a[0]+b[0])/3, kx=111320*Math.cos(lat0*Math.PI/180), ky=110540;
@@ -70,4 +70,18 @@ test('con movimiento reducido el trazo queda iluminado sin parpadeo', () => {
   armSelectedLinePulse('track:9');
   assert.equal(selectedLineClass(),'vialab-line-selected');
   armSelectedLinePulse('');
+});
+
+test('la vista ligera decodifica deltas y cede ante el extracto completo', async t=>{
+  globalThis.window={};
+  t.after(()=>{delete globalThis.window;});
+  const body={counts:{rail:1},total:1,scale:10000,lines:{rail:[[400000,-30000,100,-50]]}};
+  const mocked=t.mock.method(globalThis,'fetch',async()=>Response.json(body));
+  assert.deepEqual((await loadSpainOverview()).lines,{rail:[[[40,-3],[40.01,-3.005]]]});
+  window.RAIL_SPAIN_SAMPLE={features:[]};
+  assert.equal(await loadSpainOverview(),null);
+  assert.equal(mocked.mock.callCount(),1);
+  delete window.RAIL_SPAIN_SAMPLE;
+  mocked.mock.mockImplementation(async()=>new Response('',{status:404}));
+  assert.equal(await loadSpainOverview(),null);
 });
