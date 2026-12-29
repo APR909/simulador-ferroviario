@@ -892,7 +892,7 @@ export async function initializeTimetableView(setupBasemap) {
       head.append(timetableNode('strong',currentName(vehicle)),timetableNode('small',t('journey.detected'),'timetable-current-badge'));
       button.append(head,timetableNode('span',currentRoute(vehicle),'timetable-result-route'));
       const detail=[vehicle.line,vehicle.next_station?t('current.next',{station:vehicle.next_station}):'',
-        Number.isInteger(vehicle.delay_minutes)?t('current.delay',{delay:timetableDelayLabel(vehicle.delay_minutes)}):''].filter(Boolean).join(' · ');
+        !Number.isInteger(vehicle.delay_minutes)?'':vehicle.delay_estimated?t('current.delayEstimated',{delay:t('delay.minutes',{sign:vehicle.delay_minutes>0?'+':'',n:vehicle.delay_minutes})}):t('current.delay',{delay:timetableDelayLabel(vehicle.delay_minutes)})].filter(Boolean).join(' · ');
       if(detail)button.append(timetableNode('span',detail,'timetable-result-time'));
       const matchLabel=live.matches.has(vehicle.id)?t('current.matchOk'):!state.index && state.timetableStatus==='loading'?t('current.matchLoading'):
         !state.index && state.timetableStatus==='error'?t('current.matchError'):t('current.matchNone');
