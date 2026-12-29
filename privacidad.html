@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111d1a">
+  <meta name="description" content="Política de privacidad de Vía Lab: qué datos se tratan, analíticas sin cookies, almacenamiento local y derechos.">
+  <link rel="canonical" href="https://vialab.pages.dev/privacidad.html">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem('vialab-theme') === 'light' ? 'light' : 'dark'; } catch (_) { document.documentElement.dataset.theme = 'dark'; }</script>
+  <title>Política de privacidad · Vía Lab</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="shortcut icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css?v=43">
+</head>
+<body class="legal-page">
+  <header class="topbar legal-topbar">
+    <a class="brand" href="./" aria-label="Vía Lab, volver al mapa">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 30 30" fill="none"><path d="M9 5 4.8 25M21 5l4.2 20M9.8 8.5h10.4M8.4 15h13.2M7 21.5h16" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span>
+      <span class="brand-name">VÍA<span>LAB</span></span>
+      <span class="brand-divider"></span><span class="brand-caption">MAPA FERROVIARIO</span>
+    </a>
+    <a class="legal-back" href="./">← Volver al mapa</a>
+  </header>
+  <main class="legal-content">
+    <h1>Política de privacidad</h1>
+    <p class="legal-updated">Última actualización: 29 de diciembre de 2026.</p>
+
+    <h2>1. Responsable</h2>
+    <p>El responsable del tratamiento es el titular de Vía Lab:</p>
+    <dl class="legal-titular">
+      <dt>Titular</dt><dd><span data-titular="nombre">Alejandro Provencio Redondo</span>, <span data-titular="localidad">Granada (España)</span></dd>
+      <dt>NIF</dt><dd><span data-titular="nif">[NIF]</span></dd>
+      <dt>Domicilio</dt><dd><span data-titular="domicilio">[DOMICILIO POSTAL]</span></dd>
+      <dt>Correo de contacto</dt><dd><span data-titular="email">[EMAIL DE CONTACTO]</span></dd>
+    </dl>
+
+    <h2>2. Resumen</h2>
+    <p>Vía Lab no tiene registro de usuarios, ni formularios, ni cuentas. No te pide datos personales y no usa cookies. Solo guarda en tu navegador dos preferencias (idioma y tema) y mide las visitas de forma agregada con Cloudflare Web Analytics, sin cookies.</p>
+
+    <h2>3. Datos que guarda tu navegador</h2>
+    <p>La aplicación usa el almacenamiento local del navegador (<code>localStorage</code>) para recordar dos preferencias:</p>
+    <ul>
+      <li><code>vialab-lang</code>: el idioma elegido (español o inglés).</li>
+      <li><code>vialab-theme</code>: el tema claro u oscuro.</li>
+    </ul>
+    <p>Estos valores se quedan en tu dispositivo y no se envían al titular. Puedes borrarlos cuando quieras desde la configuración de tu navegador.</p>
+
+    <h2>4. Analíticas</h2>
+    <p>En los sitios publicados (<code>vialab.pages.dev</code> y <code>apr909.github.io</code>) se carga <a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener noreferrer">Cloudflare Web Analytics</a> para saber cuántas visitas recibe la web y qué páginas se ven. Según Cloudflare, no usa cookies ni identifica a personas concretas, y ofrece datos agregados. El archivo <code>simulador.html</code> para usar sin conexión no incluye esta analítica.</p>
+
+    <h2>5. Alojamiento y registros del servidor</h2>
+    <p>La web se aloja en Cloudflare Pages, con una copia de respaldo en GitHub Pages, y los datos en tiempo real pasan por un Worker de Cloudflare. Como cualquier servidor web, estos proveedores reciben datos técnicos de cada conexión, como la dirección IP, el navegador o la página pedida, y pueden guardarlos en sus registros para prestar y proteger el servicio. El titular no usa esos registros para identificar a visitantes ni los cruza con otros datos. Consulta las políticas de <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare</a> y de <a href="https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+
+    <h2>6. Peticiones a otros servicios</h2>
+    <p>Para funcionar, tu navegador descarga datos de estos servicios. Al hacerlo, cada uno recibe tu dirección IP y datos técnicos de la conexión, según su propia política:</p>
+    <ul>
+      <li><b>Cloudflare Worker de Vía Lab</b> (<code>vialab-live.vialab-live.workers.dev</code>): posiciones, cancelaciones y limitaciones en tiempo real, obtenidas de Renfe y Adif.</li>
+      <li><b>OpenFreeMap</b> (<code>tiles.openfreemap.org</code>): el mapa de fondo.</li>
+      <li><b>RadarDeTrenes</b> (<code>radardetrenes.com</code>): solo como respaldo si fallan los datos oficiales de Renfe, y en la copia para usar sin conexión.</li>
+      <li><b>Cloudflare Insights</b> (<code>static.cloudflareinsights.com</code>): el script de analíticas.</li>
+    </ul>
+    <p>Las peticiones a Renfe y Adif las hace el Worker o el proceso de publicación, no tu navegador. La aplicación no pide tu ubicación.</p>
+    <p>Si pulsas «Informar de un fallo» irás a GitHub, donde necesitas una cuenta para abrir una incidencia. Lo que escribas allí será público y se regirá por la política de GitHub.</p>
+
+    <h2>7. Cookies</h2>
+    <p>Vía Lab no instala cookies propias ni de terceros. Por eso no se muestra un banner de cookies: no hay nada que aceptar o rechazar. Si en el futuro se añaden anuncios u otros servicios que usen cookies, se actualizará esta política y se pedirá el consentimiento cuando sea necesario.</p>
+
+    <h2>8. Tus derechos</h2>
+    <p>Puedes ejercer los derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo al correo de contacto indicado arriba. Como la web no guarda datos que te identifiquen, es posible que el titular no pueda asociar ningún dato contigo.</p>
+    <p>Si crees que tus datos no se han tratado bien, puedes reclamar ante la <a href="https://www.aepd.es/" target="_blank" rel="noopener noreferrer">Agencia Española de Protección de Datos</a> (AEPD).</p>
+
+    <h2>9. Cambios</h2>
+    <p>Si la web incorpora donaciones, anuncios u otras funciones, esta política se revisará antes de activarlos.</p>
+
+    <nav class="legal-nav" aria-label="Páginas legales">
+      <a href="./">Volver al mapa</a> · <a href="aviso-legal.html">Aviso legal</a> · <a href="https://github.com/APR909/simulador-ferroviario" target="_blank" rel="noopener noreferrer">Código en GitHub</a>
+    </nav>
+  </main>
+  <script src="legal-datos.js"></script>
+  <script>
+    // Rellena los datos del titular desde legal-datos.js, el único sitio donde se escriben.
+    (function () {
+      var datos = window.VIALAB_TITULAR || {};
+      document.querySelectorAll('[data-titular]').forEach(function (el) {
+        var valor = datos[el.getAttribute('data-titular')];
+        if (typeof valor === 'string' && valor.trim()) el.textContent = valor.trim();
+      });
+    })();
+  </script>
+  <!-- Cloudflare Web Analytics -->
+  <script>
+    // Solo en los sitios publicados: en local o en file:// la baliza daría un error CORS.
+    (function () {
+      var host = location.hostname;
+      if (host !== 'vialab.pages.dev' && !host.endsWith('.vialab.pages.dev') && host !== 'apr909.github.io') return;
+      var beacon = document.createElement('script');
+      beacon.type = 'module';
+      beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      beacon.setAttribute('data-cf-beacon', '{"token": "cc502009944f42329897efc7aa87d8e4"}');
+      document.body.appendChild(beacon);
+    })();
+  </script>
+  <!-- End Cloudflare Web Analytics -->
+</body>
+</html>

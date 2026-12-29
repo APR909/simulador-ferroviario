@@ -1356,6 +1356,29 @@ html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:
 
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 
+/* Enlaces legales discretos y páginas de aviso legal y privacidad. */
+.legal-links{padding:8px 0 2px;color:#899e90;font-size:11px;line-height:1.5}.legal-links a{color:inherit;text-decoration:underline;text-underline-offset:2px}.legal-links a:hover{color:var(--green)}
+html[data-theme="dark"] .legal-links{color:#abc6b4}
+body.legal-page{margin:0;min-height:100vh;background:#f3f5f0;color:#1d302d}
+html[data-theme="dark"] body.legal-page{background:#0d1715;color:#d9e8df}
+.legal-topbar .brand{text-decoration:none;color:inherit}
+.legal-back{color:var(--green);font-size:13px;font-weight:700;text-decoration:none}.legal-back:hover{text-decoration:underline}
+.legal-content{max-width:760px;margin:0 auto;padding:28px 22px 48px;font-size:15px;line-height:1.6}
+.legal-content h1{margin:0 0 4px;font-size:28px;letter-spacing:-.02em;color:var(--ink)}
+.legal-content h2{margin:28px 0 8px;font-size:18px;color:var(--ink)}
+.legal-content p,.legal-content li{color:inherit}
+.legal-content a{color:var(--green);text-underline-offset:2px}
+.legal-content code{font-size:.9em;padding:1px 4px;border-radius:4px;background:#e6ebe5}
+html[data-theme="dark"] .legal-content code{background:#1b2c27}
+.legal-updated{margin:0;color:var(--muted);font-size:13px}
+.legal-titular{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:12px 0;padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:#fff}
+html[data-theme="dark"] .legal-titular{background:#14211e}
+.legal-titular dt{font-weight:700;color:var(--muted)}.legal-titular dd{margin:0}
+.legal-nav{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+@media(max-width:650px){.legal-content{padding:20px 16px 36px;font-size:14px}.legal-content h1{font-size:24px}.legal-titular{grid-template-columns:1fr;gap:2px 0}.legal-titular dd{margin-bottom:6px}}
+.national-sidebar>.legal-links,.timetable-sidebar>.legal-links{padding:6px 0 14px}
+@media(max-width:650px){.national-sidebar>.legal-links{order:9;padding:4px 18px 16px;background:#fff}html[data-theme="dark"] .national-sidebar>.legal-links{background:#14211e}}
+
 </style>
 </head>
 <body>
@@ -1487,6 +1510,7 @@ html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:
       <p class="independent-note" data-i18n="independent.note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
       <div class="sidebar-foot"><span class="foot-icon">i</span><span data-i18n="national.foot">La clasificación de vía depende de las etiquetas OSM y puede ser incompleta. No es un sistema operativo ferroviario.</span></div>
       </details>
+      <nav class="legal-links" aria-label="Información legal"><a class="legal-link" href="https://vialab.pages.dev/aviso-legal.html" target="_blank" rel="noopener noreferrer">Aviso legal</a> · <a class="legal-link" href="https://vialab.pages.dev/privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a></nav>
     </aside>
 
     <main class="map-panel national-map-panel">
@@ -1587,6 +1611,7 @@ html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:
         <button type="button" id="timetableMore" class="timetable-more" hidden data-i18n="timeline.more">Mostrar más viajes</button>
       </section>
       <div class="timetable-source"><span data-i18n="timetable.sources">Horarios:</span> <a href="https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia" target="_blank" rel="noopener noreferrer" data-i18n="timetable.openData">Renfe Datos Abiertos</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. <span data-i18n="timetable.boards">Tiempo real: Origen de los datos: Renfe Operadora · respaldo:</span> <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer">RadarDeTrenes</a>.</div>
+      <nav class="legal-links" aria-label="Información legal"><a class="legal-link" href="https://vialab.pages.dev/aviso-legal.html" target="_blank" rel="noopener noreferrer">Aviso legal</a> · <a class="legal-link" href="https://vialab.pages.dev/privacidad.html" target="_blank" rel="noopener noreferrer">Privacidad</a></nav>
     </aside>
     <main class="map-panel timetable-main">
       <div class="map-header timetable-map-header">
