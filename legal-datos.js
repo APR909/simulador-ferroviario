@@ -4,7 +4,7 @@
 window.VIALAB_TITULAR = {
   nombre: 'Alejandro Provencio Redondo',
   localidad: 'Granada (España)',
-  nif: '[NIF]',
-  domicilio: '[DOMICILIO POSTAL]',
-  email: '[EMAIL DE CONTACTO]'
+  nif: '77447785T',
+  domicilio: '18005 Granada (España)',
+  email: 'apredondo909@gmail.com'
 };
