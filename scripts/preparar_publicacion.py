@@ -13,7 +13,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ('index.html', 'styles.css', 'simulador.html', 'og-preview.png', 'favicon.svg', 'favicon.ico',
+FILES = ('index.html', 'styles.css', 'simulador.html', 'aviso-legal.html', 'privacidad.html',
+         'legal-datos.js', 'og-preview.png', 'favicon.svg', 'favicon.ico',
          'favicon-32.png', 'apple-touch-icon.png', 'robots.txt', 'sitemap.xml')
 DIRS = ('src', 'data', 'vendor')
 NEEDLE = '<script>try { document.documentElement.dataset.theme'
@@ -78,6 +79,14 @@ def build(output, proxy='', cloudflare=False, root=ROOT, primary_cloudflare=Fals
             raise SystemExit(f'No se pudo marcar la publicación estática en {name}.')
         head = FAILOVER + insert if primary_cloudflare and not cloudflare and name == 'index.html' else insert
         path.write_text(text.replace(NEEDLE, head, 1), encoding='utf-8', newline='\n')
+    # Las páginas legales del espejo de GitHub Pages redirigen a Cloudflare conservando su ruta.
+    if primary_cloudflare and not cloudflare:
+        for name in ('aviso-legal.html', 'privacidad.html'):
+            path = output / name
+            text = path.read_text(encoding='utf-8')
+            if NEEDLE not in text:
+                raise SystemExit(f'No se pudo añadir la redirección en {name}.')
+            path.write_text(text.replace(NEEDLE, FAILOVER + NEEDLE, 1), encoding='utf-8', newline='\n')
     if cloudflare or primary_cloudflare:
         for name in ('index.html', 'robots.txt', 'sitemap.xml'):
             path = output / name
