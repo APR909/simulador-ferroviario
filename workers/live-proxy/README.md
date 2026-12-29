@@ -1,13 +1,16 @@
 # Proxy en vivo de Vía Lab
 
-Worker gratuito de Cloudflare que sirve los mismos JSON que `servidor.py` en:
+Worker gratuito de Cloudflare que sirve:
 
-- `GET /api/cancelaciones-av`
-- `GET /api/limitaciones`
+- `GET /api/renfe-rt`: posiciones y retrasos GTFS-RT oficiales de Renfe (Cercanías y AV/LD/MD).
+- `GET /api/renfe/posiciones` y `GET /api/renfe/retrasos`: cada parte por separado.
+- `GET /api/cancelaciones-av` y `GET /api/limitaciones`: los mismos JSON que `servidor.py`.
 
-GitHub Pages no puede leer el GTFS-RT de Renfe porque ese feed no envía CORS. Las posiciones siguen viniendo de RadarDeTrenes. Este Worker no acepta URL del cliente ni guarda secretos.
+Los feeds de Renfe no envían CORS. Este Worker no acepta URL del cliente ni guarda secretos. Admite `vialab.pages.dev` y sus vistas previas, `apr909.github.io`, `*.github.io` y localhost (8000 y 8001).
 
-Está publicado en `https://vialab-live.vialab-live.workers.dev`. No se despliega desde CI. Para volver a publicarlo:
+Los datos GTFS-RT se guardan 15 s en memoria. Si Renfe falla, se devuelve el último dato bueno con `stale: true` durante un máximo de 10 minutos. El cruce con el horario estático se hace en el navegador.
+
+Está publicado en `https://vialab-live.vialab-live.workers.dev`. El flujo de GitHub Actions lo despliega cuando existen `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`. Para publicarlo a mano:
 
 ```bash
 npx wrangler deploy --config workers/live-proxy/wrangler.toml

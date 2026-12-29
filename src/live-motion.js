@@ -2,7 +2,7 @@
 // The straight interpolation is a visual estimate, not a railway route or
 // an extrapolation. When a source expires the caller removes its markers.
 import { isExpressService } from './realtime.js?v=12';
-import { displayPosition, isGpsObservation, motionTrackPath, sampleTrackPath } from './live-placement.js?v=1';
+import { displayPosition, canInterpolateObservation, motionTrackPath, sampleTrackPath } from './live-placement.js?v=50';
 
 /** Static SVG markup; no text from the data source is inserted as HTML. */
 export function liveIconKind(vehicle) {
@@ -61,7 +61,7 @@ export function motionDistanceMeters(a,b) {
 }
 /** Returns a segment only when both fixes and a plausible interval are known. */
 export function makeMotionSegment(previous,next,start,monotonicNow,osmFeatures) {
-  if (!previous || !next || !isGpsObservation(previous) || !isGpsObservation(next) || !sameTrip(previous,next)) return null;
+  if (!previous || !next || !canInterpolateObservation(previous) || !canInterpolateObservation(next) || !sameTrip(previous,next)) return null;
   const seconds=next.observed_at-previous.observed_at;
   if (!Number.isFinite(seconds) || seconds<=0 || seconds>MOTION_MAX_GAP_SECONDS || samePosition(previous,next)) return null;
   if (!Number.isFinite(start?.latitude) || !Number.isFinite(start?.longitude) || !Number.isFinite(monotonicNow)) return null;

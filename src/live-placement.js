@@ -43,6 +43,11 @@ export function displayPosition(vehicle) {
   return published ? { ...published, projected: false } : null;
 }
 
+/** Interpolation is allowed for GPS fixes and for moving official Renfe fixes. */
+export function canInterpolateObservation(vehicle) {
+  return isGpsObservation(vehicle) || (vehicle?.source_provider === 'renfe' && vehicle.interpolable === true);
+}
+
 export function isGpsObservation(vehicle) {
   if (vehicle?.fix_source === 'gps') return true;
   if (vehicle?.fix_source === 'synthetic' || vehicle?.fix_source === 'feed') return false;

@@ -1,6 +1,6 @@
 // ADIF LTV: a published snapshot of temporary speed restrictions, NOT live
 // disruption alerts, physical railway signals, or simulator instructions.
-import { shouldUseLocalApi, markLocalApiMissing, liveApiUrl } from './host.js?v=35';
+import { shouldUseLocalApi, markLocalApiMissing, liveApiUrl } from './host.js?v=50';
 import { clusterByGrid, clusterIcon, shouldClusterMarkers } from './cluster.js';
 import { t, localeTag, formatLocaleNumber } from './i18n.js';
 

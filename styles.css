@@ -654,3 +654,5 @@ html[data-theme="dark"] .timetable-line-option-head small{color:#adc6b5}
 html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:#ffd8ad}
 #timetableView.is-focus .timetable-board-station-marker,#timetableView.is-focus .timetable-board-station-label{display:none}
 .timetable-line-dot{filter:drop-shadow(0 0 2px #000c)}
+
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}

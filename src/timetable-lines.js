@@ -4,7 +4,7 @@
 // the published trip endpoints. Times stay tied to the source that
 // published them: a schedule is not an observation, and an estimate is
 // only shown when the station board marks it as estimated or real.
-import { formatTimetableTime, isTimetableBoardFresh, timetableSearchText } from './timetable.js?v=16';
+import { formatTimetableTime, isTimetableBoardFresh, timetableSearchText } from './timetable.js?v=50';
 import { t } from './i18n.js';
 
 const BOARD_FUTURE_MS = 30 * 1000;

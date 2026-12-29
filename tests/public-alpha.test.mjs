@@ -31,8 +31,10 @@ test('España e Itinerarios reutilizan la misma carga del extracto OSM nacional'
 
 test('la publicación de Pages puede inyectar el Worker público en index y simulador', async () => {
   const workflow = await read('../.github/workflows/publicar-pages.yml');
-  assert.match(workflow, /https:\/\/vialab-live\.vialab-live\.workers\.dev/);
-  assert.match(workflow, /index\.html', 'simulador\.html'/);
+  assert.match(workflow, /scripts\/preparar_publicacion\.py public/);
+  const build = await read('../scripts/preparar_publicacion.py');
+  assert.match(build, /https:\/\/vialab-live\.vialab-live\.workers\.dev/);
+  assert.match(build, /index\.html', 'simulador\.html'/);
   const readme = await read('../README.md');
   assert.match(readme, /https:\/\/vialab-live\.vialab-live\.workers\.dev/);
   assert.doesNotMatch(readme, /vialab-live\.<subdominio>\.workers\.dev/);

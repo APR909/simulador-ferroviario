@@ -1354,11 +1354,14 @@ html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:
 #timetableView.is-focus .timetable-board-station-marker,#timetableView.is-focus .timetable-board-station-label{display:none}
 .timetable-line-dot{filter:drop-shadow(0 0 2px #000c)}
 
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+
 </style>
 </head>
 <body>
   <a class="skip-link" id="skipLink" href="#nationalMap" data-i18n="skip.national">Saltar al mapa</a>
   <header class="topbar">
+    <h1 class="visually-hidden" data-i18n="meta.title">Vía Lab · Red ferroviaria de España</h1>
     <div class="brand" data-i18n-aria="brand.aria" aria-label="Vía Lab">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 30 30" fill="none"><path d="M9 5 4.8 25M21 5l4.2 20M9.8 8.5h10.4M8.4 15h13.2M7 21.5h16" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span>
       <span class="brand-name">VÍA<span>LAB</span></span>
@@ -1377,7 +1380,7 @@ html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:
       <svg class="theme-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2m12.4 0h2M4.2 4.2l1.4 1.4m8.8 8.8 1.4 1.4m0-11.6-1.4 1.4m-8.8 8.8-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       <span id="themeLabel">Oscuro</span>
     </button>
-    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> <span data-i18n="badge.sources">VÍAS OSM · DATOS RENFE Y ADIF</span></span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full" data-i18n="feedback.full">Informar de un fallo</span><span class="feedback-short" data-i18n="feedback.short">Fallos</span></a><span class="version">v 0.16.2</span></div>
+    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> <span data-i18n="badge.sources">VÍAS OSM · DATOS RENFE Y ADIF</span></span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full" data-i18n="feedback.full">Informar de un fallo</span><span class="feedback-short" data-i18n="feedback.short">Fallos</span></a><span class="version">v 0.17.0</span></div>
   </header>
 
   <div class="app-layout view national-view" id="nationalView">
@@ -1425,7 +1428,7 @@ html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:
       <details class="national-more" id="nationalMore">
         <summary data-i18n="national.more">Más</summary>
 
-        <p id="nationalMotionStatus" class="motion-disclaimer" data-i18n="live.motion">Movimiento estimado entre dos observaciones con hora individual, siguiendo trackPath o la vía OSM si está disponible. Nunca avanza más allá del último dato.</p>
+        <p id="nationalMotionStatus" class="motion-disclaimer" data-i18n="live.motion">Movimiento estimado entre dos observaciones consecutivas, siguiendo la vía OSM si está disponible. Nunca avanza más allá del último dato.</p>
         <p id="nationalServiceInfo" class="national-hint" data-i18n="live.serviceInfo">El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.</p>
         <p class="national-disclaimer" data-i18n="live.disclaimer"><b>No es el total de trenes.</b> Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.</p>
 
@@ -1480,7 +1483,7 @@ html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:
         <p id="nationalOsmRefreshStatus" class="national-hint" aria-live="polite" data-i18n="infra.refreshHint">Vuelve a cargar las vías y los elementos OSM publicados, sin usar la caché del navegador. No consulta OpenStreetMap en directo.</p>
         <p class="infra-warning" data-i18n="infra.warning">La señalización es información estática e incompleta, no muestra aspectos actuales ni sirve para operar trenes.</p>
       </section>
-      <div class="live-sources"><span data-i18n="live.sources">Origen: Renfe y ADIF ·</span> <a href="https://data.renfe.com/dataset/posicion-vehiculos-av-ld-md" target="_blank" rel="noopener noreferrer">Renfe AV / LD / MD</a> · <a href="https://data.renfe.com/dataset/ubicacion-vehiculos" target="_blank" rel="noopener noreferrer">Cercanías</a> · <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer" data-i18n="live.radar">RadarDeTrenes, intermediario independiente</a></div>
+      <div class="live-sources"><span data-i18n="live.sources">Origen de los datos: Renfe Operadora · CC BY 4.0 ·</span> <a href="https://data.renfe.com/dataset/posicion-vehiculos-av-ld-md" target="_blank" rel="noopener noreferrer">Renfe AV / LD / MD</a> · <a href="https://data.renfe.com/dataset/ubicacion-vehiculos" target="_blank" rel="noopener noreferrer">Cercanías</a> · <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer" data-i18n="live.radar">RadarDeTrenes, respaldo independiente</a></div>
       <p class="independent-note" data-i18n="independent.note">Vía Lab es un proyecto independiente y no oficial, sin afiliación con Renfe ni Adif.</p>
       <div class="sidebar-foot"><span class="foot-icon">i</span><span data-i18n="national.foot">La clasificación de vía depende de las etiquetas OSM y puede ser incompleta. No es un sistema operativo ferroviario.</span></div>
       </details>
@@ -1583,7 +1586,7 @@ html[data-theme="dark"] .timetable-board-station-label{background:#2a2016;color:
         <div id="timetableResults" class="timetable-results" data-i18n-aria="timeline.results" aria-label="Viajes programados" aria-live="polite"></div>
         <button type="button" id="timetableMore" class="timetable-more" hidden data-i18n="timeline.more">Mostrar más viajes</button>
       </section>
-      <div class="timetable-source"><span data-i18n="timetable.sources">Horarios:</span> <a href="https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia" target="_blank" rel="noopener noreferrer" data-i18n="timetable.openData">Renfe Datos Abiertos</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. <span data-i18n="timetable.boards">Tablones: Renfe / ADIF vía</span> <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer">RadarDeTrenes</a>.</div>
+      <div class="timetable-source"><span data-i18n="timetable.sources">Horarios:</span> <a href="https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia" target="_blank" rel="noopener noreferrer" data-i18n="timetable.openData">Renfe Datos Abiertos</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. <span data-i18n="timetable.boards">Tiempo real: Origen de los datos: Renfe Operadora · respaldo:</span> <a href="https://radardetrenes.com/docs" target="_blank" rel="noopener noreferrer">RadarDeTrenes</a>.</div>
     </aside>
     <main class="map-panel timetable-main">
       <div class="map-header timetable-map-header">
@@ -1762,13 +1765,13 @@ const MESSAGES = {
     'live.showCommuter': 'Cercanías',
     'live.expressOnly': 'Solo alta velocidad',
     'live.animate': 'Animar',
-    'live.motion': 'Movimiento estimado entre dos observaciones con hora individual, siguiendo trackPath o la vía OSM si está disponible. Nunca avanza más allá del último dato.',
+    'live.motion': 'Movimiento estimado entre dos observaciones consecutivas, siguiendo la vía OSM si está disponible. Nunca avanza más allá del último dato.',
     'live.serviceInfo': 'El feed AV también incluye larga y media distancia; no todos los servicios se pueden identificar.',
     'live.disclaimer': 'No es el total de trenes. Sin datos de Ouigo, iryo u otros operadores. No se extrapolan posiciones ni se muestran datos caducados como actuales.',
     'live.waiting': 'A la espera de datos',
     'action.refresh': 'Actualizar ↻',
-    'live.sources': 'Origen: Renfe y ADIF ·',
-    'live.radar': 'RadarDeTrenes, intermediario independiente',
+    'live.sources': 'Origen de los datos: Renfe Operadora · CC BY 4.0 ·',
+    'live.radar': 'RadarDeTrenes, respaldo independiente',
     'national.foot': 'La clasificación de vía depende de las etiquetas OSM y puede ser incompleta. No es un sistema operativo ferroviario.',
     'map.overline': 'RED FERROVIARIA · OPENSTREETMAP',
     'map.spain': 'Mapa de España',
@@ -1870,7 +1873,7 @@ const MESSAGES = {
     'timeline.more': 'Mostrar más viajes',
     'timetable.sources': 'Horarios:',
     'timetable.openData': 'Renfe Datos Abiertos',
-    'timetable.boards': 'Tablones: Renfe / ADIF vía',
+    'timetable.boards': 'Tiempo real: Origen de los datos: Renfe Operadora · respaldo:',
     'timetable.overline': 'ITINERARIOS Y OBSERVACIONES ACTUALES',
     'timetable.mapHeading': 'Recorrido y paradas',
     'timetable.mapLabel': 'Línea programada entre estaciones · puntos de la flota actual',
@@ -1908,6 +1911,8 @@ const MESSAGES = {
     'feed.excludedInvalid': '{n} registro(s) no válido(s)',
     'feed.radarPrefix': 'RadarDeTrenes · Renfe',
     'feed.prefix': 'Feed',
+    'feed.cached': 'último dato recibido',
+    'feed.renfePrefix': 'Renfe GTFS-RT',
     'feed.browser': 'consulta directa desde el navegador',
     'feed.directPartial': 'GTFS directo sin posiciones válidas',
     'feed.directStale': 'GTFS directo atrasado o no disponible',
@@ -1927,6 +1932,7 @@ const MESSAGES = {
     'popup.fixFeed': 'fixSource: feed · solo se conoce la hora de generación del feed',
     'popup.fixSynthetic': 'fixSource: synthetic · no es un parte del tren; no es GPS',
     'popup.fixUnknown': 'fixSource: no publicado',
+    'popup.fixRenfe': 'Posición del feed GTFS-RT oficial de Renfe',
     'popup.syntheticTime': 'Hora rellenada o sin parte del tren; no es GPS',
     'popup.publishedTime': 'Hora publicada',
     'popup.projected': 'Punto dibujado: proyección sobre la vía ({lat}, {lon}), no el punto publicado',
@@ -1959,7 +1965,7 @@ const MESSAGES = {
     'live.byGtfs': 'con GTFS de Renfe',
     'live.queried': 'Consulta {time} · máx. cada 30 s',
     'live.suppressed': '{n} posición(es) con lecturas contradictorias ocultas. El movimiento estimado nunca avanza más allá del último punto recibido.',
-    'live.fetchError': 'No se pudo consultar la API local ni RadarDeTrenes; revisa la conexión.',
+    'live.fetchError': 'No se pudieron consultar los datos en tiempo real; revisa la conexión.',
     'osm.snapshotDate': 'Instantánea OSM · {date}',
     'osm.snapshotOld': 'Instantánea OSM · {date} · DATO ANTIGUO',
     'osm.ready': 'Vías OSM · pulsa un tramo para consultar sus datos.',
@@ -2243,10 +2249,11 @@ const MESSAGES = {
     'current.synthetic': ' · posición sintética, no es GPS',
     'current.projected': ' · punto proyectado sobre la vía',
     'current.paused': 'Consulta pausada mientras esta vista o pestaña está oculta.',
-    'current.loadingFleet': 'Consultando la flota actual de RadarDeTrenes…',
+    'current.loadingFleet': 'Consultando los trenes en circulación…',
     'current.rate': 'SIN DATOS RECIENTES · el proveedor limita las consultas; se respetará su tiempo de espera.',
     'current.unavailable': 'SIN DATOS RECIENTES · la fuente no está disponible o la instantánea está desactualizada.',
     'current.status': 'RadarDeTrenes · Renfe / ADIF · instantánea {time} Madrid · cobertura parcial · {n} sin hora GPS individual verificada{limit}.',
+    'current.statusRenfe': 'Renfe GTFS-RT · instantánea {time} Madrid · cobertura parcial · {n} sin hora GPS individual verificada{limit}.',
     'current.mapLimit': ' · mapa limitado a 800 puntos',
     'current.identityLost': 'Ya no se puede verificar que sea la misma circulación.',
     'focus.noStops': 'No hay paradas publicadas para esta selección.',
@@ -2268,8 +2275,10 @@ const MESSAGES = {
     'focus.radarSnapped': 'Punto snapped de RadarDeTrenes: proyección sobre la vía OSM, no el punto publicado.',
     'focus.synthetic': 'Posición sintética publicada por RadarDeTrenes. No es un GPS ni un parte del tren.',
     'focus.feed': 'Posición publicada por RadarDeTrenes con hora de feed, no GPS individual.',
+    'focus.feedRenfe': 'Posición publicada por Renfe con hora de feed, no GPS individual.',
     'focus.feedSnapped': 'Posición de feed proyectada sobre la {path}. No es un GPS individual.',
     'focus.feedOff': 'Posición de feed publicada por RadarDeTrenes. Queda fuera de la vía dibujada; no se desplaza el punto observado.',
+    'focus.feedOffRenfe': 'Posición publicada por Renfe. Queda fuera de la vía dibujada; no se desplaza el punto observado.',
     'focus.noPosition': 'Sin posición observada ni estimación de avance.',
     'focus.estBoard': 'Posición estimada según las horas del tablón actual, siguiendo la {path}. El tablón no es un GPS.',
     'focus.estPlan': 'Posición estimada según el horario publicado, siguiendo la {path}. El horario no demuestra que el tren haya pasado.',
@@ -2423,13 +2432,13 @@ const MESSAGES = {
     'live.showCommuter': 'Cercanías',
     'live.expressOnly': 'High speed only',
     'live.animate': 'Animate',
-    'live.motion': 'Estimated motion between two observations with an individual time, following trackPath or the OSM track when available. It never advances beyond the last fix.',
+    'live.motion': 'Estimated motion between two consecutive observations, following the OSM track when available. It never advances beyond the last fix.',
     'live.serviceInfo': 'The HS feed also includes long- and medium-distance services; not every service can be identified.',
     'live.disclaimer': 'This is not the total number of trains. No data for Ouigo, iryo or other operators. Positions are not extrapolated and expired data are not shown as current.',
     'live.waiting': 'Waiting for data',
     'action.refresh': 'Refresh ↻',
-    'live.sources': 'Source: Renfe and ADIF ·',
-    'live.radar': 'RadarDeTrenes, independent intermediary',
+    'live.sources': 'Data source: Renfe Operadora · CC BY 4.0 ·',
+    'live.radar': 'RadarDeTrenes, independent fallback',
     'national.foot': 'Track classification depends on OSM tags and may be incomplete. This is not an operational railway system.',
     'map.overline': 'RAILWAY NETWORK · OPENSTREETMAP',
     'map.spain': 'Map of Spain',
@@ -2531,7 +2540,7 @@ const MESSAGES = {
     'timeline.more': 'Show more journeys',
     'timetable.sources': 'Timetables:',
     'timetable.openData': 'Renfe Open Data',
-    'timetable.boards': 'Boards: Renfe / ADIF via',
+    'timetable.boards': 'Real time: data source Renfe Operadora · fallback:',
     'timetable.overline': 'ITINERARIES AND CURRENT OBSERVATIONS',
     'timetable.mapHeading': 'Route and stops',
     'timetable.mapLabel': 'Scheduled line between stations · current fleet points',
@@ -2569,6 +2578,8 @@ const MESSAGES = {
     'feed.excludedInvalid': '{n} invalid record(s)',
     'feed.radarPrefix': 'RadarDeTrenes · Renfe',
     'feed.prefix': 'Feed',
+    'feed.cached': 'last data received',
+    'feed.renfePrefix': 'Renfe GTFS-RT',
     'feed.browser': 'direct browser query',
     'feed.directPartial': 'direct GTFS without valid positions',
     'feed.directStale': 'direct GTFS stale or unavailable',
@@ -2588,6 +2599,7 @@ const MESSAGES = {
     'popup.fixFeed': 'fixSource: feed · only the feed generation time is known',
     'popup.fixSynthetic': 'fixSource: synthetic · not a train report; not GPS',
     'popup.fixUnknown': 'fixSource: not published',
+    'popup.fixRenfe': 'Position from the official Renfe GTFS-RT feed',
     'popup.syntheticTime': 'Filled-in time or no train report; not GPS',
     'popup.publishedTime': 'Published time',
     'popup.projected': 'Drawn point: projection onto the track ({lat}, {lon}), not the published point',
@@ -2620,7 +2632,7 @@ const MESSAGES = {
     'live.byGtfs': 'with Renfe GTFS',
     'live.queried': 'Checked {time} · max every 30 s',
     'live.suppressed': '{n} position(s) with conflicting readings hidden. Estimated motion never advances beyond the last received point.',
-    'live.fetchError': 'Could not query the local API or RadarDeTrenes; check the connection.',
+    'live.fetchError': 'Could not query the real-time data; check the connection.',
     'osm.snapshotDate': 'OSM snapshot · {date}',
     'osm.snapshotOld': 'OSM snapshot · {date} · STALE DATA',
     'osm.ready': 'OSM tracks · tap a section to inspect its data.',
@@ -2904,10 +2916,11 @@ const MESSAGES = {
     'current.synthetic': ' · synthetic position, not GPS',
     'current.projected': ' · point projected onto the track',
     'current.paused': 'Query paused while this view or tab is hidden.',
-    'current.loadingFleet': 'Checking the current RadarDeTrenes fleet…',
+    'current.loadingFleet': 'Checking the trains currently running…',
     'current.rate': 'NO RECENT DATA · the provider is limiting queries; its wait time will be respected.',
     'current.unavailable': 'NO RECENT DATA · the source is unavailable or the snapshot is stale.',
     'current.status': 'RadarDeTrenes · Renfe / ADIF · snapshot {time} Madrid · partial coverage · {n} without a verified individual GPS time{limit}.',
+    'current.statusRenfe': 'Renfe GTFS-RT · snapshot {time} Madrid · partial coverage · {n} without a verified individual GPS time{limit}.',
     'current.mapLimit': ' · map limited to 800 points',
     'current.identityLost': 'It can no longer be verified that this is the same working.',
     'focus.noStops': 'No published stops for this selection.',
@@ -2929,8 +2942,10 @@ const MESSAGES = {
     'focus.radarSnapped': 'RadarDeTrenes snapped point: a projection onto the OSM track, not the published point.',
     'focus.synthetic': 'Synthetic position published by RadarDeTrenes. It is not GPS and not a train report.',
     'focus.feed': 'Position published by RadarDeTrenes with a feed time, not an individual GPS time.',
+    'focus.feedRenfe': 'Position published by Renfe with a feed time, not an individual GPS time.',
     'focus.feedSnapped': 'Feed position projected onto the {path}. It is not an individual GPS fix.',
     'focus.feedOff': 'Feed position published by RadarDeTrenes. It lies off the drawn track; the observed point is not moved.',
+    'focus.feedOffRenfe': 'Position published by Renfe. It lies off the drawn track; the observed point is not moved.',
     'focus.noPosition': 'No observed position or progress estimate.',
     'focus.estBoard': 'Position estimated from the current board times, following the {path}. The board is not a GPS.',
     'focus.estPlan': 'Position estimated from the published timetable, following the {path}. The timetable does not prove that the train has passed.',
@@ -3136,6 +3151,10 @@ function isGithubPagesHost(hostname = globalThis.location?.hostname || '') {
   return hostname === 'github.io' || hostname.endsWith('.github.io');
 }
 
+function isStaticPagesHost(hostname = globalThis.location?.hostname || '') {
+  return isGithubPagesHost(hostname) || hostname.endsWith('.pages.dev');
+}
+
 /** True when the browser should call same-origin /api/* endpoints. */
 function shouldUseLocalApi({
   staticHost = globalThis.VIALAB_STATIC_HOST,
@@ -3144,7 +3163,7 @@ function shouldUseLocalApi({
 } = {}) {
   if (localApiMissing || staticHost === true) return false;
   if (!/^https?:$/.test(protocol)) return false;
-  if (isGithubPagesHost(hostname)) return false;
+  if (isStaticPagesHost(hostname)) return false;
   return true;
 }
 
@@ -3170,7 +3189,7 @@ function shouldUseLiveProxy({
 } = {}) {
   if (shouldUseLocalApi({ staticHost, hostname, protocol })) return false;
   if (!/^https?:$/.test(protocol)) return false;
-  if (!(staticHost === true || isGithubPagesHost(hostname))) return false;
+  if (!(staticHost === true || isStaticPagesHost(hostname))) return false;
   return Boolean(liveProxyOrigin({ proxy }));
 }
 
@@ -3383,6 +3402,11 @@ function displayPosition(vehicle) {
   }
   const published = publishedPosition(vehicle);
   return published ? { ...published, projected: false } : null;
+}
+
+/** Interpolation is allowed for GPS fixes and for moving official Renfe fixes. */
+function canInterpolateObservation(vehicle) {
+  return isGpsObservation(vehicle) || (vehicle?.source_provider === 'renfe' && vehicle.interpolable === true);
 }
 
 function isGpsObservation(vehicle) {
@@ -3598,10 +3622,545 @@ function parseRadarPlacement(row, type) {
   };
 }
 
+// --- timetable.js ---
+// Static, attributed GTFS schedules. These are plans, not a history of GPS
+// observations and not evidence that a train actually ran.
+const TIMETABLE_URL = './data/itinerarios-renfe.json';
+const TIMETABLE_ZONE = 'Europe/Madrid';
+const TIMETABLE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const TIMETABLE_BOARD_REFRESH_MS = 45 * 1000;
+const TIMETABLE_BOARD_MAX_AGE_MS = 120 * 1000;
+const timetableBoardFutureToleranceMs = 30 * 1000;
+const timetableDayMs = 86400000;
+const timetableMadridParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone:TIMETABLE_ZONE, year:'numeric', month:'2-digit', day:'2-digit',
+});
+const timetableMadridOffset = new Intl.DateTimeFormat('en-US', {
+  timeZone:TIMETABLE_ZONE, timeZoneName:'shortOffset', hour:'numeric', hourCycle:'h23',
+});
+
+function timetableDisplay() {
+  return new Intl.DateTimeFormat(localeTag(), {
+    timeZone:TIMETABLE_ZONE, day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+  });
+}
+
+function timetableParseDate(value) {
+  if(typeof value!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+  const [year,month,day]=value.split('-').map(Number);
+  const utc=Date.UTC(year,month-1,day);
+  const d=new Date(utc);
+  if(year<1970 || year>9998 || d.getUTCFullYear()!==year || d.getUTCMonth()!==month-1 || d.getUTCDate()!==day)return null;
+  return utc;
+}
+function timetableCivilFromUtc(utc) {
+  const date=new Date(utc);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}-${String(date.getUTCDate()).padStart(2,'0')}`;
+}
+function madridCalendarDate(timestamp) {
+  if(!Number.isFinite(timestamp))return null;
+  const values=Object.fromEntries(timetableMadridParts.formatToParts(new Date(timestamp)).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
+  return values.year&&values.month&&values.day ? `${values.year}-${values.month}-${values.day}` : null;
+}
+function formatTimetableTime(timestamp) {
+  if(!Number.isFinite(timestamp))return '—';
+  return timetableDisplay().format(new Date(timestamp)).replace(',', ' ·');
+}
+/** GTFS service time is measured from local noon minus twelve elapsed hours.
+ * This matters on daylight-saving changeovers and for times beyond 24:00. */
+function gtfsServiceStart(date) {
+  const civil=timetableParseDate(date);
+  if(civil===null)return null;
+  const noonAsUtc=civil+12*3600000;
+  const label=timetableMadridOffset.formatToParts(new Date(noonAsUtc)).find(p=>p.type==='timeZoneName')?.value;
+  const match=typeof label==='string' && label.match(/^GMT(?:(\+|-)(\d{1,2})(?::(\d{2}))?)?$/);
+  if(!match)return null;
+  const minutes=match[1] ? (match[1]==='+' ? 1 : -1)*(Number(match[2])*60+Number(match[3]||0)) : 0;
+  if(Math.abs(minutes)>14*60)return null;
+  return noonAsUtc-minutes*60000-12*3600000;
+}
+function timetableSearchText(value) {
+  return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-ES').trim();
+}
+
+/** Validate data at the trust boundary; reject bad rows instead of guessing. */
+function indexTimetable(data) {
+  const first=timetableParseDate(data?.start_date);
+  if(data?.schema!==1 || data.timezone!==TIMETABLE_ZONE || first===null || !Number.isInteger(data.days) || data.days<1 || data.days>93 ||
+     !Array.isArray(data.stops) || data.stops.length>100000 || !Array.isArray(data.trips) || data.trips.length>250000 ||
+     !Array.isArray(data.sources) || data.sources.length!==2 || data.sources[0]?.id!=='av' || data.sources[1]?.id!=='cer')
+    throw new Error('La instantánea de horarios no tiene el formato esperado.');
+  const stations=data.stops.map(row=>Array.isArray(row) && row.length>=4 && typeof row[0]==='string' && row[0].length<=100 &&
+    typeof row[1]==='string' && row[1].length>0 && row[1].length<=200 && Number.isFinite(row[2]) && row[2]>=-90 && row[2]<=90 &&
+    Number.isFinite(row[3]) && row[3]>=-180 && row[3]<=180 ? {code:row[0],name:row[1],latitude:row[2],longitude:row[3]} : null);
+  const validMask=(1n<<BigInt(data.days))-1n;
+  let discarded=0;
+  const patterns=[];
+  for(const row of data.trips) {
+    if(!Array.isArray(row) || row.length!==5 || ![0,1].includes(row[0]) || typeof row[1]!=='string' || !row[1] || row[1].length>80 ||
+       typeof row[2]!=='string' || row[2].length>100 || typeof row[3]!=='string' || !/^[0-9a-f]{1,24}$/i.test(row[3]) ||
+       !Array.isArray(row[4]) || row[4].length<6 || row[4].length>900 || row[4].length%3) {discarded++;continue;}
+    let mask;try{mask=BigInt('0x'+row[3]);}catch(_){discarded++;continue;}
+    if(mask===0n || (mask&~validMask)!==0n){discarded++;continue;}
+    const visits=[];let last=-1,okay=true;
+    for(let i=0;i<row[4].length;i+=3) {
+      const [stationIndex,arrival,departure]=row[4].slice(i,i+3);
+      if(!Number.isInteger(stationIndex) || !stations[stationIndex] || !Number.isInteger(arrival) || !Number.isInteger(departure) ||
+         arrival<last || departure<arrival || departure>72*3600-1){okay=false;break;}
+      visits.push({station:stations[stationIndex],arrival,departure});last=departure;
+    }
+    if(!okay){discarded++;continue;}
+    const search=timetableSearchText([row[1],row[2],...visits.map(v=>v.station.name)].join(' '));
+    patterns.push({id:patterns.length,feed:row[0],code:row[1],route:row[2],mask,visits,search});
+  }
+  return {first,days:data.days,patterns,discarded,metadata:data,serviceStarts:new Map()};
+}
+
+/** Scheduled services covering the selected instant, never an inferred GPS position. */
+function findTimetableJourneys(index, instant, {query='',av=true,commuter=true}={}) {
+  if(!index || !Number.isFinite(instant))return [];
+  const selectedDate=madridCalendarDate(instant),civil=timetableParseDate(selectedDate);
+  if(civil===null)return [];
+  const day=Math.floor((civil-index.first)/timetableDayMs), candidates=[];
+  // A GTFS time can be 71:59:59; include the next service date for the
+  // exceptional spring DST start where GTFS noon-minus-12h is before midnight.
+  for(let dayIndex=Math.max(0,day-3);dayIndex<=Math.min(index.days-1,day+1);dayIndex++) {
+    if(!index.serviceStarts.has(dayIndex))index.serviceStarts.set(dayIndex,gtfsServiceStart(timetableCivilFromUtc(index.first+dayIndex*timetableDayMs)));
+    const start=index.serviceStarts.get(dayIndex);
+    if(start!==null)candidates.push({dayIndex,start,bit:1n<<BigInt(dayIndex)});
+  }
+  const needle=timetableSearchText(query),found=[];
+  for(const pattern of index.patterns) {
+    if((pattern.feed===0&&!av)||(pattern.feed===1&&!commuter)||(needle&&!pattern.search.includes(needle)))continue;
+    for(const candidate of candidates) {
+      if(!(pattern.mask&candidate.bit))continue;
+      const first=pattern.visits[0],last=pattern.visits[pattern.visits.length-1];
+      const departure=candidate.start+first.departure*1000,arrival=candidate.start+last.arrival*1000;
+      if(departure<=instant && instant<=arrival)found.push({pattern,dayIndex:candidate.dayIndex,serviceStart:candidate.start,
+        serviceDate:timetableCivilFromUtc(index.first+candidate.dayIndex*timetableDayMs),departure,arrival,
+        key:`${pattern.id}:${candidate.dayIndex}`});
+    }
+  }
+  return found.sort((a,b)=>a.departure-b.departure || a.pattern.code.localeCompare(b.pattern.code,'es',{numeric:true}));
+}
+
+function timetableCanonicalCode(value) {
+  if(typeof value!=='string')return '';
+  const raw=value.trim();
+  return /^\d+$/.test(raw) ? raw.replace(/^0+(?=\d)/,'') : raw;
+}
+/** A recent fetch alone is not enough: check the source's own timestamp. */
+function isTimetableBoardFresh(board,now=Date.now()) {
+  return Number.isFinite(now) && Number.isFinite(board?.updatedAt) &&
+    now-board.updatedAt<=TIMETABLE_BOARD_MAX_AGE_MS && now-board.updatedAt>=-timetableBoardFutureToleranceMs;
+}
+function isTimetableBoardValueFresh(value,now=Date.now()) {
+  return Number.isFinite(now) && Number.isFinite(value?.updatedAt) && Number.isFinite(value?.validUntil) &&
+    now>=value.updatedAt-timetableBoardFutureToleranceMs && now<=value.validUntil;
+}
+/** Match a board row only with the same train, station, route endpoints and
+ * planned event time. `plannedTime` is scheduled; the displayed estimate/real
+ * time is explicitly calculated as plannedTime + the published delay. */
+function matchBoardEvent(board, journey, stopIndex, kind, now=Date.now()) {
+  if(!journey || !['arrivals','departures'].includes(kind) || !isTimetableBoardFresh(board,now) || !Array.isArray(board[kind]))return null;
+  const visits=journey.pattern.visits, stop=visits[stopIndex];
+  if(!stop)return null;
+  const expected=journey.serviceStart+(kind==='arrivals'?stop.arrival:stop.departure)*1000;
+  const stationCode=timetableCanonicalCode(stop.station.code),firstCode=timetableCanonicalCode(visits[0].station.code),
+    lastCode=timetableCanonicalCode(visits[visits.length-1].station.code),train=timetableCanonicalCode(journey.pattern.code);
+  // Non-numeric IDs are not guaranteed to be a Renfe/ADIF station or train code.
+  if(!/^\d+$/.test(stationCode) || !/^\d+$/.test(train))return null;
+  const matches=[];
+  for(const row of board[kind].slice(0,500)) {
+    if(!row || timetableCanonicalCode(row.trainCode)!==train || timetableCanonicalCode(row.stationCode)!==stationCode ||
+       !Number.isFinite(row.plannedTime) || Math.abs(row.plannedTime-expected)>60000 ||
+       !['ESTIMATED','REAL'].includes(row.timeType) || !Number.isInteger(row.delayMinutes) || Math.abs(row.delayMinutes)>720)continue;
+    if(!row.originCode || !row.destinationCode || timetableCanonicalCode(row.originCode)!==firstCode || timetableCanonicalCode(row.destinationCode)!==lastCode)continue;
+    if((journey.pattern.feed===0 && row.trafficType==='CERCANIAS') || (journey.pattern.feed===1 && row.trafficType==='AVLDMD'))continue;
+    if(/CANCEL|SUPRIM|ANUL/i.test(String(row.circulationState||'')+' '+String(row.announceState||'')))continue;
+    if(row.timestamp!=null && !Number.isFinite(row.timestamp))continue;
+    if(Number.isFinite(row.timestamp) && (now-row.timestamp>TIMETABLE_BOARD_MAX_AGE_MS || now-row.timestamp< -timetableBoardFutureToleranceMs))continue;
+    const time=row.plannedTime+row.delayMinutes*60000;
+    if(row.timeType==='REAL' && time>now+timetableBoardFutureToleranceMs)continue;
+    const validUntil=Math.min(board.updatedAt,Number.isFinite(row.timestamp)?row.timestamp:board.updatedAt)+TIMETABLE_BOARD_MAX_AGE_MS;
+    matches.push({kind:row.timeType==='REAL'?'real':'estimada',time,delayMinutes:row.delayMinutes,updatedAt:board.updatedAt,validUntil});
+  }
+  // Conflicting matching rows are ambiguous and must not be reported as facts.
+  if(!matches.length || matches.some(m=>m.time!==matches[0].time || m.kind!==matches[0].kind))return null;
+  return {...matches[0],validUntil:Math.min(...matches.map(match=>match.validUntil))};
+}
+
+function createBoardSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now(),official=null}={}) {
+  const cache=new Map();
+  async function get(code,{signal,force=false}={}) {
+    if(typeof code!=='string' || !/^\d{1,8}$/.test(code))throw new Error('Código de estación no válido.');
+    if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
+    if(official?.available()) {
+      let board=null;
+      try {board=await official.board(code,{force});} catch(_) {/* Fall back to RadarDeTrenes. */}
+      if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
+      if(board)return board;
+    }
+    const key=timetableCanonicalCode(code),now=clock();
+    for(const [cachedKey,item] of cache)if(!item.pending && (now-item.at<0 || now-item.at>=30000))cache.delete(cachedKey);
+    const old=cache.get(key);
+    // Never attach a new selection to a request canceled by an older selection.
+    // A manual refresh may skip a finished cache entry, but still joins a request already in flight.
+    const reusable=old && now-old.at>=0 && now-old.at<30000 && !(old.pending && old.signal?.aborted);
+    if(reusable && (!force || old.pending))return old.promise;
+    // Keep long browsing sessions bounded without evicting requests in flight.
+    for(const [cachedKey,item] of cache)if(cache.size>=48 && !item.pending)cache.delete(cachedKey);
+    const entry={at:now,signal,pending:true,promise:null};
+    entry.promise=(async()=>{
+      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+      const cancel=()=>controller.abort();
+      signal?.addEventListener('abort',cancel,{once:true});
+      if(signal?.aborted)controller.abort();
+      try {
+        const response=await fetchImpl(`https://radardetrenes.com/api/v1/stations/${encodeURIComponent(key)}/board-renfe`,
+          {method:'GET',credentials:'omit',signal:controller.signal});
+        if(!response.ok) {
+          const error=new Error(`Tablón HTTP ${response.status}`);error.status=response.status;
+          if(response.status===429) {
+            const raw=response.headers?.get?.('retry-after'),seconds=raw && /^\d+$/.test(raw.trim()) ? Number(raw) : NaN;
+            const delay=Number.isFinite(seconds) ? seconds*1000 : raw ? Date.parse(raw)-clock() : NaN;
+            error.retryAfterMs=Number.isFinite(delay)&&delay>0 ? delay : 120000;
+          }
+          throw error;
+        }
+        const length=Number(response.headers?.get?.('content-length'));
+        if(Number.isFinite(length)&&length>1000000)throw new Error('Tablón demasiado grande.');
+        const text=await response.text();if(text.length>1000000)throw new Error('Tablón demasiado grande.');
+        const board=JSON.parse(text);
+        if(!Number.isFinite(board?.updatedAt)||!Array.isArray(board.arrivals)||!Array.isArray(board.departures))throw new Error('Tablón no válido.');
+        return board;
+      } finally {clearTimeout(timeout);signal?.removeEventListener('abort',cancel);}
+    })();
+    cache.set(key,entry);
+    try {return await entry.promise;}
+    catch(error){if(cache.get(key)===entry)cache.delete(key);throw error;}
+    finally{entry.pending=false;}
+  }
+  return {get};
+}
+
+// --- renfe-rt.js ---
+// Official Renfe GTFS-RT through the Vía Lab Worker, joined in the browser
+// with the static GTFS timetable the site already publishes.
+
+
+
+const RENFE_RT_DAY_MS=86400000;
+const RENFE_RT_FRESH_SECONDS=90;
+const RENFE_RT_ATTRIBUTION='Origen de los datos: Renfe Operadora';
+const RENFE_RT_FEEDS=[['larga_distancia',0,'long_distance','AV / Larga y Media Distancia'],['cercanias',1,'commuter','Cercanías']];
+const renfeRtLookups=new WeakMap();
+let renfeRtIndexPromise=null;
+
+function renfeRtCode(value) {
+  const raw=typeof value==='string' ? value.trim() : '';
+  return /^\d{1,12}$/.test(raw) ? raw.replace(/^0+(?=d)/,'') : '';
+}
+function renfeRtInSpain(lat,lon) {
+  return (lat>=35 && lat<=44.4 && lon>=-9.8 && lon<=4.6) || (lat>=27.4 && lat<=29.8 && lon>=-18.5 && lon<=-13);
+}
+/** Renfe encodes the train number in the trip id. */
+function renfeRtTrip(feed,tripId) {
+  const m=typeof tripId==='string' && (feed===0 ? tripId.match(/^(\d{5})\d/) : tripId.match(/^\d{4}[A-Z](\d{5})(.+)$/));
+  return m ? {code:m[1],line:m[2] || ''} : null;
+}
+function renfeRtSeconds(value) {
+  const m=typeof value==='string' && value.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  return m ? Number(m[1])*3600+Number(m[2])*60+Number(m[3]) : null;
+}
+function renfeRtLookup(index) {
+  let lookup=renfeRtLookups.get(index);
+  if(lookup)return lookup;
+  lookup={trips:new Map(),stops:new Map(),byStop:new Map()};
+  for(const pattern of index.patterns) {
+    const key=`${pattern.feed}|${renfeRtCode(pattern.code)}`;
+    if(!lookup.trips.has(key))lookup.trips.set(key,[]);
+    lookup.trips.get(key).push(pattern);
+    pattern.visits.forEach((visit,i)=>{
+      const code=renfeRtCode(visit.station.code);
+      if(!code)return;
+      lookup.stops.set(code,visit.station.name);
+      if(!lookup.byStop.has(code))lookup.byStop.set(code,[]);
+      lookup.byStop.get(code).push([pattern,i]);
+    });
+  }
+  renfeRtLookups.set(index,lookup);
+  return lookup;
+}
+function renfeRtDay(index,dayIndex) {
+  if(!Number.isInteger(dayIndex) || dayIndex<0 || dayIndex>=index.days)return null;
+  if(!index.serviceStarts.has(dayIndex))index.serviceStarts.set(dayIndex,gtfsServiceStart(new Date(index.first+dayIndex*RENFE_RT_DAY_MS).toISOString().slice(0,10)));
+  const start=index.serviceStarts.get(dayIndex);
+  return Number.isFinite(start) ? {dayIndex,start,bit:1n<<BigInt(dayIndex)} : null;
+}
+function renfeRtDays(index,now) {
+  const today=Math.floor((Date.parse(`${madridCalendarDate(now)}T00:00:00Z`)-index.first)/RENFE_RT_DAY_MS);
+  return [today-2,today-1,today,today+1].map(d=>renfeRtDay(index,d)).filter(Boolean);
+}
+function renfeRtRun(pattern,day) {
+  return {pattern,day,key:`${pattern.id}:${day.dayIndex}`,departure:day.start+pattern.visits[0].departure*1000,
+    arrival:day.start+pattern.visits.at(-1).arrival*1000};
+}
+function renfeRtVisit(pattern,code) {
+  const found=[];
+  pattern.visits.forEach((visit,i)=>{if(renfeRtCode(visit.station.code)===code)found.push(i);});
+  if(found.length===1)return found[0];
+  // Circular lines start and end at the same station.
+  return found.length===2 && found[0]===0 && found[1]===pattern.visits.length-1 ? found : -1;
+}
+function renfeRtStopIndex(run,code,time) {
+  const found=renfeRtVisit(run.pattern,code);
+  if(!Array.isArray(found))return found;
+  if(!Number.isFinite(time))return -1;
+  return Math.abs(time-run.departure)<=Math.abs(time-run.arrival) ? found[0] : found[1];
+}
+/** Renfe publishes several variants of one train; keep the most complete one. */
+function renfeRtPick(runs) {
+  return runs.slice().sort((a,b)=>b.pattern.visits.length-a.pattern.visits.length ||
+    (b.arrival-b.departure)-(a.arrival-a.departure) || a.pattern.id-b.pattern.id)[0] || null;
+}
+function renfeRtDelayAt(run,stop,stopIndex) {
+  if(Number.isFinite(stop[2]))return stop[2];
+  if(!Number.isFinite(stop[1]))return null;
+  const visit=run.pattern.visits[stopIndex];
+  return stop[1]-(run.day.start/1000+visit.arrival);
+}
+function renfeRtResolve(index,feed,row) {
+  const [tripId,date,time,canceled,tripDelay,stops]=row;
+  const trip=renfeRtTrip(feed,tripId),m=typeof date==='string' && date.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if(!trip || !m)return null;
+  const day=renfeRtDay(index,Math.round((Date.UTC(+m[1],m[2]-1,+m[3])-index.first)/RENFE_RT_DAY_MS));
+  if(!day)return null;
+  const start=renfeRtSeconds(time);
+  const list=(Array.isArray(stops) ? stops : []).filter(s=>Array.isArray(s));
+  const timed=list.filter(s=>!s[3] && (Number.isFinite(s[1]) || Number.isFinite(s[2])));
+  let runs=(renfeRtLookup(index).trips.get(`${feed}|${renfeRtCode(trip.code)}`) || [])
+    .filter(p=>(p.mask&day.bit) && (start===null || p.visits[0].departure===start)).map(p=>renfeRtRun(p,day));
+  if(timed.length)runs=runs.filter(run=>renfeRtStopIndex(run,renfeRtCode(timed[0][0]),timed[0][1]*1000)>=0);
+  const run=renfeRtPick(runs);
+  if(!run)return null;
+  const events=[];
+  for(const stop of timed) {
+    const code=renfeRtCode(stop[0]),at=stop[1]*1000,i=renfeRtStopIndex(run,code,at);
+    if(i<0)continue;
+    const delay=renfeRtDelayAt(run,stop,i);
+    if(!Number.isFinite(delay))continue;
+    // Variants that disagree on the planned time make the delay ambiguous.
+    if(runs.some(other=>{const j=renfeRtStopIndex(other,code,at);return j>=0 && renfeRtDelayAt(other,stop,j)!==delay;}))continue;
+    events.push({index:i,delay,explicit:Number.isFinite(stop[2])});
+  }
+  events.sort((a,b)=>a.index-b.index);
+  return {...run,tripId,all:runs,canceled:Boolean(canceled),tripDelay:Number.isFinite(tripDelay) ? tripDelay : null,events,
+    nextStop:timed.length ? renfeRtCode(timed[0][0]) : '',skipped:new Set(list.filter(s=>s[3]).map(s=>renfeRtCode(s[0])))};
+}
+function renfeRtMinutes(seconds) {
+  const minutes=Math.round(seconds/60);
+  return Number.isFinite(minutes) && Math.abs(minutes)<=720 ? minutes+0 : null;
+}
+/** Resolve one trip-updates section. Absolute times are trusted only when most
+ * of the feed yields plausible delays (the AV/LD/MD feed currently does not). */
+function renfeRtUpdates(index,feed,section) {
+  const result={byTrip:new Map(),byRun:new Map(),timestamp:section?.header_timestamp};
+  if(!index || !Array.isArray(section?.rows))return result;
+  const resolved=section.rows.filter(Array.isArray).map(row=>renfeRtResolve(index,feed,row)).filter(Boolean);
+  const derived=resolved.flatMap(r=>r.events.filter(e=>!e.explicit));
+  const plausible=derived.filter(e=>e.delay>=-600 && e.delay<=7200).length;
+  const trusted=plausible*2>derived.length;
+  for(const r of resolved) {
+    r.events=r.events.filter(e=>(e.explicit || trusted) && renfeRtMinutes(e.delay)!==null);
+    r.delay=r.events.length ? renfeRtMinutes(r.events[0].delay) : renfeRtMinutes(r.tripDelay ?? NaN);
+    result.byTrip.set(r.tripId,r);
+    for(const run of r.all) {
+      const same=run.key===r.key;
+      result.byRun.set(run.key,same ? r : {...r,...run,events:r.events.map(e=>({...e,index:renfeRtStopIndex(run,renfeRtCode(r.pattern.visits[e.index].station.code),r.day.start+r.pattern.visits[e.index].arrival*1000)})).filter(e=>e.index>=0)});
+    }
+  }
+  return result;
+}
+function renfeRtUsable(section,now,maxAge=RENFE_RT_FRESH_SECONDS) {
+  return Boolean(section && ['fresh','stale'].includes(section.status) && Array.isArray(section.rows) && recentTimestamp(section.header_timestamp,now,maxAge));
+}
+function renfeRtFindRun(index,feed,code,stop,now) {
+  const days=renfeRtDays(index,now),runs=[];
+  for(const pattern of renfeRtLookup(index).trips.get(`${feed}|${renfeRtCode(code)}`) || [])for(const day of days) {
+    if(!(pattern.mask&day.bit))continue;
+    const run=renfeRtRun(pattern,day);
+    if(run.departure<=now+2*3600000 && run.arrival>=now-6*3600000)runs.push(run);
+  }
+  if(new Set(runs.map(r=>r.day.dayIndex)).size>1)return null;
+  const withStop=runs.filter(r=>renfeRtVisit(r.pattern,stop)!==-1);
+  return renfeRtPick(withStop.length ? withStop : runs);
+}
+function renfeRtNext(feed,run,update,status,stop) {
+  if(feed===1 && update?.nextStop)return update.nextStop;
+  if(!run || !stop)return feed===0 && status!=='STOPPED_AT' ? stop : '';
+  const visits=run.pattern.visits;
+  let i=renfeRtVisit(run.pattern,stop);
+  if(Array.isArray(i))i=i[0];
+  if(i<0)return '';
+  // In the Cercanías feed stopId is the stop just served, whatever the status.
+  if(feed===1 || status==='STOPPED_AT')i++;
+  return visits[i] ? renfeRtCode(visits[i].station.code) : '';
+}
+
+/** Same snapshot shape as servidor.py /api/trenes. */
+function renfeRtSnapshot(payload,index,now) {
+  const feeds={};
+  for(const [key,feed,type,label] of RENFE_RT_FEEDS) {
+    const source=payload?.feeds?.[key],section=source?.positions;
+    const base={label,dataset:source?.dataset || 'https://data.renfe.com/',source_provider:'renfe',access_mode:'worker',
+      fetched_at:section?.fetched_at ?? payload?.generated_at,header_timestamp:section?.header_timestamp,attribution:RENFE_RT_ATTRIBUTION};
+    if(!section || section.status==='error' || !Array.isArray(section.rows)){feeds[key]={...base,status:'error',count:null,vehicles:[]};continue;}
+    if(!renfeRtUsable(section,now)){feeds[key]={...base,status:'stale',count:null,vehicles:[]};continue;}
+    const updates=renfeRtUsable(source.updates,now,TIMETABLE_BOARD_MAX_AGE_MS/1000) ? renfeRtUpdates(index,feed,source.updates) : null;
+    const lookup=index ? renfeRtLookup(index) : null,vehicles=[];
+    let stale=0,waiting=0;
+    for(const row of section.rows) {
+      if(!Array.isArray(row))continue;
+      const [id,tripIds,latitude,longitude,observed,status,stopId,rawLabel]=row;
+      if(!id || !Number.isFinite(latitude) || !Number.isFinite(longitude) || !renfeRtInSpain(latitude,longitude))continue;
+      const observedAt=Number.isFinite(observed) ? observed : section.header_timestamp;
+      if(!recentTimestamp(observedAt,now,RENFE_RT_FRESH_SECONDS)){stale++;continue;}
+      const ids=Array.isArray(tripIds) ? tripIds : [],trip=renfeRtTrip(feed,ids[0]);
+      const code=trip?.code || String(id),stop=renfeRtCode(stopId);
+      const matches=updates ? ids.map(t=>updates.byTrip.get(t)).filter(Boolean) : [];
+      const update=matches.find(u=>u.delay!==null) || matches[0] || null;
+      const run=update || (index ? renfeRtFindRun(index,feed,code,stop,now*1000) : null);
+      const visits=run?.pattern.visits;
+      // Cercanías also reports trains parked at origin long before departure.
+      if(feed===1 && run && run.departure>now*1000+15*60000 && renfeRtCode(visits[0].station.code)===stop){waiting++;continue;}
+      const next=renfeRtNext(feed,run,update,status,stop);
+      vehicles.push({id:`renfe:${type}:${id}`,label:code,trip_id:update?.tripId || ids[0] || '',trip_ids:ids,latitude,longitude,
+        observed_at:observedAt,time_basis:'feed',fix_source:'feed',renfe_status:status || '',
+        // Consecutive official fixes of a moving train may be interpolated visually.
+        interpolable:status!=='STOPPED_AT',
+        speed_mps:null,speed_kmh:null,bearing:null,snap_state:null,snapped_latitude:null,snapped_longitude:null,track_path:null,track_tail_m:null,
+        service_name:feed===1 ? 'Cercanías' : run?.pattern.route || null,product_category:'',
+        origin:visits ? visits[0].station.name : '',destination:visits ? visits.at(-1).station.name : '',
+        origin_code:visits ? visits[0].station.code : '',destination_code:visits ? visits.at(-1).station.code : '',
+        journey_key:run?.key || '',line:feed===1 ? run?.pattern.route || trip?.line || String(rawLabel || '').split('-')[0] : '',
+        next_station:lookup?.stops.get(next) || '',delay_minutes:update?.delay ?? null,
+        source_provider:'renfe',service_identification:'gtfs',type});
+    }
+    const ambiguous=Number(section.ambiguous) || 0;
+    feeds[key]={...base,status:stale || ambiguous || section.stale ? 'partial' : 'fresh',stale:Boolean(section.stale),
+      clock_correction:section.clock_correction || 0,count:vehicles.length,vehicles,excluded_stale:stale,
+      excluded_ambiguous:ambiguous,excluded_waiting:waiting,feed_time_fallback:vehicles.length};
+  }
+  const classified=feeds.larga_distancia.vehicles.filter(v=>v.service_name).length;
+  return {scope:'espana',generated_at:now,fresh_seconds:RENFE_RT_FRESH_SECONDS,cache_seconds:LIVE_POLL_MS/1000,source_provider:'renfe',
+    service_catalog:{status:index ? 'available' : 'unavailable',matched:classified,fetched_at:payload?.generated_at,
+      dataset:'https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia'},
+    feeds,coverage:'Posiciones GTFS-RT oficiales de Renfe; no es el total de trenes.'};
+}
+
+/** Station board in the shape matchBoardEvent and lineBoardPasses expect. */
+function renfeRtBoard(index,code,updatesByFeed,now) {
+  const station=renfeRtCode(code),board={updatedAt:Math.min(...updatesByFeed.filter(Boolean).map(u=>u.timestamp))*1000,arrivals:[],departures:[],source:'renfe'};
+  const days=renfeRtDays(index,now);
+  for(const [pattern,i] of renfeRtLookup(index).byStop.get(station) || []) {
+    const updates=updatesByFeed[pattern.feed],visits=pattern.visits,visit=visits[i];
+    for(const day of days) {
+      if(!(pattern.mask&day.bit))continue;
+      const planned=day.start+visit.arrival*1000;
+      if(planned<now-13*3600000 || planned>now+16*3600000)continue;
+      const run=updates?.byRun.get(`${pattern.id}:${day.dayIndex}`);
+      if(!run && (planned<now-3600000 || planned>now+4*3600000))continue;
+      let delay=null;
+      if(run) {
+        // GTFS-RT propagates a delay to the following stops.
+        const event=run.events.filter(e=>e.index<=i).at(-1);
+        delay=event ? renfeRtMinutes(event.delay) : !run.events.length ? renfeRtMinutes(run.tripDelay ?? NaN) : null;
+      }
+      const time=planned+(delay || 0)*60000;
+      if(delay===null && (time<now-3600000 || time>now+4*3600000))continue;
+      const canceled=run && (run.canceled || run.skipped.has(station));
+      const row={trainCode:pattern.code,stationCode:visit.station.code,originCode:visits[0].station.code,destinationCode:visits.at(-1).station.code,
+        originName:visits[0].station.name,destinationName:visits.at(-1).station.name,trafficType:pattern.feed ? 'CERCANIAS' : 'AVLDMD',
+        product:pattern.feed ? 'Cercanías' : pattern.route,line:pattern.feed ? pattern.route : '',
+        delayMinutes:delay ?? 0,timeType:delay===null ? 'SCHEDULED' : 'ESTIMATED',circulationState:canceled ? 'CANCELED' : '',
+        timestamp:updates ? updates.timestamp*1000 : board.updatedAt};
+      if(i>0)board.arrivals.push({...row,plannedTime:planned});
+      if(i<visits.length-1)board.departures.push({...row,plannedTime:day.start+visit.departure*1000});
+    }
+  }
+  // Consumers read at most 500 rows: keep estimates first.
+  for(const kind of ['arrivals','departures'])board[kind].sort((a,b)=>(a.timeType==='SCHEDULED')-(b.timeType==='SCHEDULED') || Math.abs(a.plannedTime-now)-Math.abs(b.plannedTime-now));
+  return board;
+}
+
+/** One shared timetable download for the map and Itinerarios. */
+function loadRenfeRtIndex() {
+  if(!renfeRtIndexPromise) {
+    renfeRtIndexPromise=(async()=>{
+      let data=globalThis.RAIL_TIMETABLE_SAMPLE;
+      if(!data) {
+        const response=await fetch(TIMETABLE_URL,{signal:AbortSignal.timeout(45000)});
+        if(!response.ok)throw new Error(`HTTP ${response.status}`);
+        data=await response.json();
+      }
+      return indexTimetable(data);
+    })();
+    renfeRtIndexPromise.catch(()=>{renfeRtIndexPromise=null;});
+  }
+  return renfeRtIndexPromise;
+}
+
+function renfeRtUrl() {
+  return shouldUseLiveProxy() ? liveApiUrl('api/renfe-rt') : '';
+}
+
+/** Shared 30 s cache of the Worker snapshot; failures are cached too. */
+function createRenfeRtSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now()/1000,
+  url=renfeRtUrl,loadIndex=loadRenfeRtIndex,indexWaitMs=6000}={}) {
+  let cached=null,resolved=null;
+  function available() {return Boolean(url());}
+  function snapshot(force=false) {
+    const now=clock(),age=cached ? now-cached.at : Infinity;
+    if(cached && (cached.pending || (!force && age>=0 && age<LIVE_POLL_MS/1000)))return cached.promise;
+    const entry={at:now,pending:true};
+    entry.promise=(async()=>{
+      const response=await fetchImpl(url(),{method:'GET',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw new Error(`Worker HTTP ${response.status}`);
+      const payload=await response.json();
+      if(!payload?.feeds?.cercanias || !payload.feeds.larga_distancia)throw new Error('Respuesta del Worker no válida.');
+      return payload;
+    })().finally(()=>{entry.pending=false;});
+    cached=entry;
+    return entry.promise;
+  }
+  async function fleet({force=false}={}) {
+    // A slow timetable must not hold back positions for long.
+    let timer;
+    const index=Promise.race([loadIndex().catch(()=>null),new Promise(done=>{timer=setTimeout(()=>done(null),indexWaitMs);})]);
+    try {
+      const [payload,timetable]=await Promise.all([snapshot(force),index]);
+      return renfeRtSnapshot(payload,timetable,clock());
+    } finally {clearTimeout(timer);}
+  }
+  async function board(code,{force=false}={}) {
+    const [payload,index]=await Promise.all([snapshot(force),loadIndex()]);
+    const now=clock();
+    if(resolved?.payload!==payload)resolved={payload,updates:RENFE_RT_FEEDS.map(([key,feed])=>[feed,renfeRtUsable(payload.feeds[key].updates,now,TIMETABLE_BOARD_MAX_AGE_MS/1000) ? renfeRtUpdates(index,feed,payload.feeds[key].updates) : null])};
+    const byFeed=[];
+    for(const [feed,updates] of resolved.updates)if(updates && recentTimestamp(updates.timestamp,now,TIMETABLE_BOARD_MAX_AGE_MS/1000))byFeed[feed]=updates;
+    if(!byFeed.length)throw new Error('Retrasos de Renfe no disponibles.');
+    return renfeRtBoard(index,code,byFeed,now*1000);
+  }
+  return {available,fleet,board};
+}
+const sharedRenfeRt=createRenfeRtSource();
+
 // --- live-source.js ---
-// A static host such as GitHub Pages cannot run servidor.py. Prefer our
-// same-origin API when present, otherwise consume the attributed public
-// RadarDeTrenes API directly in the browser (never a generic CORS proxy).
+// Prefer our same-origin API when present. Static hosts read official Renfe
+// GTFS-RT through the Vía Lab Worker. The attributed RadarDeTrenes API is only
+// a fallback for feeds that are unavailable (never a generic CORS proxy).
+
 
 
 
@@ -3719,7 +4278,7 @@ function radarBrowserSnapshot(parsed,scope,now,fetchedAt=now) {
 
 /** One shared upstream fetch per browser per 30 s, including failed attempts. */
 function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now()/1000,
-  monotonic=()=>performance.now(),protocol=()=>globalThis.location?.protocol||'https:'}={}) {
+  monotonic=()=>performance.now(),protocol=()=>globalThis.location?.protocol||'https:',official=sharedRenfeRt}={}) {
   let cached=null,lastAttempt=null,pending=null,lastError=null,retryUntil=null;
   async function directSnapshot(scope,{force=false}={}) {
     const current=monotonic(),elapsed=lastAttempt===null ? Infinity : current-lastAttempt;
@@ -3774,7 +4333,24 @@ function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=
         return payload;
       } catch(error) {if(signal?.aborted)throw error;}
     }
-    const payload=await directSnapshot(scope,{force});
+    let payload=null;
+    if(official?.available()) {
+      try {payload=await official.fleet({force});} catch(_) {payload=null;}
+      if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
+      const usable=feed=>['fresh','partial'].includes(feed?.status);
+      const missing=payload ? Object.keys(payload.feeds).filter(key=>!usable(payload.feeds[key])) : [];
+      if(missing.length) {
+        try {
+          const alternate=await directSnapshot(scope,{force});
+          for(const key of missing) {
+            if(!usable(alternate.feeds[key]))continue;
+            payload.feeds[key]={...alternate.feeds[key],access_mode:'fallback',direct_status:payload.feeds[key].status};
+            if(key==='larga_distancia')payload.service_catalog=alternate.service_catalog;
+          }
+        } catch(_) {/* Keep the official status for that feed. */}
+      }
+    }
+    payload ||= await directSnapshot(scope,{force});
     if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
     return payload;
   }
@@ -3782,7 +4358,7 @@ function createLiveSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=
 }
 const sharedLiveSource=createLiveSource();
 function fetchLivePositions(scope,options) {return sharedLiveSource.get(scope,options);}
-/** Consistent attributed fleet for itinerary matching, even with a local API. */
+/** Enriched fleet for itinerary matching: official Renfe first, Radar as fallback. */
 function fetchRadarPositions(scope,options={}) {return sharedLiveSource.get(scope,{...options,forceRadar:true});}
 
 // --- live-motion.js ---
@@ -3848,7 +4424,7 @@ function motionDistanceMeters(a,b) {
 }
 /** Returns a segment only when both fixes and a plausible interval are known. */
 function makeMotionSegment(previous,next,start,monotonicNow,osmFeatures) {
-  if (!previous || !next || !isGpsObservation(previous) || !isGpsObservation(next) || !sameTrip(previous,next)) return null;
+  if (!previous || !next || !canInterpolateObservation(previous) || !canInterpolateObservation(next) || !sameTrip(previous,next)) return null;
   const seconds=next.observed_at-previous.observed_at;
   if (!Number.isFinite(seconds) || seconds<=0 || seconds>MOTION_MAX_GAP_SECONDS || samePosition(previous,next)) return null;
   if (!Number.isFinite(start?.latitude) || !Number.isFinite(start?.longitude) || !Number.isFinite(monotonicNow)) return null;
@@ -5063,7 +5639,8 @@ function nationalFeedStatus(feed) {
   if (feed.excluded_reported_stale) notes.push(t('feed.excludedReported',{n:feed.excluded_reported_stale}));
   if (feed.feed_time_fallback) notes.push(t('feed.noGps',{n:feed.feed_time_fallback}));
   if (feed.excluded_invalid) notes.push(t('feed.excludedInvalid',{n:feed.excluded_invalid}));
-  const prefix=feed.source_provider==='radar' ? t('feed.radarPrefix') : t('feed.prefix');
+  if (feed.stale) notes.push(t('feed.cached'));
+  const prefix=feed.source_provider==='radar' ? t('feed.radarPrefix') : feed.source_provider==='renfe' ? t('feed.renfePrefix') : t('feed.prefix');
   if (feed.source_provider==='radar') {
     if(feed.access_mode==='browser')notes.push(t('feed.browser'));
     else if(feed.direct_status)notes.push(feed.direct_status==='partial' ? t('feed.directPartial') : t('feed.directStale'));
@@ -5135,6 +5712,7 @@ function nationalTrackPopup(feature) {
   return infrastructureTrackPopup({id:feature[0],tags,name:feature[2],groupLabel:groups[feature[1]] || t('track.osm')});
 }
 function nationalFixSourceLabel(vehicle) {
+  if (vehicle.source_provider==='renfe') return t('popup.fixRenfe');
   if (vehicle.fix_source==='gps') return t('popup.fixGps');
   if (vehicle.fix_source==='feed') return t('popup.fixFeed');
   if (vehicle.fix_source==='synthetic') return t('popup.fixSynthetic');
@@ -5612,222 +6190,6 @@ async function initializeNationalMap(setupBasemap) {
     },
     map,
   };
-}
-
-// --- timetable.js ---
-// Static, attributed GTFS schedules. These are plans, not a history of GPS
-// observations and not evidence that a train actually ran.
-const TIMETABLE_URL = './data/itinerarios-renfe.json';
-const TIMETABLE_ZONE = 'Europe/Madrid';
-const TIMETABLE_WINDOW_MS = 24 * 60 * 60 * 1000;
-const TIMETABLE_BOARD_REFRESH_MS = 45 * 1000;
-const TIMETABLE_BOARD_MAX_AGE_MS = 120 * 1000;
-const timetableBoardFutureToleranceMs = 30 * 1000;
-const timetableDayMs = 86400000;
-const timetableMadridParts = new Intl.DateTimeFormat('en-CA', {
-  timeZone:TIMETABLE_ZONE, year:'numeric', month:'2-digit', day:'2-digit',
-});
-const timetableMadridOffset = new Intl.DateTimeFormat('en-US', {
-  timeZone:TIMETABLE_ZONE, timeZoneName:'shortOffset', hour:'numeric', hourCycle:'h23',
-});
-
-function timetableDisplay() {
-  return new Intl.DateTimeFormat(localeTag(), {
-    timeZone:TIMETABLE_ZONE, day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
-  });
-}
-
-function timetableParseDate(value) {
-  if(typeof value!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
-  const [year,month,day]=value.split('-').map(Number);
-  const utc=Date.UTC(year,month-1,day);
-  const d=new Date(utc);
-  if(year<1970 || year>9998 || d.getUTCFullYear()!==year || d.getUTCMonth()!==month-1 || d.getUTCDate()!==day)return null;
-  return utc;
-}
-function timetableCivilFromUtc(utc) {
-  const date=new Date(utc);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}-${String(date.getUTCDate()).padStart(2,'0')}`;
-}
-function madridCalendarDate(timestamp) {
-  if(!Number.isFinite(timestamp))return null;
-  const values=Object.fromEntries(timetableMadridParts.formatToParts(new Date(timestamp)).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
-  return values.year&&values.month&&values.day ? `${values.year}-${values.month}-${values.day}` : null;
-}
-function formatTimetableTime(timestamp) {
-  if(!Number.isFinite(timestamp))return '—';
-  return timetableDisplay().format(new Date(timestamp)).replace(',', ' ·');
-}
-/** GTFS service time is measured from local noon minus twelve elapsed hours.
- * This matters on daylight-saving changeovers and for times beyond 24:00. */
-function gtfsServiceStart(date) {
-  const civil=timetableParseDate(date);
-  if(civil===null)return null;
-  const noonAsUtc=civil+12*3600000;
-  const label=timetableMadridOffset.formatToParts(new Date(noonAsUtc)).find(p=>p.type==='timeZoneName')?.value;
-  const match=typeof label==='string' && label.match(/^GMT(?:(\+|-)(\d{1,2})(?::(\d{2}))?)?$/);
-  if(!match)return null;
-  const minutes=match[1] ? (match[1]==='+' ? 1 : -1)*(Number(match[2])*60+Number(match[3]||0)) : 0;
-  if(Math.abs(minutes)>14*60)return null;
-  return noonAsUtc-minutes*60000-12*3600000;
-}
-function timetableSearchText(value) {
-  return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-ES').trim();
-}
-
-/** Validate data at the trust boundary; reject bad rows instead of guessing. */
-function indexTimetable(data) {
-  const first=timetableParseDate(data?.start_date);
-  if(data?.schema!==1 || data.timezone!==TIMETABLE_ZONE || first===null || !Number.isInteger(data.days) || data.days<1 || data.days>93 ||
-     !Array.isArray(data.stops) || data.stops.length>100000 || !Array.isArray(data.trips) || data.trips.length>250000 ||
-     !Array.isArray(data.sources) || data.sources.length!==2 || data.sources[0]?.id!=='av' || data.sources[1]?.id!=='cer')
-    throw new Error('La instantánea de horarios no tiene el formato esperado.');
-  const stations=data.stops.map(row=>Array.isArray(row) && row.length>=4 && typeof row[0]==='string' && row[0].length<=100 &&
-    typeof row[1]==='string' && row[1].length>0 && row[1].length<=200 && Number.isFinite(row[2]) && row[2]>=-90 && row[2]<=90 &&
-    Number.isFinite(row[3]) && row[3]>=-180 && row[3]<=180 ? {code:row[0],name:row[1],latitude:row[2],longitude:row[3]} : null);
-  const validMask=(1n<<BigInt(data.days))-1n;
-  let discarded=0;
-  const patterns=[];
-  for(const row of data.trips) {
-    if(!Array.isArray(row) || row.length!==5 || ![0,1].includes(row[0]) || typeof row[1]!=='string' || !row[1] || row[1].length>80 ||
-       typeof row[2]!=='string' || row[2].length>100 || typeof row[3]!=='string' || !/^[0-9a-f]{1,24}$/i.test(row[3]) ||
-       !Array.isArray(row[4]) || row[4].length<6 || row[4].length>900 || row[4].length%3) {discarded++;continue;}
-    let mask;try{mask=BigInt('0x'+row[3]);}catch(_){discarded++;continue;}
-    if(mask===0n || (mask&~validMask)!==0n){discarded++;continue;}
-    const visits=[];let last=-1,okay=true;
-    for(let i=0;i<row[4].length;i+=3) {
-      const [stationIndex,arrival,departure]=row[4].slice(i,i+3);
-      if(!Number.isInteger(stationIndex) || !stations[stationIndex] || !Number.isInteger(arrival) || !Number.isInteger(departure) ||
-         arrival<last || departure<arrival || departure>72*3600-1){okay=false;break;}
-      visits.push({station:stations[stationIndex],arrival,departure});last=departure;
-    }
-    if(!okay){discarded++;continue;}
-    const search=timetableSearchText([row[1],row[2],...visits.map(v=>v.station.name)].join(' '));
-    patterns.push({id:patterns.length,feed:row[0],code:row[1],route:row[2],mask,visits,search});
-  }
-  return {first,days:data.days,patterns,discarded,metadata:data,serviceStarts:new Map()};
-}
-
-/** Scheduled services covering the selected instant, never an inferred GPS position. */
-function findTimetableJourneys(index, instant, {query='',av=true,commuter=true}={}) {
-  if(!index || !Number.isFinite(instant))return [];
-  const selectedDate=madridCalendarDate(instant),civil=timetableParseDate(selectedDate);
-  if(civil===null)return [];
-  const day=Math.floor((civil-index.first)/timetableDayMs), candidates=[];
-  // A GTFS time can be 71:59:59; include the next service date for the
-  // exceptional spring DST start where GTFS noon-minus-12h is before midnight.
-  for(let dayIndex=Math.max(0,day-3);dayIndex<=Math.min(index.days-1,day+1);dayIndex++) {
-    if(!index.serviceStarts.has(dayIndex))index.serviceStarts.set(dayIndex,gtfsServiceStart(timetableCivilFromUtc(index.first+dayIndex*timetableDayMs)));
-    const start=index.serviceStarts.get(dayIndex);
-    if(start!==null)candidates.push({dayIndex,start,bit:1n<<BigInt(dayIndex)});
-  }
-  const needle=timetableSearchText(query),found=[];
-  for(const pattern of index.patterns) {
-    if((pattern.feed===0&&!av)||(pattern.feed===1&&!commuter)||(needle&&!pattern.search.includes(needle)))continue;
-    for(const candidate of candidates) {
-      if(!(pattern.mask&candidate.bit))continue;
-      const first=pattern.visits[0],last=pattern.visits[pattern.visits.length-1];
-      const departure=candidate.start+first.departure*1000,arrival=candidate.start+last.arrival*1000;
-      if(departure<=instant && instant<=arrival)found.push({pattern,dayIndex:candidate.dayIndex,serviceStart:candidate.start,
-        serviceDate:timetableCivilFromUtc(index.first+candidate.dayIndex*timetableDayMs),departure,arrival,
-        key:`${pattern.id}:${candidate.dayIndex}`});
-    }
-  }
-  return found.sort((a,b)=>a.departure-b.departure || a.pattern.code.localeCompare(b.pattern.code,'es',{numeric:true}));
-}
-
-function timetableCanonicalCode(value) {
-  if(typeof value!=='string')return '';
-  const raw=value.trim();
-  return /^\d+$/.test(raw) ? raw.replace(/^0+(?=\d)/,'') : raw;
-}
-/** A recent fetch alone is not enough: check the source's own timestamp. */
-function isTimetableBoardFresh(board,now=Date.now()) {
-  return Number.isFinite(now) && Number.isFinite(board?.updatedAt) &&
-    now-board.updatedAt<=TIMETABLE_BOARD_MAX_AGE_MS && now-board.updatedAt>=-timetableBoardFutureToleranceMs;
-}
-function isTimetableBoardValueFresh(value,now=Date.now()) {
-  return Number.isFinite(now) && Number.isFinite(value?.updatedAt) && Number.isFinite(value?.validUntil) &&
-    now>=value.updatedAt-timetableBoardFutureToleranceMs && now<=value.validUntil;
-}
-/** Match a board row only with the same train, station, route endpoints and
- * planned event time. `plannedTime` is scheduled; the displayed estimate/real
- * time is explicitly calculated as plannedTime + the published delay. */
-function matchBoardEvent(board, journey, stopIndex, kind, now=Date.now()) {
-  if(!journey || !['arrivals','departures'].includes(kind) || !isTimetableBoardFresh(board,now) || !Array.isArray(board[kind]))return null;
-  const visits=journey.pattern.visits, stop=visits[stopIndex];
-  if(!stop)return null;
-  const expected=journey.serviceStart+(kind==='arrivals'?stop.arrival:stop.departure)*1000;
-  const stationCode=timetableCanonicalCode(stop.station.code),firstCode=timetableCanonicalCode(visits[0].station.code),
-    lastCode=timetableCanonicalCode(visits[visits.length-1].station.code),train=timetableCanonicalCode(journey.pattern.code);
-  // Non-numeric IDs are not guaranteed to be a Renfe/ADIF station or train code.
-  if(!/^\d+$/.test(stationCode) || !/^\d+$/.test(train))return null;
-  const matches=[];
-  for(const row of board[kind].slice(0,500)) {
-    if(!row || timetableCanonicalCode(row.trainCode)!==train || timetableCanonicalCode(row.stationCode)!==stationCode ||
-       !Number.isFinite(row.plannedTime) || Math.abs(row.plannedTime-expected)>60000 ||
-       !['ESTIMATED','REAL'].includes(row.timeType) || !Number.isInteger(row.delayMinutes) || Math.abs(row.delayMinutes)>720)continue;
-    if(!row.originCode || !row.destinationCode || timetableCanonicalCode(row.originCode)!==firstCode || timetableCanonicalCode(row.destinationCode)!==lastCode)continue;
-    if((journey.pattern.feed===0 && row.trafficType==='CERCANIAS') || (journey.pattern.feed===1 && row.trafficType==='AVLDMD'))continue;
-    if(/CANCEL|SUPRIM|ANUL/i.test(String(row.circulationState||'')+' '+String(row.announceState||'')))continue;
-    if(row.timestamp!=null && !Number.isFinite(row.timestamp))continue;
-    if(Number.isFinite(row.timestamp) && (now-row.timestamp>TIMETABLE_BOARD_MAX_AGE_MS || now-row.timestamp< -timetableBoardFutureToleranceMs))continue;
-    const time=row.plannedTime+row.delayMinutes*60000;
-    if(row.timeType==='REAL' && time>now+timetableBoardFutureToleranceMs)continue;
-    const validUntil=Math.min(board.updatedAt,Number.isFinite(row.timestamp)?row.timestamp:board.updatedAt)+TIMETABLE_BOARD_MAX_AGE_MS;
-    matches.push({kind:row.timeType==='REAL'?'real':'estimada',time,delayMinutes:row.delayMinutes,updatedAt:board.updatedAt,validUntil});
-  }
-  // Conflicting matching rows are ambiguous and must not be reported as facts.
-  if(!matches.length || matches.some(m=>m.time!==matches[0].time || m.kind!==matches[0].kind))return null;
-  return {...matches[0],validUntil:Math.min(...matches.map(match=>match.validUntil))};
-}
-
-function createBoardSource({fetchImpl=(...args)=>globalThis.fetch(...args),clock=()=>Date.now()}={}) {
-  const cache=new Map();
-  async function get(code,{signal,force=false}={}) {
-    if(typeof code!=='string' || !/^\d{1,8}$/.test(code))throw new Error('Código de estación no válido.');
-    if(signal?.aborted)throw new DOMException('Consulta cancelada.','AbortError');
-    const key=timetableCanonicalCode(code),now=clock();
-    for(const [cachedKey,item] of cache)if(!item.pending && (now-item.at<0 || now-item.at>=30000))cache.delete(cachedKey);
-    const old=cache.get(key);
-    // Never attach a new selection to a request canceled by an older selection.
-    // A manual refresh may skip a finished cache entry, but still joins a request already in flight.
-    const reusable=old && now-old.at>=0 && now-old.at<30000 && !(old.pending && old.signal?.aborted);
-    if(reusable && (!force || old.pending))return old.promise;
-    // Keep long browsing sessions bounded without evicting requests in flight.
-    for(const [cachedKey,item] of cache)if(cache.size>=48 && !item.pending)cache.delete(cachedKey);
-    const entry={at:now,signal,pending:true,promise:null};
-    entry.promise=(async()=>{
-      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
-      const cancel=()=>controller.abort();
-      signal?.addEventListener('abort',cancel,{once:true});
-      if(signal?.aborted)controller.abort();
-      try {
-        const response=await fetchImpl(`https://radardetrenes.com/api/v1/stations/${encodeURIComponent(key)}/board-renfe`,
-          {method:'GET',credentials:'omit',signal:controller.signal});
-        if(!response.ok) {
-          const error=new Error(`Tablón HTTP ${response.status}`);error.status=response.status;
-          if(response.status===429) {
-            const raw=response.headers?.get?.('retry-after'),seconds=raw && /^\d+$/.test(raw.trim()) ? Number(raw) : NaN;
-            const delay=Number.isFinite(seconds) ? seconds*1000 : raw ? Date.parse(raw)-clock() : NaN;
-            error.retryAfterMs=Number.isFinite(delay)&&delay>0 ? delay : 120000;
-          }
-          throw error;
-        }
-        const length=Number(response.headers?.get?.('content-length'));
-        if(Number.isFinite(length)&&length>1000000)throw new Error('Tablón demasiado grande.');
-        const text=await response.text();if(text.length>1000000)throw new Error('Tablón demasiado grande.');
-        const board=JSON.parse(text);
-        if(!Number.isFinite(board?.updatedAt)||!Array.isArray(board.arrivals)||!Array.isArray(board.departures))throw new Error('Tablón no válido.');
-        return board;
-      } finally {clearTimeout(timeout);signal?.removeEventListener('abort',cancel);}
-    })();
-    cache.set(key,entry);
-    try {return await entry.promise;}
-    catch(error){if(cache.get(key)===entry)cache.delete(key);throw error;}
-    finally{entry.pending=false;}
-  }
-  return {get};
 }
 
 // --- timetable-follow.js ---
@@ -6868,7 +7230,7 @@ function focusObservedGps(vehicle) {
  * past the latest observation. When both fixes sit near the drawn track, the
  * estimate follows that track instead of cutting the chord. */
 function makeFocusGpsMotion({ previous, next, path, fromPoint, monotonicNow } = {}) {
-  if (!previous || !next || !isGpsObservation(previous) || !isGpsObservation(next) || !sameFocusTrip(previous, next)) return null;
+  if (!previous || !next || !canInterpolateObservation(previous) || !canInterpolateObservation(next) || !sameFocusTrip(previous, next)) return null;
   const seconds = next.observed_at - previous.observed_at;
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > FOCUS_MOTION_MAX_GAP_SECONDS || !Number.isFinite(monotonicNow)) return null;
   const prevGps = focusGpsPair(previous), nextGps = focusGpsPair(next);
@@ -6988,7 +7350,7 @@ function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
       snapMeters: snapped.distance,
       sourceLabel: onTrack
         ? t(isGpsObservation(vehicle) ? 'focus.gpsSnapped' : 'focus.feedSnapped', { path: focusPathSourceLabel(path) })
-        : t(isGpsObservation(vehicle) ? 'focus.gpsOff' : 'focus.feedOff'),
+        : t(isGpsObservation(vehicle) ? 'focus.gpsOff' : vehicle.source_provider === 'renfe' ? 'focus.feedOffRenfe' : 'focus.feedOff'),
     };
   }
   if (gps) {
@@ -6998,7 +7360,7 @@ function locateFocusTrain({ path, stops, progress, vehicle } = {}) {
       basis: isGpsObservation(vehicle) ? 'gps' : (vehicle?.fix_source === 'feed' || vehicle?.time_basis === 'feed' ? 'feed' : 'gps'),
       snapped: false,
       snapMeters: Infinity,
-      sourceLabel: t(isGpsObservation(vehicle) ? 'focus.gps' : 'focus.feed'),
+      sourceLabel: t(isGpsObservation(vehicle) ? 'focus.gps' : vehicle.source_provider === 'renfe' ? 'focus.feedRenfe' : 'focus.feed'),
     };
   }
   if (!path?.points?.length || !progress || progress.status === 'unknown') {
@@ -7149,7 +7511,9 @@ function matchLiveJourneys(index,vehicles,now=Date.now()) {
       matches.push({pattern,dayIndex:day.dayIndex,serviceStart:day.serviceStart,serviceDate:day.serviceDate,
         departure,arrival,key:`${pattern.id}:${day.dayIndex}`});
     }
-    if(matches.length===1)result.set(vehicle.id,matches[0]);
+    // Official Renfe fixes carry the run resolved from the trip update.
+    const chosen=vehicle.journey_key ? matches.filter(match=>match.key===vehicle.journey_key) : matches;
+    if(chosen.length===1)result.set(vehicle.id,chosen[0]);
   }
   return result;
 }
@@ -7167,6 +7531,7 @@ function liveIdForJourney(matches,journeyKey) {
 }
 
 // --- timetable-ui.js ---
+
 
 
 
@@ -7227,7 +7592,7 @@ async function initializeTimetableView(setupBasemap) {
   const stopRenderer=L.svg({pane:'timetable-stops',padding:.5,updateWhenZooming:false});
   map.createPane('timetable-line-trains'); map.getPane('timetable-line-trains').style.zIndex='450';
   const lineTrainRenderer=L.svg({pane:'timetable-line-trains',padding:.5,updateWhenZooming:false});
-  const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),focusLayer=L.layerGroup().addTo(map),boardSource=createBoardSource();
+  const drawing=L.layerGroup().addTo(map),trackLayer=L.layerGroup().addTo(map),currentLayer=L.layerGroup().addTo(map),focusLayer=L.layerGroup().addTo(map),boardSource=createBoardSource({official:sharedRenfeRt});
   let spainNetwork=window.RAIL_SPAIN_SAMPLE||null;
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',datasetMeta:null,
@@ -8110,10 +8475,11 @@ async function initializeTimetableView(setupBasemap) {
     if(live.status==='loading'){status.textContent=t('current.loadingFleet');return;}
     if(live.status==='rate'){status.textContent=t('current.rate');return;}
     if(live.status!=='ready'){status.textContent=t('current.unavailable');return;}
-    const observed=summary?.cercanias?.feed_time_fallback ?? live.vehicles.filter(v=>v.time_basis==='feed').length;
+    const official=[summary?.cercanias,summary?.larga].filter(f=>['fresh','partial'].includes(f?.status)).every(f=>f.source_provider==='renfe');
+    const observed=official ? live.vehicles.filter(v=>v.time_basis==='feed').length : summary?.cercanias?.feed_time_fallback ?? live.vehicles.filter(v=>v.time_basis==='feed').length;
     const times=[summary?.cercanias?.header_timestamp,summary?.larga?.header_timestamp].filter(Number.isFinite);
     const last=times.length ? timetableLiveClock().format(new Date(Math.min(...times)*1000)) : '—';
-    status.textContent=t('current.status',{time:last,n:observed,limit:live.filtered.length>800?t('current.mapLimit'):''});
+    status.textContent=t(official?'current.statusRenfe':'current.status',{time:last,n:observed,limit:live.filtered.length>800?t('current.mapLimit'):''});
   }
   function updateCurrentFromPayload() {
     const live=state.current,summary=live.payload ? summarizeLive(live.payload,Date.now()/1000) : null;
@@ -8614,8 +8980,10 @@ async function initializeTimetableView(setupBasemap) {
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
     try {
       let payload=window.RAIL_TIMETABLE_SAMPLE;
-      if(!payload){const response=await fetch(TIMETABLE_URL,{signal:controller.signal});if(!response.ok)throw new Error(`HTTP ${response.status}`);payload=await response.json();}
-      state.index=indexTimetable(payload);state.timetableStatus='ready';
+      if(sharedRenfeRt.available()){state.index=await loadRenfeRtIndex();payload=state.index.metadata;}
+      else{if(!payload){const response=await fetch(TIMETABLE_URL,{signal:controller.signal});if(!response.ok)throw new Error(`HTTP ${response.status}`);payload=await response.json();}
+      state.index=indexTimetable(payload);}
+      state.timetableStatus='ready';
       const [av,cer]=payload.sources;
       const captured=Date.parse(payload.generated_at);
       const date=Number.isFinite(captured)?formatTimetableTime(captured):t('dataset.unknownDate');

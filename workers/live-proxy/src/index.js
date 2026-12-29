@@ -7,12 +7,14 @@ import {
 import {
   CACHE_SECONDS as LTV_CACHE_SECONDS, collectLimitations, presentLimitations,
 } from './limitations.js';
+import { createRtCache } from './renfe-rt.js';
 import bundledCatalog from './bundled-catalog.js';
 
-const USER_AGENT = 'ViaLab-Espana/0.16.2 (educational live proxy)';
+const USER_AGENT = 'ViaLab-Espana/0.17.0 (educational live proxy)';
 const MAX_JSON_BYTES = 8_000_000;
 const ALLOWED_ORIGINS = new Set([
   'https://apr909.github.io',
+  'https://vialab.pages.dev',
   'http://localhost:8000',
   'http://127.0.0.1:8000',
   'http://localhost:8001',
@@ -29,16 +31,27 @@ const state = {
   limitationsAttempt: 0,
 };
 
+const rtCache = createRtCache();
+// /api/renfe-rt returns both in one request; the others serve a single part.
+const RT_ROUTES = new Map([
+  ['/api/renfe-rt', ['positions', 'updates']],
+  ['/api/renfe/posiciones', ['positions']],
+  ['/api/renfe/retrasos', ['updates']],
+]);
+const PAGES_PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.vialab\.pages\.dev$/;
+
 function pagesOrigin(env) {
   const value = typeof env?.PAGES_ORIGIN === 'string' ? env.PAGES_ORIGIN.trim().replace(/\/$/, '') : '';
   return value.startsWith('https://') ? value : 'https://apr909.github.io/simulador-ferroviario';
 }
 
 function catalogUrls(env) {
-  return [
+  const urls = [
     `${pagesOrigin(env)}/data/cancelaciones-catalogo.json`,
+    'https://apr909.github.io/simulador-ferroviario/data/cancelaciones-catalogo.json',
     'https://raw.githubusercontent.com/APR909/simulador-ferroviario/main/data/cancelaciones-catalogo.json',
   ];
+  return [...new Set(urls)];
 }
 
 function corsHeaders(request) {
@@ -49,14 +62,18 @@ function corsHeaders(request) {
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
-  if (ALLOWED_ORIGINS.has(origin) || origin.endsWith('.github.io')) {
+  if (ALLOWED_ORIGINS.has(origin) || origin.endsWith('.github.io') || PAGES_PREVIEW_ORIGIN.test(origin)) {
     headers['Access-Control-Allow-Origin'] = origin;
   }
   return headers;
 }
 
 function jsonResponse(request, body, status = 200) {
-  return new Response(JSON.stringify(body), {
+  return rawJsonResponse(request, JSON.stringify(body), status);
+}
+
+function rawJsonResponse(request, text, status = 200) {
+  return new Response(text, {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
@@ -132,6 +149,7 @@ async function limitationsSnapshot(fetchImpl, clock) {
 }
 
 export function resetWorkerState() {
+  rtCache.reset();
   state.catalog = null;
   state.catalogFetchedAt = 0;
   state.catalogAttempt = 0;
@@ -154,11 +172,13 @@ export async function handleRequest(request, env = {}, options = {}) {
   if (url.pathname === '/' || url.pathname === '/health') {
     return jsonResponse(request, {
       service: 'vialab-live',
-      endpoints: ['/api/cancelaciones-av', '/api/limitaciones'],
+      endpoints: ['/api/cancelaciones-av', '/api/limitaciones', ...RT_ROUTES.keys()],
       attribution: 'Renfe Operadora · Adif · fuentes públicas fijas',
     });
   }
   try {
+    const rtKinds = RT_ROUTES.get(url.pathname);
+    if (rtKinds) return rawJsonResponse(request, await rtCache.snapshot(fetchImpl, clock, USER_AGENT, rtKinds));
     if (url.pathname === '/api/cancelaciones-av') {
       return jsonResponse(request, await cancellationsSnapshot(env, fetchImpl, clock));
     }
