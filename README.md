@@ -353,3 +353,7 @@ Los archivos fechados pueden dejar de estar disponibles. Para otra instantánea,
 - Fondo: [OpenFreeMap](https://openfreemap.org/), © OpenMapTiles y OpenStreetMap; ver sus [condiciones](https://openfreemap.org/tos/). Requiere conexión y WebGL2 y no tiene garantía de disponibilidad.
 - [GTFS-Realtime](https://gtfs.org/documentation/realtime/reference/) y sus [recomendaciones de frescura](https://gtfs.org/documentation/realtime/realtime-best-practices/).
 - Leaflet 1.9.4, MapLibre GL JS 6.16.0 y el adaptador MapLibre GL Leaflet 0.1.4 se distribuyen con sus licencias en `vendor/`. El worker clásico del HTML autocontenido se generó desde el worker de MapLibre mediante esbuild.
+
+## Licencia
+
+El código de Vía Lab se distribuye bajo la [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Los datos de terceros (Renfe, Adif, OpenStreetMap, IANA TZDB) y las librerías de `vendor/` mantienen sus propias licencias, indicadas arriba.
