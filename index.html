@@ -305,5 +305,19 @@
 
   <script src="vendor/leaflet.js"></script>
   <script type="module" src="src/app.js?v=44"></script>
+  <!-- Cloudflare Web Analytics -->
+  <script>
+    // Solo en los sitios publicados: en local o en file:// la baliza daría un error CORS.
+    (function () {
+      var host = location.hostname;
+      if (host !== 'vialab.pages.dev' && !host.endsWith('.vialab.pages.dev') && host !== 'apr909.github.io') return;
+      var beacon = document.createElement('script');
+      beacon.type = 'module';
+      beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      beacon.setAttribute('data-cf-beacon', '{"token": "cc502009944f42329897efc7aa87d8e4"}');
+      document.body.appendChild(beacon);
+    })();
+  </script>
+  <!-- End Cloudflare Web Analytics -->
 </body>
 </html>

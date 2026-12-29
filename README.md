@@ -127,6 +127,10 @@ Si algún día quieres retirar también el espejo:
 1. En `.github/workflows/publicar-pages.yml`, elimina los pasos `Obtener la dirección de GitHub Pages`, `Preparar los archivos públicos` y `Subir artefacto estático`, el job `deploy` y los permisos `pages` e `id-token`, y deja `BASE_URL` vacío.
 2. Desactiva GitHub Pages en Settings → Pages.
 
+### Analíticas
+
+La web usa [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/) mediante la baliza manual incluida al final de `index.html`. No usa cookies ni guarda datos personales; solo recoge métricas agregadas de visitas y rendimiento. El HTML autocontenido `simulador.html` no la incluye.
+
 ### HTML autocontenido
 
 `simulador.html` incorpora código, estilos, la red nacional de vías, la infraestructura OSM y **instantáneas fechadas** de LTV Adif y de horarios GTFS de Renfe. Puedes abrirlo directamente con doble clic: la red, los datos estáticos e Itinerarios funcionan, y OpenFreeMap se carga si hay conexión y WebGL2. Desde un archivo (`file://`) o un alojamiento estático, el navegador puede consultar posiciones directamente a RadarDeTrenes si permite la conexión CORS; sin red mostrará `—`, no un cero ficticio. En `file://` las cancelaciones requieren el servidor Python y las LTV se muestran como **INSTANTÁNEA**, sin afirmar que continúen vigentes. En GitHub Pages, `simulador.html` usa el mismo Worker que `index.html` cuando la publicación inyecta su URL. Para disponer también de esas API en local, arranca `servidor.py` y visita <http://localhost:8000/simulador.html>.
