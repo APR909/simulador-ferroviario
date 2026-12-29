@@ -84,18 +84,26 @@ function renfeRtDelayAt(run,stop,stopIndex) {
   const visit=run.pattern.visits[stopIndex];
   return stop[1]-(run.day.start/1000+visit.arrival);
 }
-function renfeRtResolve(index,feed,row) {
+function renfeRtResolve(index,feed,row,now) {
   const [tripId,date,time,canceled,tripDelay,stops]=row;
   const trip=renfeRtTrip(feed,tripId),m=typeof date==='string' && date.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if(!trip || !m)return null;
-  const day=renfeRtDay(index,Math.round((Date.UTC(+m[1],m[2]-1,+m[3])-index.first)/RENFE_RT_DAY_MS));
-  if(!day)return null;
+  if(!trip)return null;
   const start=renfeRtSeconds(time);
   const list=(Array.isArray(stops) ? stops : []).filter(s=>Array.isArray(s));
   const timed=list.filter(s=>!s[3] && (Number.isFinite(s[1]) || Number.isFinite(s[2])));
-  let runs=(renfeRtLookup(index).trips.get(`${feed}|${renfeRtCode(trip.code)}`) || [])
-    .filter(p=>(p.mask&day.bit) && (start===null || p.visits[0].departure===start)).map(p=>renfeRtRun(p,day));
+  // Renfe's earlier format sent an explicit delay without startDate; the date
+  // inside the trip id is not the service day, so infer the run in progress.
+  const undated=!date && Number.isFinite(now) && (Number.isFinite(tripDelay) || timed.some(s=>Number.isFinite(s[2])));
+  const days=m ? [renfeRtDay(index,Math.round((Date.UTC(+m[1],m[2]-1,+m[3])-index.first)/RENFE_RT_DAY_MS))].filter(Boolean) :
+    undated ? renfeRtDays(index,now*1000) : [];
+  let runs=[];
+  for(const p of renfeRtLookup(index).trips.get(`${feed}|${renfeRtCode(trip.code)}`) || [])for(const day of days) {
+    if(!(p.mask&day.bit) || (start!==null && p.visits[0].departure!==start))continue;
+    const run=renfeRtRun(p,day);
+    if(!undated || (run.departure<=now*1000+2*3600000 && run.arrival>=now*1000-6*3600000))runs.push(run);
+  }
   if(timed.length)runs=runs.filter(run=>renfeRtStopIndex(run,renfeRtCode(timed[0][0]),timed[0][1]*1000)>=0);
+  if(undated && new Set(runs.map(r=>r.day.dayIndex)).size>1)return null;
   const run=renfeRtPick(runs);
   if(!run)return null;
   const events=[];
@@ -106,7 +114,7 @@ function renfeRtResolve(index,feed,row) {
     if(!Number.isFinite(delay))continue;
     // Variants that disagree on the planned time make the delay ambiguous.
     if(runs.some(other=>{const j=renfeRtStopIndex(other,code,at);return j>=0 && renfeRtDelayAt(other,stop,j)!==delay;}))continue;
-    events.push({index:i,delay,explicit:Number.isFinite(stop[2])});
+    events.push({index:i,delay,explicit:Number.isFinite(stop[2]),time:stop[1]});
   }
   events.sort((a,b)=>a.index-b.index);
   return {...run,tripId,all:runs,canceled:Boolean(canceled),tripDelay:Number.isFinite(tripDelay) ? tripDelay : null,events,
@@ -116,17 +124,76 @@ function renfeRtMinutes(seconds) {
   const minutes=Math.round(seconds/60);
   return Number.isFinite(minutes) && Math.abs(minutes)<=720 ? minutes+0 : null;
 }
+function renfeRtKm(a,b) {
+  return Math.hypot((a.latitude-b.latitude)*111,(a.longitude-b.longitude)*111*Math.cos(a.latitude*Math.PI/180));
+}
+/** Renfe's AV/LD/MD feed can omit the delay and send, as arrival.time, the time
+ * of the last stop served, usually one Madrid UTC offset early. Returns the
+ * clock shift when the feed looks like that: past events, the newest near now. */
+function renfeRtPassageShift(events,now) {
+  if(events.length<10 || !Number.isFinite(now))return null;
+  const civil=madridCalendarDate(now*1000),offset=(Date.parse(civil+'T00:00:00Z')-gtfsServiceStart(civil))/1000;
+  for(const shift of [offset,0]) {
+    const ages=events.map(e=>now-(e.time+shift));
+    const future=ages.filter(age=>age<-900).length,recent=ages.filter(age=>age>=-900 && age<=900).length;
+    if(future*20<=ages.length && recent*10>=ages.length)return shift;
+  }
+  return null;
+}
+/** Stop the passage time belongs to: the named stop or the one before it. */
+function renfeRtPassageStop(run,i,age,vehicle) {
+  const visits=run.pattern.visits;
+  if(i===0)return 0;
+  const seen=renfeRtVisit(run.pattern,renfeRtCode(vehicle[6]));
+  if(seen===i+1)return i;
+  if(seen!==i && seen!==-1)return -1;
+  const here={latitude:vehicle[2],longitude:vehicle[3]};
+  const from=renfeRtKm(here,visits[i-1].station),to=renfeRtKm(here,visits[i].station);
+  const expected=(visits[i].arrival-visits[i-1].departure)*from/(from+to || 1);
+  // A fresh event with the train standing at the named stop happened there.
+  return to<=3 && to<from && Math.abs(age)<Math.abs(age-expected) ? i : i-1;
+}
+function renfeRtPassages(resolved,positions,now,trusted) {
+  const single=resolved.filter(r=>!r.canceled && r.tripDelay===null && r.events.length===1 && !r.events[0].explicit);
+  const shift=renfeRtPassageShift(single.map(r=>r.events[0]),now);
+  if(shift===null)return false;
+  const vehicles=new Map();
+  for(const row of positions)if(Array.isArray(row) && Array.isArray(row[1]) && Number.isFinite(row[2]) && Number.isFinite(row[3]))
+    for(const id of row[1])vehicles.set(id,row);
+  const found=new Map();
+  for(const r of single) {
+    const vehicle=vehicles.get(r.tripId),at=r.events[0].time+shift,age=now-at;
+    // Older passages drift from the current delay on long non-stop stretches.
+    if(!vehicle || age<-900 || age>5400)continue;
+    const j=renfeRtPassageStop(r,r.events[0].index,age,vehicle);
+    if(j<0)continue;
+    const visit=r.pattern.visits[j],delay=at-(r.day.start/1000+visit.departure);
+    const code=renfeRtCode(visit.station.code);
+    if(r.all.some(other=>{const k=renfeRtStopIndex(other,code,at*1000);return k>=0 && other.pattern.visits[k].departure!==visit.departure;}))continue;
+    found.set(r,{index:j,delay,explicit:false,estimated:true});
+  }
+  const valid=[...found].filter(([,e])=>e.delay>=-1200 && e.delay<=21600);
+  if(!valid.length || valid.length*4<found.size*3)return false;
+  // Keep the standard reading unless passages explain the feed clearly better.
+  const median=list=>list.map(e=>Math.abs(e.delay)).sort((a,b)=>a-b)[list.length>>1];
+  if(trusted && median(valid.map(([,e])=>e))*2>=median([...found.keys()].map(r=>r.events[0])))return false;
+  for(const r of single)r.events=[];
+  for(const [r,e] of valid)r.events=[e];
+  return true;
+}
 /** Resolve one trip-updates section. Absolute times are trusted only when most
- * of the feed yields plausible delays (the AV/LD/MD feed currently does not). */
-export function renfeRtUpdates(index,feed,section) {
+ * of the feed yields plausible delays. AV/LD/MD passage times are turned into
+ * estimated delays with the help of the train positions. */
+export function renfeRtUpdates(index,feed,section,positions=null) {
   const result={byTrip:new Map(),byRun:new Map(),timestamp:section?.header_timestamp};
   if(!index || !Array.isArray(section?.rows))return result;
-  const resolved=section.rows.filter(Array.isArray).map(row=>renfeRtResolve(index,feed,row)).filter(Boolean);
+  const resolved=section.rows.filter(Array.isArray).map(row=>renfeRtResolve(index,feed,row,section.header_timestamp)).filter(Boolean);
   const derived=resolved.flatMap(r=>r.events.filter(e=>!e.explicit));
   const plausible=derived.filter(e=>e.delay>=-600 && e.delay<=7200).length;
   const trusted=plausible*2>derived.length;
+  if(feed===0 && Array.isArray(positions?.rows))renfeRtPassages(resolved,positions.rows,section.header_timestamp,trusted);
   for(const r of resolved) {
-    r.events=r.events.filter(e=>(e.explicit || trusted) && renfeRtMinutes(e.delay)!==null);
+    r.events=r.events.filter(e=>(e.explicit || e.estimated || trusted) && renfeRtMinutes(e.delay)!==null);
     r.delay=r.events.length ? renfeRtMinutes(r.events[0].delay) : renfeRtMinutes(r.tripDelay ?? NaN);
     result.byTrip.set(r.tripId,r);
     for(const run of r.all) {
@@ -171,7 +238,7 @@ export function renfeRtSnapshot(payload,index,now) {
       fetched_at:section?.fetched_at ?? payload?.generated_at,header_timestamp:section?.header_timestamp,attribution:RENFE_RT_ATTRIBUTION};
     if(!section || section.status==='error' || !Array.isArray(section.rows)){feeds[key]={...base,status:'error',count:null,vehicles:[]};continue;}
     if(!renfeRtUsable(section,now)){feeds[key]={...base,status:'stale',count:null,vehicles:[]};continue;}
-    const updates=renfeRtUsable(source.updates,now,TIMETABLE_BOARD_MAX_AGE_MS/1000) ? renfeRtUpdates(index,feed,source.updates) : null;
+    const updates=renfeRtUsable(source.updates,now,TIMETABLE_BOARD_MAX_AGE_MS/1000) ? renfeRtUpdates(index,feed,source.updates,section) : null;
     const lookup=index ? renfeRtLookup(index) : null,vehicles=[];
     let stale=0,waiting=0;
     for(const row of section.rows) {
@@ -199,6 +266,7 @@ export function renfeRtSnapshot(payload,index,now) {
         origin_code:visits ? visits[0].station.code : '',destination_code:visits ? visits.at(-1).station.code : '',
         journey_key:run?.key || '',line:feed===1 ? run?.pattern.route || trip?.line || String(rawLabel || '').split('-')[0] : '',
         next_station:lookup?.stops.get(next) || '',delay_minutes:update?.delay ?? null,
+        delay_estimated:Boolean(update?.events[0]?.estimated),
         source_provider:'renfe',service_identification:'gtfs',type});
     }
     const ambiguous=Number(section.ambiguous) || 0;
@@ -300,7 +368,7 @@ export function createRenfeRtSource({fetchImpl=(...args)=>globalThis.fetch(...ar
   async function board(code,{force=false}={}) {
     const [payload,index]=await Promise.all([snapshot(force),loadIndex()]);
     const now=clock();
-    if(resolved?.payload!==payload)resolved={payload,updates:RENFE_RT_FEEDS.map(([key,feed])=>[feed,renfeRtUsable(payload.feeds[key].updates,now,TIMETABLE_BOARD_MAX_AGE_MS/1000) ? renfeRtUpdates(index,feed,payload.feeds[key].updates) : null])};
+    if(resolved?.payload!==payload)resolved={payload,updates:RENFE_RT_FEEDS.map(([key,feed])=>[feed,renfeRtUsable(payload.feeds[key].updates,now,TIMETABLE_BOARD_MAX_AGE_MS/1000) ? renfeRtUpdates(index,feed,payload.feeds[key].updates,renfeRtUsable(payload.feeds[key].positions,now) ? payload.feeds[key].positions : null) : null])};
     const byFeed=[];
     for(const [feed,updates] of resolved.updates)if(updates && recentTimestamp(updates.timestamp,now,TIMETABLE_BOARD_MAX_AGE_MS/1000))byFeed[feed]=updates;
     if(!byFeed.length)throw new Error('Retrasos de Renfe no disponibles.');
