@@ -60,6 +60,15 @@ Los tablones se consultan directamente desde cada navegador y no requieren servi
 
 **No hay histórico GPS:** la vista no guarda posiciones y la línea discontinua une estaciones en línea recta; no representa una vía ni un trayecto efectivamente recorrido. Cuando hay extracto OSM, el trazo continuo muestra vías reales cercanas a esas cuerdas. Fuera del modo foco, el punto del tren sigue en el GPS publicado. En **Modo foco**, un GPS cercano se proyecta sobre esa vía y se etiqueta como observación; entre dos GPS individuales el avance visual sigue esa vía y no se presenta como una medición de ese instante. Sin GPS, el icono es una estimación de horario o tablón. El horario no prueba que el tren circulase. Metro, tranvía y otros operadores no están en estos GTFS de Renfe. Para planificar viajes consulta al operador.
 
+**Avisos del modo foco.** Con una línea, un viaje o un tren seleccionado, el panel del modo foco muestra un aviso compacto si ese recorrido está afectado ahora o más adelante. **Ahora** es lo que ocurre en este momento; **Más adelante** es un aviso cuyo inicio es posterior (periodo futuro o una hora «desde las HH:MM» aún no alcanzada) o una incidencia o demora situada en una parada posterior del viaje o tren seguido. Fuentes:
+
+- Demoras de los trenes detectados (Renfe GTFS-RT), desde **5 minutos**. En una línea se muestran hasta tres trenes y se resume el resto. Si la demora de AV/LD/MD es la estimada a partir de la hora de paso, se rotula **Demora estimada**. En un viaje, una demora mayor en una parada posterior del tablón aparece como más adelante.
+- Avisos de servicio de Renfe Cercanías (`https://gtfsrt.renfe.com/alerts.json`, CC BY 4.0), solo para líneas de Cercanías. Se descartan los avisos de ascensores, accesibilidad y accesos. El `route_id` del aviso se cruza con `data/avisos-rutas-cercanias.json`, que agrupa las estaciones de cada núcleo y nombre de línea, porque nombres como C1 se repiten entre ciudades.
+- Cancelaciones AV/LD/MD identificadas de Renfe, para el tren seguido o para una línea cuyos extremos coinciden.
+- Limitaciones temporales de velocidad de Adif a menos de 1,5 km del recorrido, solo si la fuente es reciente. Si está marcada como **DATO ANTIGUO** no se usan y no generan aviso.
+
+Si no hay nada que avisar, el panel no muestra nada. Si una fuente de incidencias no está disponible, una nota indica que no se puede descartar una incidencia. Cuando el aviso tiene una estación o un punto conocido, se marca en el mapa con un aro rojo (ahora) o ámbar (más adelante). El mapa nacional no tiene modo foco. En local, `servidor.py` sirve `/api/alertas-cercanias`; en la web publicada lo sirve el Worker.
+
 Los calendarios son una **instantánea estática** de [Renfe AV/LD/MD](https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia) y [Cercanías](https://data.renfe.com/dataset/horarios-cercanias), CC BY 4.0. El archivo inicial incluido en el repositorio se generó el **31-10-2026** (hora de Madrid), con días de servicio AV/LD/MD del **29-10 al 30-11-2026** y Cercanías del **30-10 al 28-11-2026**. El flujo de GitHub Actions intenta publicar cada día una instantánea renovada en Cloudflare Pages y en GitHub Pages; la fecha y cobertura visibles en la aplicación corresponden al despliegue efectivamente publicado. Los horarios pueden cambiar y algunas circulaciones se omiten por validaciones conservadoras. La aplicación avisa cuando el instante queda fuera de cobertura: no interpreta la falta de horarios como ausencia de trenes.
 
 El flujo descarga los dos GTFS, recupera la instantánea de horarios previamente publicada y conserva días de servicio pasados solo si desaparecieron por completo del nuevo GTFS. Se etiquetan como **instantánea previa** y pueden omitir cambios; no se guarda ningún histórico GPS. También intenta renovar las instantáneas LTV y OSM. Si la descarga, la validación o las pruebas fallan, el flujo no despliega datos nuevos y permanece visible la última versión válida. Si solo falla OSM o LTV, se publica la instantánea anterior de esa fuente. Las ejecuciones programadas pueden retrasarse o detenerse; revisa su estado en **Actions** y la fecha mostrada en la aplicación. El flujo publica un artefacto generado, **sin actualizar mediante commits los archivos base del repositorio**.
@@ -98,7 +107,7 @@ Si el puerto 8000 ya está ocupado, inspecciona qué proceso lo utiliza antes de
 
 ### Worker público
 
-Los feeds GTFS-RT de Renfe no envían CORS, así que la página estática no puede leerlos. El Worker en `workers/live-proxy/` expone `GET /api/renfe-rt` (y por separado `/api/renfe/posiciones` y `/api/renfe/retrasos`), además de `GET /api/cancelaciones-av` y `GET /api/limitaciones` con las mismas reglas conservadoras que `servidor.py`. Está publicado en [https://vialab-live.vialab-live.workers.dev](https://vialab-live.vialab-live.workers.dev). No acepta URL del cliente ni usa secretos, y admite por CORS `vialab.pages.dev` y sus vistas previas (`*.vialab.pages.dev`), cualquier `*.github.io` y `localhost` o `127.0.0.1` en los puertos 8000 y 8001. El plan gratuito de Cloudflare (100.000 peticiones al día) basta para Vía Lab; no actives un plan de pago.
+Los feeds GTFS-RT de Renfe no envían CORS, así que la página estática no puede leerlos. El Worker en `workers/live-proxy/` expone `GET /api/renfe-rt` (y por separado `/api/renfe/posiciones` y `/api/renfe/retrasos`), además de `GET /api/cancelaciones-av`, `GET /api/limitaciones` y `GET /api/alertas-cercanias` con las mismas reglas conservadoras que `servidor.py`. Está publicado en [https://vialab-live.vialab-live.workers.dev](https://vialab-live.vialab-live.workers.dev). No acepta URL del cliente ni usa secretos, y admite por CORS `vialab.pages.dev` y sus vistas previas (`*.vialab.pages.dev`), cualquier `*.github.io` y `localhost` o `127.0.0.1` en los puertos 8000 y 8001. El plan gratuito de Cloudflare (100.000 peticiones al día) basta para Vía Lab; no actives un plan de pago.
 
 Para volver a publicarlo hace falta la cuenta gratuita de Cloudflare y una sesión de Wrangler. En la carpeta del proyecto:
 
@@ -268,7 +277,11 @@ servidor.py                        HTTP estático + API de Renfe y LTV
 limitaciones.py                    cliente ArcGIS ADIF, clasificación AV y caché
 cancelaciones.py                   cancelaciones Renfe + horarios/fechas GTFS exactos
 radar.py                           respaldo atribuido y validación de RadarDeTrenes
-workers/live-proxy/                Worker Cloudflare: GTFS-RT oficial de Renfe, cancelaciones AV y LTV
+workers/live-proxy/                Worker Cloudflare: GTFS-RT oficial de Renfe, cancelaciones AV, LTV y avisos de Cercanías
+avisos.py                          avisos de servicio GTFS-RT de Renfe Cercanías para servidor.py
+src/focus-alerts.js                avisos del modo foco: demoras, incidencias, cancelaciones y LTV
+data/avisos-rutas-cercanias.json   estaciones por núcleo y línea para situar los avisos de Cercanías
+scripts/generar_catalogo_avisos.py genera ese catálogo desde el GTFS de Cercanías
 scripts/generar_catalogo_cancelaciones.py  catálogo GTFS compacto para el Worker
 src/realtime.js                    caducidad y agregación de observaciones
 src/live-source.js                 selección de fuente en vivo y respaldo RadarDeTrenes

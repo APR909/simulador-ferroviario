@@ -8,9 +8,10 @@ import {
   CACHE_SECONDS as LTV_CACHE_SECONDS, collectLimitations, presentLimitations,
 } from './limitations.js';
 import { createRtCache } from './renfe-rt.js';
+import { ALERTS_URL, ALERTS_CACHE_SECONDS, parseAlerts, presentAlerts } from './alerts.js';
 import bundledCatalog from './bundled-catalog.js';
 
-const USER_AGENT = 'ViaLab-Espana/0.19.0 (educational live proxy)';
+const USER_AGENT = 'ViaLab-Espana/0.20.0 (educational live proxy)';
 const MAX_JSON_BYTES = 8_000_000;
 const ALLOWED_ORIGINS = new Set([
   'https://apr909.github.io',
@@ -29,6 +30,8 @@ const state = {
   cancellationsAttempt: 0,
   limitations: null,
   limitationsAttempt: 0,
+  alerts: null,
+  alertsAttempt: 0,
 };
 
 const rtCache = createRtCache();
@@ -135,6 +138,20 @@ async function cancellationsSnapshot(env, fetchImpl, clock) {
   return presentCancellations(state.cancellations, clock());
 }
 
+async function alertsSnapshot(fetchImpl, clock) {
+  const nowMs = clock() * 1000;
+  if (!state.alerts || nowMs - state.alertsAttempt >= ALERTS_CACHE_SECONDS * 1000) {
+    state.alertsAttempt = nowMs;
+    try {
+      state.alerts = parseAlerts(await readJson(ALERTS_URL, fetchImpl), clock());
+    } catch (_) {
+      // Keep the last good feed; presentAlerts marks it stale by its own header.
+      if (!state.alerts) state.alerts = { error: true };
+    }
+  }
+  return presentAlerts(state.alerts, clock());
+}
+
 async function limitationsSnapshot(fetchImpl, clock) {
   const nowMs = clock() * 1000;
   if (!state.limitations || nowMs - state.limitationsAttempt >= LTV_CACHE_SECONDS * 1000) {
@@ -157,6 +174,8 @@ export function resetWorkerState() {
   state.cancellationsAttempt = 0;
   state.limitations = null;
   state.limitationsAttempt = 0;
+  state.alerts = null;
+  state.alertsAttempt = 0;
 }
 
 export async function handleRequest(request, env = {}, options = {}) {
@@ -172,7 +191,7 @@ export async function handleRequest(request, env = {}, options = {}) {
   if (url.pathname === '/' || url.pathname === '/health') {
     return jsonResponse(request, {
       service: 'vialab-live',
-      endpoints: ['/api/cancelaciones-av', '/api/limitaciones', ...RT_ROUTES.keys()],
+      endpoints: ['/api/cancelaciones-av', '/api/limitaciones', '/api/alertas-cercanias', ...RT_ROUTES.keys()],
       attribution: 'Renfe Operadora · Adif · fuentes públicas fijas',
     });
   }
@@ -181,6 +200,9 @@ export async function handleRequest(request, env = {}, options = {}) {
     if (rtKinds) return rawJsonResponse(request, await rtCache.snapshot(fetchImpl, clock, USER_AGENT, rtKinds));
     if (url.pathname === '/api/cancelaciones-av') {
       return jsonResponse(request, await cancellationsSnapshot(env, fetchImpl, clock));
+    }
+    if (url.pathname === '/api/alertas-cercanias') {
+      return jsonResponse(request, await alertsSnapshot(fetchImpl, clock));
     }
     if (url.pathname === '/api/limitaciones') {
       return jsonResponse(request, await limitationsSnapshot(fetchImpl, clock));
