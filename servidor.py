@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from limitaciones import LimitationsCache
 from cancelaciones import CancellationCache
+from avisos import AlertsCache
 from radar import RadarCache
 import argparse
 import csv
@@ -327,6 +328,7 @@ CACHE = RenfeCache()
 STATIC_CACHE = StaticServiceCache()
 LIMITATIONS_CACHE = LimitationsCache()
 CANCELLATIONS_CACHE = CancellationCache(fetcher=get_json, catalog_provider=STATIC_CACHE.get)
+ALERTS_CACHE = AlertsCache()
 RADAR_CACHE = RadarCache()
 
 
@@ -344,6 +346,20 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed_url.path == '/api/cancelaciones-av':
             try:
                 snapshot = CANCELLATIONS_CACHE.get()
+                body = json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('Content-Length', str(len(body)))
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+        elif parsed_url.path == '/api/alertas-cercanias':
+            try:
+                # Fixed public Renfe feed only; query parameters cannot alter URLs.
+                snapshot = ALERTS_CACHE.get()
                 body = json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json; charset=utf-8')

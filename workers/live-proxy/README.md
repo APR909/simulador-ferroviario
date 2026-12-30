@@ -5,6 +5,7 @@ Worker gratuito de Cloudflare que sirve:
 - `GET /api/renfe-rt`: posiciones y retrasos GTFS-RT oficiales de Renfe (Cercanías y AV/LD/MD).
 - `GET /api/renfe/posiciones` y `GET /api/renfe/retrasos`: cada parte por separado.
 - `GET /api/cancelaciones-av` y `GET /api/limitaciones`: los mismos JSON que `servidor.py`.
+- `GET /api/alertas-cercanias`: avisos de servicio GTFS-RT de Renfe Cercanías, compactos. Mismo JSON que `servidor.py`.
 
 Los feeds de Renfe no envían CORS. Este Worker no acepta URL del cliente ni guarda secretos. Admite `vialab.pages.dev` y sus vistas previas, `apr909.github.io`, `*.github.io` y localhost (8000 y 8001).
 
