@@ -14,6 +14,7 @@ import { liveApiUrl } from './host.js?v=50';
 import { validLtvSnapshot, ltvFreshness } from './limitations.js?v=50';
 import { validCancellationPayload, cancellationFreshness, cancellationRecordRecent } from './cancellations.js?v=50';
 import { buildFocusAlerts, focusStationCode } from './focus-alerts.js?v=1';
+import { detectCorridorIncidents, corridorIncidentForRoute, corridorStationName, corridorStationCode } from './corridor-alerts.js?v=1';
 
 const timetableElement = id => document.getElementById(id);
 function timetableLiveClock() {
@@ -1153,6 +1154,99 @@ export async function initializeTimetableView(setupBasemap) {
     try { await Promise.all(jobs); } finally { state.focus.alertBusy=false; }
     if(state.focus.active)renderFocusAlert();
   }
+
+  const corridorMemo={fleet:null,matches:null,cancellations:null,index:null,minute:0,trains:[],cancels:[],found:[]};
+  function corridorPatternStops(pattern) {
+    const codes=[],names=[];
+    for(const visit of pattern?.visits||[]) {
+      const code=corridorStationCode(visit?.station?.code);
+      if(!code)continue;
+      codes.push(code);names.push(visit.station.name||code);
+    }
+    return {codes,names};
+  }
+  function corridorTrainCode(tripId) {
+    const m=String(tripId||'').match(/^(\d{5})/);
+    return m ? m[1].replace(/^0+(?=\d)/,'') : '';
+  }
+  function corridorStopsByTrainCode(label) {
+    const code=String(label||'').replace(/^0+(?=\d)/,'');
+    if(!code || !state.index?.patterns) return {codes:[],names:[]};
+    const hits=[];
+    for(const pattern of state.index.patterns) {
+      if(pattern.feed!==0) continue;
+      if(String(pattern.code||'').replace(/^0+(?=\d)/,'')!==code) continue;
+      const stops=corridorPatternStops(pattern);
+      if(stops.codes.length>=2) hits.push(stops);
+    }
+    if(!hits.length) return {codes:[],names:[]};
+    if(hits.every(item=>item.codes.join('|')===hits[0].codes.join('|'))) return hits[0];
+    return {codes:[],names:[]};
+  }
+  function corridorCancellationStops(record) {
+    const code=corridorTrainCode(record.trip_id);
+    const origin=String(record.origin||'').trim().toLocaleLowerCase('es-ES');
+    const destination=String(record.destination||'').trim().toLocaleLowerCase('es-ES');
+    if(!code || !state.index?.patterns) return {codes:[],names:[]};
+    const hits=[];
+    for(const pattern of state.index.patterns) {
+      if(pattern.feed!==0)continue;
+      const pcode=String(pattern.code||'').replace(/^0+(?=\d)/,'');
+      if(pcode!==code)continue;
+      const stops=corridorPatternStops(pattern);
+      if(stops.names.length<2)continue;
+      const first=String(stops.names[0]||'').trim().toLocaleLowerCase('es-ES');
+      const last=String(stops.names.at(-1)||'').trim().toLocaleLowerCase('es-ES');
+      if((first===origin && last===destination) || (first===destination && last===origin)) hits.push(stops);
+    }
+    if(hits.length===1)return hits[0];
+    if(hits.length>1 && hits.every(item=>item.codes.join('|')===hits[0].codes.join('|')))return hits[0];
+    return {codes:[],names:[]};
+  }
+  function focusCorridorItem(selection) {
+    if(!state.focus.active || !selection || selection.feed!==0)return null;
+    if(state.current.status!=='ready')return null;
+    const fleet=state.current.payload;
+    const canc=state.focus.alertSources.cancellations;
+    const minute=Math.floor(Date.now()/60000);
+    if(corridorMemo.fleet!==fleet || corridorMemo.matches!==state.current.matches || corridorMemo.cancellations!==canc || corridorMemo.index!==state.index || corridorMemo.minute!==minute) {
+      const trains=[];
+      for(const vehicle of state.current.vehicles) {
+        const feed=vehicle.type==='commuter'||vehicle.source==='cercanias'?1:0;
+        if(feed===1)continue;
+        const journey=state.current.matches.get(vehicle.id);
+        let stops=journey ? corridorPatternStops(journey.pattern) : {codes:[],names:[]};
+        if(stops.codes.length<2) stops=corridorStopsByTrainCode(vehicle.label);
+        if(stops.codes.length<2) {
+          const a=corridorStationCode(vehicle.origin_code), b=corridorStationCode(vehicle.destination_code);
+          if(a && b) stops={codes:[a,b],names:[vehicle.origin||a,vehicle.destination||b]};
+        }
+        trains.push({id:vehicle.id,label:String(vehicle.label||''),delay:vehicle.delay_minutes,estimated:Boolean(vehicle.delay_estimated),codes:stops.codes,names:stops.names,feed:0});
+      }
+      const cancels=[];
+      if(canc?.status==='ok' && ['fresh','partial'].includes(canc.payload?.status)) {
+        for(const record of canc.payload.records||[]) {
+          const stops=corridorCancellationStops(record);
+          cancels.push({train:corridorTrainCode(record.trip_id),departure:record.planned_departure,codes:stops.codes,names:stops.names});
+        }
+      }
+      corridorMemo.fleet=fleet;corridorMemo.matches=state.current.matches;corridorMemo.cancellations=canc;corridorMemo.index=state.index;corridorMemo.minute=minute;
+      corridorMemo.trains=trains;corridorMemo.cancels=cancels;
+      corridorMemo.found=detectCorridorIncidents(trains,cancels,Date.now()/1000);
+    }
+    const routeCodes=[...(selection.stopCodes||[]),...(selection.codes||[])];
+    const hit=corridorIncidentForRoute(corridorMemo.found,routeCodes);
+    if(!hit)return null;
+    const delayed=(selection.lineVehicles||[]).filter(v=>Number.isInteger(v.delay_minutes)&&v.delay_minutes>=5).map(v=>String(v.label||''));
+    const labels=new Set(hit.labels||[]);
+    return {
+      from:corridorStationName(hit.a,corridorMemo.trains,corridorMemo.cancels),
+      to:corridorStationName(hit.b,corridorMemo.trains,corridorMemo.cancels),
+      affected:hit.affected,total:hit.total,threshold:hit.threshold,estimated:hit.estimated,cancelled:hit.cancelled,
+      later:hit.later,labels:hit.labels,
+      coversLineDelays:delayed.length>0 && delayed.every(label=>labels.has(label)),
+    };
+  }
   function focusAlertSelection() {
     const stops=currentFocusStops(),vehicle=selectedLiveVehicle(),line=selectedLine();
     const journey=state.selected;
@@ -1213,6 +1307,7 @@ export async function initializeTimetableView(setupBasemap) {
     if(item.kind==='boardDelay')return t('focusAlert.boardDelay',{station:item.station,delay:item.estimated?t('focusAlert.estimatedDelay',{delay}):t('focusAlert.delay',{delay})});
     if(item.kind==='cancel')return t('focusAlert.cancel',{train:item.train,origin:item.origin,destination:item.destination});
     if(item.kind==='ltv')return t('focusAlert.ltv',{speed:Number.isFinite(item.speed)?`${formatLocaleNumber(item.speed)} km/h`:t('speed.unspecified'),from:item.from||'',to:item.to||''});
+    if(item.kind==='corridor'){const extra=(item.estimated?t('focusAlert.corridorEstimated'):'')+(item.cancelled?t('focusAlert.corridorCancelled'):'');return t('focusAlert.corridor',{from:item.from,to:item.to,affected:item.affected,total:item.total,min:item.threshold,extra});}
     const text=String(item.text||'');
     return text.length>220?`${text.slice(0,217).trim()}…`:text;
   }
@@ -1230,6 +1325,7 @@ export async function initializeTimetableView(setupBasemap) {
       ltv:store.ltv?.status==='ok' ? {status:'ok',payload:store.ltv.payload,freshness:ltvFreshness(store.ltv.payload,now)} : store.ltv,
     };
     if(store.catalog===false)sources.catalog=undefined;
+    selection.corridor=focusCorridorItem(selection);
     const result=buildFocusAlerts(selection,sources,Date.now());
     const key=JSON.stringify([result,selection.scope]);
     if(key!==state.focus.alertKey) {

@@ -235,7 +235,26 @@ export function buildFocusAlerts(selection, sources, now = Date.now()) {
     }
   }
 
+  const corridor = selection.corridor;
+  if (corridor) {
+    const labels = new Set(corridor.labels || []);
+    if (selection.scope === 'line') {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        if (item.kind === 'delay' && item.scope === 'line' && labels.has(String(item.train || ''))) items.splice(i, 1);
+        if (item.kind === 'delayMore' && corridor.coversLineDelays) items.splice(i, 1);
+      }
+    }
+    items.push({ when: corridor.later ? 'later' : 'now', kind: 'corridor', from: corridor.from, to: corridor.to,
+      affected: corridor.affected, total: corridor.total, threshold: corridor.threshold, estimated: corridor.estimated,
+      cancelled: corridor.cancelled, point: null });
+  }
+
   const order = { now: 0, later: 1 };
-  items.sort((a, b) => order[a.when] - order[b.when]);
-  return { items: items.slice(0, MAX_ITEMS), missing: [...new Set(missing)], more: Math.max(0, items.length - MAX_ITEMS) };
+  items.sort((a, b) => order[a.when] - order[b.when] || (a.kind === 'corridor' ? -1 : b.kind === 'corridor' ? 1 : 0));
+  const kept = items.slice(0, MAX_ITEMS);
+  if (corridor && !kept.some(item => item.kind === 'corridor')) {
+    kept[kept.length - 1] = items.find(item => item.kind === 'corridor');
+  }
+  return { items: kept, missing: [...new Set(missing)], more: Math.max(0, items.length - kept.length) };
 }
