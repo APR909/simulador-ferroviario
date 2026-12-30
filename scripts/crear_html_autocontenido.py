@@ -13,7 +13,7 @@ maplibre_css = (root / 'vendor/maplibre-gl.css').read_text(encoding='utf-8')
 style = (root / 'styles.css').read_text(encoding='utf-8')
 leaflet_js = (root / 'vendor/leaflet.js').read_text(encoding='utf-8')
 modules = []
-for name in ('i18n.js', 'host.js', 'cluster.js', 'realtime.js', 'live-placement.js', 'timetable.js', 'renfe-rt.js', 'live-source.js', 'live-motion.js', 'infrastructure.js', 'theme.js', 'limitations.js', 'cancellations.js', 'route-track.js', 'map-popup.js', 'map-overlay.js', 'national.js', 'timetable-follow.js', 'timetable-lines.js', 'timetable-focus.js', 'focus-alerts.js', 'live-journeys.js', 'timetable-ui.js', 'app.js'):
+for name in ('i18n.js', 'host.js', 'cluster.js', 'realtime.js', 'live-placement.js', 'timetable.js', 'renfe-rt.js', 'live-source.js', 'live-motion.js', 'infrastructure.js', 'theme.js', 'limitations.js', 'cancellations.js', 'route-track.js', 'map-popup.js', 'map-overlay.js', 'national.js', 'timetable-follow.js', 'timetable-lines.js', 'timetable-focus.js', 'focus-alerts.js', 'corridor-alerts.js', 'live-journeys.js', 'timetable-ui.js', 'app.js'):
     code = (root / 'src' / name).read_text(encoding='utf-8')
     code = re.sub(r'^import .+? from [\'"].+?[\'"];\s*$', '', code, flags=re.MULTILINE)
     code = re.sub(r'^export (?=(?:async )?(?:function|class|const|let|var)\b)', '', code, flags=re.MULTILINE)

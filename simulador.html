@@ -1414,7 +1414,7 @@ html[data-theme="dark"] .timetable-focus-alert.is-later{background:#3a2e1a;borde
       <svg class="theme-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2m12.4 0h2M4.2 4.2l1.4 1.4m8.8 8.8 1.4 1.4m0-11.6-1.4 1.4m-8.8 8.8-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       <span id="themeLabel">Oscuro</span>
     </button>
-    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> <span data-i18n="badge.sources">VÍAS OSM · DATOS RENFE Y ADIF</span></span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full" data-i18n="feedback.full">Informar de un fallo</span><span class="feedback-short" data-i18n="feedback.short">Fallos</span></a><span class="version">v 0.20.0</span></div>
+    <div class="topbar-right"><span class="demo-badge"><span class="status-dot"></span> <span data-i18n="badge.sources">VÍAS OSM · DATOS RENFE Y ADIF</span></span><a class="feedback-link" href="https://github.com/APR909/simulador-ferroviario/issues/new" target="_blank" rel="noopener noreferrer"><span class="feedback-full" data-i18n="feedback.full">Informar de un fallo</span><span class="feedback-short" data-i18n="feedback.short">Fallos</span></a><span class="version">v 0.21.0</span></div>
   </header>
 
   <div class="app-layout view national-view" id="nationalView">
@@ -2316,6 +2316,9 @@ const MESSAGES = {
     'focusAlert.missing': 'Sin datos actuales de: {sources}. No se puede descartar una incidencia.',
     'focusAlert.checking': 'Consultando avisos e incidencias…',
     'focusAlert.source.alerts': 'avisos de Cercanías',
+    'focusAlert.corridor': 'Posible incidencia en el corredor {from}–{to}: {affected} de {total} trenes con más de {min} min de retraso{extra}. Estimación propia, no es un aviso oficial.',
+    'focusAlert.corridorEstimated': ' (demoras estimadas)',
+    'focusAlert.corridorCancelled': ', incluidas cancelaciones',
     'focusAlert.source.cancellations': 'cancelaciones AV',
     'focus.estimatedAlt': 'Posición estimada del viaje seleccionado',
     'focus.pathOsm': 'vía OSM',
@@ -3001,6 +3004,9 @@ const MESSAGES = {
     'focusAlert.missing': 'No current data from: {sources}. An incident cannot be ruled out.',
     'focusAlert.checking': 'Checking alerts and incidents…',
     'focusAlert.source.alerts': 'Cercanías service alerts',
+    'focusAlert.corridor': 'Possible incident on the {from}–{to} corridor: {affected} of {total} trains more than {min} min late{extra}. Our own estimate, not an official notice.',
+    'focusAlert.corridorEstimated': ' (estimated delays)',
+    'focusAlert.corridorCancelled': ', including cancellations',
     'focusAlert.source.cancellations': 'HS cancellations',
     'focus.estimatedAlt': 'Estimated position of the selected journey',
     'focus.pathOsm': 'OSM track',
@@ -7867,9 +7873,159 @@ function buildFocusAlerts(selection, sources, now = Date.now()) {
     }
   }
 
+  const corridor = selection.corridor;
+  if (corridor) {
+    const labels = new Set(corridor.labels || []);
+    if (selection.scope === 'line') {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        if (item.kind === 'delay' && item.scope === 'line' && labels.has(String(item.train || ''))) items.splice(i, 1);
+        if (item.kind === 'delayMore' && corridor.coversLineDelays) items.splice(i, 1);
+      }
+    }
+    items.push({ when: corridor.later ? 'later' : 'now', kind: 'corridor', from: corridor.from, to: corridor.to,
+      affected: corridor.affected, total: corridor.total, threshold: corridor.threshold, estimated: corridor.estimated,
+      cancelled: corridor.cancelled, point: null });
+  }
+
   const order = { now: 0, later: 1 };
-  items.sort((a, b) => order[a.when] - order[b.when]);
-  return { items: items.slice(0, MAX_ITEMS), missing: [...new Set(missing)], more: Math.max(0, items.length - MAX_ITEMS) };
+  items.sort((a, b) => order[a.when] - order[b.when] || (a.kind === 'corridor' ? -1 : b.kind === 'corridor' ? 1 : 0));
+  const kept = items.slice(0, MAX_ITEMS);
+  if (corridor && !kept.some(item => item.kind === 'corridor')) {
+    kept[kept.length - 1] = items.find(item => item.kind === 'corridor');
+  }
+  return { items: kept, missing: [...new Set(missing)], more: Math.max(0, items.length - kept.length) };
+}
+
+// --- corridor-alerts.js ---
+// Possible corridor incidents for AV/LD/MD, inferred from trains the page
+// already has. This is our own estimate, never an official Renfe notice.
+// No network access here.
+
+const CORRIDOR_DELAY_MINUTES = 20;
+const CORRIDOR_ESTIMATED_DELAY_MINUTES = 25;
+const CORRIDOR_MIN_AFFECTED = 3;
+const CORRIDOR_MIN_SHARE = 0.6;
+const CORRIDOR_CANCEL_PAST_SECONDS = 3 * 3600;
+const CORRIDOR_CANCEL_FUTURE_SECONDS = 2 * 3600;
+
+function corridorStationCode(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return '';
+  const raw = String(value).trim();
+  return /^\d+$/.test(raw) ? raw.replace(/^0+(?=\d)/, '') : '';
+}
+
+function heavyDelay(train) {
+  if (!Number.isInteger(train.delay)) return false;
+  const limit = train.estimated ? CORRIDOR_ESTIMATED_DELAY_MINUTES : CORRIDOR_DELAY_MINUTES;
+  return train.delay >= limit;
+}
+
+function pairKey(a, b) {
+  return a < b ? a + '|' + b : b + '|' + a;
+}
+
+/**
+ * trains: [{ id, label, delay, estimated, codes:[station codes in order], names:[], feed }]
+ * cancellations: [{ train, departure, codes:[], names:[] }]
+ * Returns detected sections, strongest first. Memoize the inputs outside.
+ */
+function detectCorridorIncidents(trains, cancellations, nowSec) {
+  const runs = [];
+  for (const train of trains || []) {
+    if (train.feed === 1) continue;
+    const codes = (train.codes || []).map(corridorStationCode).filter(Boolean);
+    if (codes.length < 2) continue;
+    runs.push({
+      id: train.id || train.label,
+      label: String(train.label || ''),
+      codes,
+      names: train.names || [],
+      affected: heavyDelay(train),
+      known: Number.isInteger(train.delay),
+      estimated: Boolean(train.estimated),
+      cancelled: false,
+      later: false,
+    });
+  }
+  const liveLabels = new Set(runs.map(run => run.label).filter(Boolean));
+  for (const cancel of cancellations || []) {
+    if (!Number.isFinite(cancel.departure)) continue;
+    if (cancel.departure < nowSec - CORRIDOR_CANCEL_PAST_SECONDS) continue;
+    if (cancel.departure > nowSec + CORRIDOR_CANCEL_FUTURE_SECONDS) continue;
+    const codes = (cancel.codes || []).map(corridorStationCode).filter(Boolean);
+    if (codes.length < 2) continue;
+    const label = String(cancel.train || '');
+    if (label && liveLabels.has(label)) continue;
+    runs.push({
+      id: 'cancel:' + label + ':' + cancel.departure,
+      label,
+      codes,
+      names: cancel.names || [],
+      affected: true,
+      known: true,
+      estimated: false,
+      cancelled: true,
+      later: cancel.departure > nowSec + 15 * 60,
+    });
+  }
+
+  const sections = new Map();
+  for (const run of runs) {
+    const seen = new Set();
+    for (let i = 0; i < run.codes.length; i++) {
+      for (let j = i + 1; j < run.codes.length; j++) {
+        const a = run.codes[i], b = run.codes[j];
+        if (a === b) continue;
+        const key = pairKey(a, b);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!sections.has(key)) sections.set(key, { a, b, runs: [] });
+        sections.get(key).runs.push(run);
+      }
+    }
+  }
+
+  const found = [];
+  for (const section of sections.values()) {
+    const known = section.runs;
+    const affected = known.filter(run => run.affected);
+    if (affected.length < CORRIDOR_MIN_AFFECTED) continue;
+    if (known.length < CORRIDOR_MIN_AFFECTED) continue;
+    if (affected.length / known.length < CORRIDOR_MIN_SHARE) continue;
+    found.push({
+      a: section.a,
+      b: section.b,
+      affected: affected.length,
+      total: known.length,
+      share: affected.length / known.length,
+      cancelled: affected.filter(run => run.cancelled).length,
+      estimated: affected.some(run => run.estimated && !run.cancelled),
+      allEstimated: affected.filter(run => !run.cancelled).every(run => run.estimated),
+      later: affected.every(run => run.later),
+      labels: affected.map(run => run.label),
+      threshold: affected.some(run => run.estimated && !run.cancelled) ? CORRIDOR_ESTIMATED_DELAY_MINUTES : CORRIDOR_DELAY_MINUTES,
+    });
+  }
+  found.sort((x, y) => y.affected - x.affected || y.share - x.share || y.total - x.total);
+  return found;
+}
+
+/** Best detected section that lies on the selected route, or null. */
+function corridorIncidentForRoute(found, routeCodes) {
+  const codes = new Set((routeCodes || []).map(corridorStationCode).filter(Boolean));
+  if (codes.size < 2) return null;
+  return (found || []).find(section => codes.has(section.a) && codes.has(section.b)) || null;
+}
+
+function corridorStationName(code, trains, cancellations) {
+  const want = corridorStationCode(code);
+  for (const row of [...(trains || []), ...(cancellations || [])]) {
+    const codes = row.codes || [];
+    const index = codes.findIndex(item => corridorStationCode(item) === want);
+    if (index >= 0 && row.names?.[index]) return row.names[index];
+  }
+  return want;
 }
 
 // --- live-journeys.js ---
@@ -7954,6 +8110,7 @@ function liveIdForJourney(matches,journeyKey) {
 }
 
 // --- timetable-ui.js ---
+
 
 
 
@@ -9108,6 +9265,99 @@ async function initializeTimetableView(setupBasemap) {
     try { await Promise.all(jobs); } finally { state.focus.alertBusy=false; }
     if(state.focus.active)renderFocusAlert();
   }
+
+  const corridorMemo={fleet:null,matches:null,cancellations:null,index:null,minute:0,trains:[],cancels:[],found:[]};
+  function corridorPatternStops(pattern) {
+    const codes=[],names=[];
+    for(const visit of pattern?.visits||[]) {
+      const code=corridorStationCode(visit?.station?.code);
+      if(!code)continue;
+      codes.push(code);names.push(visit.station.name||code);
+    }
+    return {codes,names};
+  }
+  function corridorTrainCode(tripId) {
+    const m=String(tripId||'').match(/^(\d{5})/);
+    return m ? m[1].replace(/^0+(?=\d)/,'') : '';
+  }
+  function corridorStopsByTrainCode(label) {
+    const code=String(label||'').replace(/^0+(?=\d)/,'');
+    if(!code || !state.index?.patterns) return {codes:[],names:[]};
+    const hits=[];
+    for(const pattern of state.index.patterns) {
+      if(pattern.feed!==0) continue;
+      if(String(pattern.code||'').replace(/^0+(?=\d)/,'')!==code) continue;
+      const stops=corridorPatternStops(pattern);
+      if(stops.codes.length>=2) hits.push(stops);
+    }
+    if(!hits.length) return {codes:[],names:[]};
+    if(hits.every(item=>item.codes.join('|')===hits[0].codes.join('|'))) return hits[0];
+    return {codes:[],names:[]};
+  }
+  function corridorCancellationStops(record) {
+    const code=corridorTrainCode(record.trip_id);
+    const origin=String(record.origin||'').trim().toLocaleLowerCase('es-ES');
+    const destination=String(record.destination||'').trim().toLocaleLowerCase('es-ES');
+    if(!code || !state.index?.patterns) return {codes:[],names:[]};
+    const hits=[];
+    for(const pattern of state.index.patterns) {
+      if(pattern.feed!==0)continue;
+      const pcode=String(pattern.code||'').replace(/^0+(?=\d)/,'');
+      if(pcode!==code)continue;
+      const stops=corridorPatternStops(pattern);
+      if(stops.names.length<2)continue;
+      const first=String(stops.names[0]||'').trim().toLocaleLowerCase('es-ES');
+      const last=String(stops.names.at(-1)||'').trim().toLocaleLowerCase('es-ES');
+      if((first===origin && last===destination) || (first===destination && last===origin)) hits.push(stops);
+    }
+    if(hits.length===1)return hits[0];
+    if(hits.length>1 && hits.every(item=>item.codes.join('|')===hits[0].codes.join('|')))return hits[0];
+    return {codes:[],names:[]};
+  }
+  function focusCorridorItem(selection) {
+    if(!state.focus.active || !selection || selection.feed!==0)return null;
+    if(state.current.status!=='ready')return null;
+    const fleet=state.current.payload;
+    const canc=state.focus.alertSources.cancellations;
+    const minute=Math.floor(Date.now()/60000);
+    if(corridorMemo.fleet!==fleet || corridorMemo.matches!==state.current.matches || corridorMemo.cancellations!==canc || corridorMemo.index!==state.index || corridorMemo.minute!==minute) {
+      const trains=[];
+      for(const vehicle of state.current.vehicles) {
+        const feed=vehicle.type==='commuter'||vehicle.source==='cercanias'?1:0;
+        if(feed===1)continue;
+        const journey=state.current.matches.get(vehicle.id);
+        let stops=journey ? corridorPatternStops(journey.pattern) : {codes:[],names:[]};
+        if(stops.codes.length<2) stops=corridorStopsByTrainCode(vehicle.label);
+        if(stops.codes.length<2) {
+          const a=corridorStationCode(vehicle.origin_code), b=corridorStationCode(vehicle.destination_code);
+          if(a && b) stops={codes:[a,b],names:[vehicle.origin||a,vehicle.destination||b]};
+        }
+        trains.push({id:vehicle.id,label:String(vehicle.label||''),delay:vehicle.delay_minutes,estimated:Boolean(vehicle.delay_estimated),codes:stops.codes,names:stops.names,feed:0});
+      }
+      const cancels=[];
+      if(canc?.status==='ok' && ['fresh','partial'].includes(canc.payload?.status)) {
+        for(const record of canc.payload.records||[]) {
+          const stops=corridorCancellationStops(record);
+          cancels.push({train:corridorTrainCode(record.trip_id),departure:record.planned_departure,codes:stops.codes,names:stops.names});
+        }
+      }
+      corridorMemo.fleet=fleet;corridorMemo.matches=state.current.matches;corridorMemo.cancellations=canc;corridorMemo.index=state.index;corridorMemo.minute=minute;
+      corridorMemo.trains=trains;corridorMemo.cancels=cancels;
+      corridorMemo.found=detectCorridorIncidents(trains,cancels,Date.now()/1000);
+    }
+    const routeCodes=[...(selection.stopCodes||[]),...(selection.codes||[])];
+    const hit=corridorIncidentForRoute(corridorMemo.found,routeCodes);
+    if(!hit)return null;
+    const delayed=(selection.lineVehicles||[]).filter(v=>Number.isInteger(v.delay_minutes)&&v.delay_minutes>=5).map(v=>String(v.label||''));
+    const labels=new Set(hit.labels||[]);
+    return {
+      from:corridorStationName(hit.a,corridorMemo.trains,corridorMemo.cancels),
+      to:corridorStationName(hit.b,corridorMemo.trains,corridorMemo.cancels),
+      affected:hit.affected,total:hit.total,threshold:hit.threshold,estimated:hit.estimated,cancelled:hit.cancelled,
+      later:hit.later,labels:hit.labels,
+      coversLineDelays:delayed.length>0 && delayed.every(label=>labels.has(label)),
+    };
+  }
   function focusAlertSelection() {
     const stops=currentFocusStops(),vehicle=selectedLiveVehicle(),line=selectedLine();
     const journey=state.selected;
@@ -9168,6 +9418,7 @@ async function initializeTimetableView(setupBasemap) {
     if(item.kind==='boardDelay')return t('focusAlert.boardDelay',{station:item.station,delay:item.estimated?t('focusAlert.estimatedDelay',{delay}):t('focusAlert.delay',{delay})});
     if(item.kind==='cancel')return t('focusAlert.cancel',{train:item.train,origin:item.origin,destination:item.destination});
     if(item.kind==='ltv')return t('focusAlert.ltv',{speed:Number.isFinite(item.speed)?`${formatLocaleNumber(item.speed)} km/h`:t('speed.unspecified'),from:item.from||'',to:item.to||''});
+    if(item.kind==='corridor'){const extra=(item.estimated?t('focusAlert.corridorEstimated'):'')+(item.cancelled?t('focusAlert.corridorCancelled'):'');return t('focusAlert.corridor',{from:item.from,to:item.to,affected:item.affected,total:item.total,min:item.threshold,extra});}
     const text=String(item.text||'');
     return text.length>220?`${text.slice(0,217).trim()}…`:text;
   }
@@ -9185,6 +9436,7 @@ async function initializeTimetableView(setupBasemap) {
       ltv:store.ltv?.status==='ok' ? {status:'ok',payload:store.ltv.payload,freshness:ltvFreshness(store.ltv.payload,now)} : store.ltv,
     };
     if(store.catalog===false)sources.catalog=undefined;
+    selection.corridor=focusCorridorItem(selection);
     const result=buildFocusAlerts(selection,sources,Date.now());
     const key=JSON.stringify([result,selection.scope]);
     if(key!==state.focus.alertKey) {
