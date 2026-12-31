@@ -96,6 +96,7 @@ jobs:
           node tests/browser-current-loading.mjs
           node tests/browser-current-recovery.mjs
           node tests/browser-current.mjs
+          node tests/browser-scheduled-fallback.mjs
           node tests/browser-timetable.mjs
           node tests/browser-focus.mjs
           node tests/browser-pages.mjs

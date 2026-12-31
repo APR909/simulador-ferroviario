@@ -3,7 +3,7 @@ import { LIVE_POLL_MS, summarizeLive, recentTimestamp } from './realtime.js?v=12
 import { fetchRadarPositions } from './live-source.js?v=50';
 import { sharedRenfeRt, loadRenfeRtIndex } from './renfe-rt.js?v=1';
 import { displayPosition, isGpsObservation } from './live-placement.js?v=50';
-import { matchLiveJourneys, liveIdForJourney } from './live-journeys.js?v=50';
+import { matchLiveJourneys, liveIdForJourney, scheduledJourneyForTrain } from './live-journeys.js?v=50';
 import { followedTrainName, stationNamesMatch, timetablePatternLabel, stopProgressLabel, stopProgressKind, liveTimeDiffers, timetableFleetDotStyle } from './timetable-follow.js?v=50';
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine, searchTimetableLines, lineSearchTokens, timetableLineEndpoints, stationForLineQuery } from './timetable-lines.js?v=50';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
@@ -69,7 +69,7 @@ export async function initializeTimetableView(setupBasemap) {
   let spainNetwork=window.RAIL_SPAIN_SAMPLE||null;
   const state={index:null,timetableStatus:'loading',windowEnd:Date.now(),results:[],limit:12,selected:null,boardValues:new Map(),stationStates:new Map(),
     selectionVersion:0,active:false,poll:null,pollTimer:null,expiryTimer:null,lastCycle:null,firstCycle:false,retryAfter:0,markers:new Map(),statusBase:'',datasetMeta:null,
-    current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
+    current:{payload:null,vehicles:[],filtered:[],matches:new Map(),selectedId:null,selectedVehicle:null,selectedKey:null,selectedSignature:'',pendingMatch:false,limit:8,busy:false,sequence:0,timer:null,expiry:null,status:'loading'},
     line:{groups:[],selectedId:'',stationCode:'',kind:'commuter',query:'',searched:false,limit:8,results:[],listKey:'',board:null,status:'idle',sequence:0,timer:null,expiry:null,busy:false,checkedAt:null},
     focus:{active:false,collapsed:false,alertSources:{alerts:null,catalog:null,cancellations:null,ltv:null},alertAt:{},alertBusy:false,alertMarkers:[],alertKey:'',ticker:null,path:null,pathKey:'',restore:null,zooming:false,pendingDraw:false,route:null,routeKey:'',markers:[],motion:new Map(),lastVehicles:new Map(),motionRaf:null}};
   function selectedLiveVehicle() {
@@ -186,7 +186,7 @@ export async function initializeTimetableView(setupBasemap) {
     timetableElement('timetableMore').textContent=t('journey.more',{n:Math.max(0,state.results.length-state.limit)});
   }
   function resetSelection() {
-    state.selectionVersion++;stopAuto();state.selected=null;state.current.selectedId=null;state.current.selectedKey=null;state.current.selectedSignature='';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=false;state.markers.clear();clearRouteDrawing();
+    state.selectionVersion++;stopAuto();state.selected=null;state.current.selectedId=null;state.current.selectedVehicle=null;state.current.selectedKey=null;state.current.selectedSignature='';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=false;state.markers.clear();clearRouteDrawing();
     timetableElement('timetableJourneyHeading').textContent=t('detail.select');
     timetableElement('timetableJourneyMeta').textContent=t('detail.meta');
     timetableElement('timetableMapNotice').textContent=t('timetable.mapNotice');
@@ -596,12 +596,14 @@ export async function initializeTimetableView(setupBasemap) {
     renderList();
   }
   function updateJourneyMapNotice() {
+    if(state.scheduledFallbackShown)return;
     const tracked=trackLayer.getLayers().length>0;
     timetableElement('timetableMapNotice').textContent=state.current.selectedId
       ? (tracked ? t('map.journeyTracked') : t('map.journeyLive'))
       : t('map.journeyPlan');
   }
   function drawJourney(journey,{fit=true}={}) {
+    if(fit)state.scheduledFallbackShown=false;
     clearRouteDrawing();state.markers.clear();
     const coordinates=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
     const tracked=drawCorridor(coordinates,journey.pattern.feed===1?'commuter':'',`journey:${journey.key}`,ready=>{
@@ -834,11 +836,44 @@ export async function initializeTimetableView(setupBasemap) {
       default: return t('current.noRecentSel');
     }
   }
+  // The selected train left the realtime snapshot and had no linked journey:
+  // show its official scheduled stops, clearly marked as scheduled, without
+  // asking station boards (no extra requests, no estimated or real times).
+  function drawScheduledFallback(journey) {
+    const remembered=state.current.selectedVehicle;
+    timetableElement('timetableJourneyHeading').textContent=remembered ? currentName(remembered) : timetablePatternLabel(journey);
+    timetableElement('timetableJourneyMeta').textContent=currentDescription(journey)+' · '+t('current.scheduledMeta',{date:timetableDateLabel(journey.serviceDate)})+' · '+currentSelectionUnavailable();
+    timetableElement('timetableBoardStatus').textContent=t('current.scheduledBoard');
+    timetableElement('timetableBoardRefresh').disabled=true;
+    const body=timetableElement('timetableStops'),last=journey.pattern.visits.length-1;
+    body.replaceChildren();
+    journey.pattern.visits.forEach((visit,index)=>{
+      const row=timetableNode('tr');row.id='timetable-stop-'+index;
+      const cells=[timetableNode('td',visit.station.name)];
+      for(const kind of ['arrivals','departures']) {
+        const cell=timetableNode('td');
+        if((kind==='arrivals' && index===0)||(kind==='departures' && index===last))cell.textContent='—';
+        else {
+          const planned=timetableNode('div',undefined,'timetable-time-planned');
+          planned.append(timetableNode('b',formatTimetableTime(timetableStopEvent(journey,index,kind))),timetableNode('small',t('basis.programada'),'programada'));
+          cell.append(planned);
+        }
+        cells.push(cell);
+      }
+      row.append(...cells);body.append(row);
+    });
+    state.scheduledFallbackShown=true;
+    drawJourney(journey,{fit:false});
+    timetableElement('timetableMapNotice').textContent=t('current.scheduledMap');
+  }
   // Keep a selected, unmatched train truthful across loss and recovery. The
   // schematic is restored on reappearance without moving the user's map.
   function drawUnmatchedCurrent(vehicle,{focus=false}={}) {
+    state.scheduledFallbackShown=false;
     clearRouteDrawing();
     if(!vehicle) {
+      const scheduled=state.current.status==='ready' && state.index ? scheduledJourneyForTrain(state.index,state.current.selectedVehicle,Date.now()) : null;
+      if(scheduled){drawScheduledFallback(scheduled);return;}
       armSelectedLinePulse('');
       timetableElement('timetableJourneyMeta').textContent=currentSelectionUnavailable();
       timetableElement('timetableMapNotice').textContent=t('current.noPosition');
@@ -960,12 +995,13 @@ export async function initializeTimetableView(setupBasemap) {
     live.vehicles=summary?.usable ? summary.vehicles : [];
     live.matches=state.index ? matchLiveJourneys(state.index,live.vehicles,Date.now()) : new Map();
     const selectedVehicle=live.vehicles.find(v=>v.id===live.selectedId);
+    if(selectedVehicle && live.selectedId)live.selectedVehicle=selectedVehicle;
     let releasedSelection=false;
     // A train id can be reused for another run. Never attach that new point to
     // an old selected itinerary if its route or unique service date changes.
     if(selectedVehicle && (currentIdentity(selectedVehicle)!==live.selectedSignature ||
        (live.selectedKey && live.matches.get(live.selectedId)?.key!==live.selectedKey))) {
-      live.selectedId=null;live.selectedKey=null;live.selectedSignature='';live.pendingMatch=false;releasedSelection=true;
+      live.selectedId=null;live.selectedVehicle=null;live.selectedKey=null;live.selectedSignature='';live.pendingMatch=false;releasedSelection=true;
       if(!state.selected){
         drawUnmatchedCurrent(null);
         timetableElement('timetableJourneyMeta').textContent=t('current.identityLost');
@@ -1033,7 +1069,7 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function selectCurrent(id) {
     const live=state.current,vehicle=live.vehicles.find(v=>v.id===id);if(!vehicle)return;
-    live.selectedId=id;live.selectedKey=null;live.selectedSignature=currentIdentity(vehicle);live.pendingMatch=!state.index && state.timetableStatus==='loading';
+    live.selectedId=id;live.selectedVehicle=vehicle;live.selectedKey=null;live.selectedSignature=currentIdentity(vehicle);live.pendingMatch=!state.index && state.timetableStatus==='loading';
     const journey=live.matches.get(id);
     state.windowEnd=Date.now();timetableElement('timetableRange').value='1440';
     if(journey) {
