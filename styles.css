@@ -306,7 +306,8 @@ html[data-theme="dark"] .live-popup .live-motion-caution,html[data-theme="dark"]
 .timetable-controls .section-title{margin-bottom:14px}
 .timetable-time-row{display:flex;flex-direction:column;gap:4px}
 .timetable-time-row output{font-size:20px;font-weight:850;letter-spacing:-.035em;color:#294c41;font-variant-numeric:tabular-nums}
-.timetable-range{display:block;width:100%;margin:17px 0 5px;accent-color:#2c9986;cursor:pointer}
+.timetable-scrubber{flex:none;padding:10px 14px;border:1px solid #e0e9df;border-radius:7px;background:#fff}.timetable-scrubber[hidden]{display:none}.timetable-scrubber-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.timetable-scrubber-head output{font-size:13px;font-weight:800;color:#205c50;font-variant-numeric:tabular-nums}.timetable-scrub-range{margin:8px 0 4px;min-height:32px}.timetable-scrubber .timetable-range-labels{justify-content:space-between}.timetable-scrubber-note{margin:6px 0 0;font-size:10px;line-height:1.4;color:#668071}html[data-theme="dark"] .timetable-scrubber{background:#17291f;border-color:#354c3c}html[data-theme="dark"] .timetable-scrubber-head output{color:#8cdeb5}html[data-theme="dark"] .timetable-scrubber-note{color:#b3cbbb}
+  .timetable-range{display:block;width:100%;margin:17px 0 5px;accent-color:#2c9986;cursor:pointer}
 .timetable-range:focus-visible,.timetable-search:focus-visible{outline:3px solid #58b5a5;outline-offset:3px}
 .timetable-range-labels{display:flex;justify-content:space-between;gap:8px;color:#87998d;font-size:9px;font-weight:700;font-variant-numeric:tabular-nums}
 .timetable-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:13px 0 20px}
@@ -500,6 +501,7 @@ html[data-theme="dark"] .timetable-line-pass strong{color:#e7f7ee}
   .timetable-layout[data-tab="map"] .timetable-detail{order:1}
   .timetable-layout[data-tab="map"] .timetable-map-header{order:2}
   .timetable-layout[data-tab="map"] .timetable-map-wrap{order:3;height:36vh;min-height:220px}
+  .timetable-layout[data-tab="map"] .timetable-scrubber{order:4}
 }
 html[data-theme="dark"] .legend-toggle,html[data-theme="dark"] .source-status span{color:#c5ddd0}
 html[data-theme="dark"] .source-status span{background:#1a2c24;border-color:#3b5347}
