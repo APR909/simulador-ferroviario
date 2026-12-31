@@ -8,7 +8,7 @@ import { followedTrainName, stationNamesMatch, timetablePatternLabel, stopProgre
 import { buildTimetableLines, lineById, vehicleOnTimetableLine, lineBoardPasses, timetableStationCode, mergeLineCirculations, pickDefaultTimetableLine, searchTimetableLines, lineSearchTokens, timetableLineEndpoints, stationForLineQuery } from './timetable-lines.js?v=50';
 import { loadSpainNetwork, armSelectedLinePulse, selectedLineClass } from './route-track.js?v=27';
 import { bindPopupOverlayGuard } from './map-popup.js?v=28';
-import { buildFocusTrackPath, estimateFocusProgress, focusDistanceMeters, nearestFocusPointOnPath, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=50';
+import { focusPointAtAlong, buildFocusTrackPath, estimateFocusProgress, focusDistanceMeters, nearestFocusPointOnPath, focusCanEnter, focusCorridorFeatures, focusJourneyStops, focusLineStops, focusNextStopSummary, focusPathSourceLabel, focusRouteLatLngs, focusSegmentBasis, focusSegmentLabel, locateFocusTrain, makeFocusGpsMotion, sampleFocusGpsMotion } from './timetable-focus.js?v=50';
 import { t, localeTag, formatLocaleNumber, basisLabel } from './i18n.js';
 import { liveApiUrl } from './host.js?v=50';
 import { validLtvSnapshot, ltvFreshness } from './limitations.js?v=50';
@@ -138,8 +138,10 @@ export async function initializeTimetableView(setupBasemap) {
   window.visualViewport?.addEventListener('resize',onViewportChange);
   window.visualViewport?.addEventListener('scroll',onViewportChange);
   window.addEventListener('orientationchange',onViewportChange);
+  let lastTimetablePanel='current',scrubReady=false;
   function setTimetableTab(tab) {
     if (!['current','line','timeline','map'].includes(tab)) tab='current';
+    if (tab!=='map') lastTimetablePanel=tab;
     timetableLayout?.setAttribute('data-tab', tab);
     for (const button of document.querySelectorAll('[data-timetable-tab]')) {
       const selected=button.dataset.timetableTab===tab;
@@ -148,19 +150,22 @@ export async function initializeTimetableView(setupBasemap) {
     }
     if (tab==='line') renderLinePanel();
     scheduleTimetableMapRefresh();
+    if (scrubReady) updateScrubberVisibility();
   }
   for (const button of document.querySelectorAll('[data-timetable-tab]')) {
     button.addEventListener('click',()=>setTimetableTab(button.dataset.timetableTab));
   }
   setTimetableTab(window.matchMedia('(max-width:650px)').matches ? 'current' : 'current');
 
+  const TIMETABLE_RANGE_MAX=1500,TIMETABLE_NOW_VALUE=1440,TIMETABLE_FUTURE_MS=60*60*1000;
   function updateClock() {
-    const range=timetableElement('timetableRange'),value=Math.max(0,Math.min(1440,Number(range.value)||0));
+    const range=timetableElement('timetableRange'),value=Math.max(0,Math.min(TIMETABLE_RANGE_MAX,Number(range.value)||0));
     const instant=state.windowEnd-TIMETABLE_WINDOW_MS+value*60000;
     timetableElement('timetableTime').textContent=formatTimetableTime(instant);
     range.setAttribute('aria-valuetext',t('timeline.madrid',{time:formatTimetableTime(instant)}));
     timetableElement('timetableStart').textContent=formatTimetableTime(state.windowEnd-TIMETABLE_WINDOW_MS);
-    timetableElement('timetableEnd').textContent=t('timeline.nowSuffix',{time:formatTimetableTime(state.windowEnd)});
+    timetableElement('timetableEnd').textContent=t('timeline.nowSuffix',{time:formatTimetableTime(state.windowEnd)})+' +1 h';
+    syncScrubber(value,instant);
     return instant;
   }
   function currentDescription(journey) {
@@ -186,6 +191,7 @@ export async function initializeTimetableView(setupBasemap) {
     timetableElement('timetableMore').textContent=t('journey.more',{n:Math.max(0,state.results.length-state.limit)});
   }
   function resetSelection() {
+    if(scrubReady)scheduleScrubIcon();
     state.selectionVersion++;stopAuto();state.selected=null;state.current.selectedId=null;state.current.selectedVehicle=null;state.current.selectedKey=null;state.current.selectedSignature='';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=false;state.markers.clear();clearRouteDrawing();
     timetableElement('timetableJourneyHeading').textContent=t('detail.select');
     timetableElement('timetableJourneyMeta').textContent=t('detail.meta');
@@ -569,7 +575,9 @@ export async function initializeTimetableView(setupBasemap) {
     const instant=updateClock();
     if(!state.index)return;
     const av=timetableElement('timetableAV').checked,commuter=timetableElement('timetableCommuter').checked;
-    state.results=findTimetableJourneys(state.index,instant,{query:timetableElement('timetableSearch').value,av,commuter});
+    // 24 h mode: only journeys already finished or finishing within the next hour.
+    const horizon=Date.now()+TIMETABLE_FUTURE_MS;
+    state.results=findTimetableJourneys(state.index,instant,{query:timetableElement('timetableSearch').value,av,commuter}).filter(journey=>journey.arrival<=horizon);
     const day=madridCalendarDate(instant), sources=state.index.metadata.sources;
     const enabled=sources.filter((_,i)=>i===0?av:commuter);
     const missing=enabled.filter(source=>!day || !source.included_from || !source.included_until || day<source.included_from || day>source.included_until ||
@@ -595,6 +603,97 @@ export async function initializeTimetableView(setupBasemap) {
     }
     renderList();
   }
+
+  // 24 h map scrubber: one time value shared with #timetableRange, shown under
+  // the map. The selected journey's icon follows its scheduled times along the
+  // drawn route; it is a timetable position, never a GPS observation.
+  const scrubLayer=L.layerGroup().addTo(map);
+  const scrub={marker:null,frame:null,path:null,pathKey:'',pendingKey:''};
+  function timelineModeActive() {
+    const tab=timetableLayout?.getAttribute('data-tab');
+    return tab==='timeline' || (tab==='map' && lastTimetablePanel==='timeline');
+  }
+  function scrubInstant() {
+    const value=Math.max(0,Math.min(TIMETABLE_RANGE_MAX,Number(timetableElement('timetableRange').value)||0));
+    return state.windowEnd-TIMETABLE_WINDOW_MS+value*60000;
+  }
+  function syncScrubber(value,instant) {
+    const scrubber=timetableElement('timetableScrub');
+    if(!scrubber)return;
+    scrubber.value=String(value);
+    scrubber.disabled=timetableElement('timetableRange').disabled;
+    const future=instant>Date.now()+30000;
+    const text=formatTimetableTime(instant)+' · '+t(future?'scrub.future':'scrub.scheduled');
+    timetableElement('timetableScrubTime').textContent=text;
+    scrubber.setAttribute('aria-valuetext',t('timeline.madrid',{time:text}));
+    timetableElement('timetableScrubStart').textContent=formatTimetableTime(state.windowEnd-TIMETABLE_WINDOW_MS);
+  }
+  function updateScrubberVisibility() {
+    const box=timetableElement('timetableScrubber');
+    if(!box)return;
+    box.hidden=!timelineModeActive() || Boolean(state.focus?.active);
+    scheduleScrubIcon();
+  }
+  function scrubStops(journey) {
+    return journey.pattern.visits.map(visit=>({
+      latitude:visit.station.latitude,longitude:visit.station.longitude,
+      arrival:journey.serviceStart+visit.arrival*1000,departure:journey.serviceStart+visit.departure*1000,
+      arrivalBasis:'programada',departureBasis:'programada'}));
+  }
+  function scrubPoint(journey,stops,instant) {
+    const progress=estimateFocusProgress(stops,instant);
+    const path=scrub.path;
+    if(path?.points?.length>=2 && path.stopAlong?.length===stops.length) {
+      if(progress.status==='before')return path.points[0];
+      if(progress.status==='after')return path.points.at(-1);
+      const from=path.stopAlong[progress.fromIndex]??0,to=path.stopAlong[progress.toIndex]??path.length;
+      return focusPointAtAlong(path.points,progress.dwell?from:from+(to-from)*progress.fraction);
+    }
+    const a=stops[progress.fromIndex],b=stops[progress.toIndex];
+    if(!a||!b)return null;
+    const f=progress.dwell?0:progress.fraction;
+    return [a.latitude+(b.latitude-a.latitude)*f,a.longitude+(b.longitude-a.longitude)*f];
+  }
+  function renderScrubIcon() {
+    scrub.frame=null;
+    const journey=state.selected;
+    const box=timetableElement('timetableScrubber');
+    if(!journey || !box || box.hidden) {
+      if(scrub.marker){scrubLayer.clearLayers();scrub.marker=null;}
+      return;
+    }
+    const points=journey.pattern.visits.map(v=>[v.station.latitude,v.station.longitude]);
+    const kind=journey.pattern.feed===1?'commuter':'';
+    const key=trackPathKey(points,kind);
+    if(scrub.pathKey!==key) {
+      scrub.pathKey=key;scrub.path=corridorPathCache.get(key)||null;
+      if(!scrub.path && scrub.pendingKey!==key) {
+        scrub.pendingKey=key;
+        requestTrackPath(points,kind).then(path=>{
+          if(scrub.pendingKey===key)scrub.pendingKey='';
+          if(scrub.pathKey===key){scrub.path=path;scheduleScrubIcon();}
+        }).catch(()=>{if(scrub.pendingKey===key)scrub.pendingKey='';});
+      }
+    }
+    const stops=scrubStops(journey),instant=scrubInstant();
+    const point=scrubPoint(journey,stops,instant);
+    if(!point || !point.every(Number.isFinite))return;
+    if(!scrub.marker) {
+      scrub.marker=L.marker(point,{icon:selectedTrainIcon(),keyboard:false,interactive:true,zIndexOffset:950}).addTo(scrubLayer);
+      scrub.marker.__vialabScrubTrain=true;
+    } else scrub.marker.setLatLng(point);
+    const basis=t(instant>Date.now()+30000?'scrub.future':'scrub.scheduled');
+    const title=t('scrub.trainTitle',{name:timetablePatternLabel(journey),basis,time:formatTimetableTime(instant)});
+    scrub.marker.setTooltipContent?.(title);
+    if(!scrub.marker.getTooltip())scrub.marker.bindTooltip(title);
+    const el=scrub.marker.getElement();
+    if(el){el.title=title;el.dataset.scrubTime=String(Math.round(instant));el.dataset.scrubLat=point[0].toFixed(6);el.dataset.scrubLng=point[1].toFixed(6);}
+  }
+  function scheduleScrubIcon() {
+    if(scrub.frame!==null)return;
+    scrub.frame=requestAnimationFrame(renderScrubIcon);
+  }
+  scrubReady=true;updateScrubberVisibility();
   function updateJourneyMapNotice() {
     if(state.scheduledFallbackShown)return;
     const tracked=trackLayer.getLayers().length>0;
@@ -735,7 +834,7 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function selectJourney(journey,{liveId=null}={}) {
     if(!liveId)liveId=liveIdForJourney(state.current.matches,journey?.key);
-    state.selectionVersion++;stopAuto();state.selected=journey;state.current.selectedId=liveId;state.current.selectedKey=liveId ? journey.key : null;state.current.selectedSignature=liveId ? currentIdentity(state.current.vehicles.find(v=>v.id===liveId)) : '';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=true;
+    state.selectionVersion++;stopAuto();state.selected=journey;state.current.selectedId=liveId;if(scrubReady)scheduleScrubIcon();state.current.selectedKey=liveId ? journey.key : null;state.current.selectedSignature=liveId ? currentIdentity(state.current.vehicles.find(v=>v.id===liveId)) : '';state.current.pendingMatch=false;state.boardValues.clear();state.stationStates.clear();state.lastCycle=null;state.firstCycle=true;
     renderLinePanel();
     timetableElement('timetableJourneyHeading').textContent=selectedTrainName(journey);
     const pattern=timetablePatternLabel(journey);
@@ -1069,6 +1168,7 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function selectCurrent(id) {
     const live=state.current,vehicle=live.vehicles.find(v=>v.id===id);if(!vehicle)return;
+    scheduleScrubIcon();
     live.selectedId=id;live.selectedVehicle=vehicle;live.selectedKey=null;live.selectedSignature=currentIdentity(vehicle);live.pendingMatch=!state.index && state.timetableStatus==='loading';
     const journey=live.matches.get(id);
     state.windowEnd=Date.now();timetableElement('timetableRange').value='1440';
@@ -1648,7 +1748,7 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function enterFocusMode() {
     if(!focusAvailable() || state.focus.active)return;
-    state.focus.active=true;
+    state.focus.active=true;updateScrubberVisibility();
     state.focus.restore=document.activeElement;
     document.body.classList.add('is-timetable-focus');
     timetableLayout?.classList.add('is-focus');
@@ -1666,7 +1766,7 @@ export async function initializeTimetableView(setupBasemap) {
   }
   function exitFocusMode() {
     if(!state.focus.active)return;
-    state.focus.active=false;
+    state.focus.active=false;updateScrubberVisibility();
     clearInterval(state.focus.ticker);state.focus.ticker=null;
     clearFocusAlertMarkers();state.focus.alertKey='';
     const alertBox=timetableElement('timetableFocusAlert');if(alertBox){alertBox.hidden=true;alertBox.replaceChildren();}
@@ -1721,17 +1821,21 @@ export async function initializeTimetableView(setupBasemap) {
   });
   timetableElement('timetableLineMore').addEventListener('click',()=>{state.line.limit+=12;fillLineList();});
   timetableElement('timetableLineStation').addEventListener('change',()=>chooseLineStation(timetableElement('timetableLineStation').value));
-  timetableElement('timetableRange').addEventListener('input',()=>{state.limit=12;updateResults();});
+  timetableElement('timetableRange').addEventListener('input',()=>{state.limit=12;updateResults({preserveSelection:true});scheduleScrubIcon();});
+  timetableElement('timetableScrub').addEventListener('input',()=>{
+    timetableElement('timetableRange').value=timetableElement('timetableScrub').value;
+    state.limit=12;updateResults({preserveSelection:true});scheduleScrubIcon();
+  });
   timetableElement('timetableSearch').addEventListener('input',()=>{state.limit=12;updateResults();});
   for(const id of ['timetableAV','timetableCommuter'])timetableElement(id).addEventListener('change',()=>{state.limit=12;updateResults();});
   timetableElement('timetableMore').addEventListener('click',()=>{state.limit+=12;renderList();});
   timetableElement('timetableBoardRefresh').addEventListener('click',()=>{refreshBoards();refreshCurrentFleet({force:true});});
   timetableElement('timetableLineRefresh').addEventListener('click',()=>refreshLineBoard({force:true}));
   function advanceWindow() {
-    const range=timetableElement('timetableRange'),wasNow=Number(range.value)>=1439,previous=state.windowEnd-TIMETABLE_WINDOW_MS+Number(range.value)*60000;
+    const range=timetableElement('timetableRange'),wasNow=Number(range.value)===TIMETABLE_NOW_VALUE,previous=state.windowEnd-TIMETABLE_WINDOW_MS+Number(range.value)*60000;
     state.windowEnd=Date.now();
-    range.value=String(wasNow?1440:Math.max(0,Math.min(1440,Math.round((previous-(state.windowEnd-TIMETABLE_WINDOW_MS))/60000))));
-    updateResults({preserveSelection:true});
+    range.value=String(wasNow?TIMETABLE_NOW_VALUE:Math.max(0,Math.min(TIMETABLE_RANGE_MAX,Math.round((previous-(state.windowEnd-TIMETABLE_WINDOW_MS))/60000))));
+    updateResults({preserveSelection:true});scheduleScrubIcon();
   }
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){pauseAuto();stopCurrentPolling();stopLinePolling();}
@@ -1739,7 +1843,7 @@ export async function initializeTimetableView(setupBasemap) {
   });
   for(const button of document.querySelectorAll('[data-timetable-offset]'))button.addEventListener('click',()=>{
     state.windowEnd=Date.now();timetableElement('timetableRange').value=String(1440-Number(button.dataset.timetableOffset)*60);
-    state.limit=12;updateResults();
+    state.limit=12;updateResults({preserveSelection:true});scheduleScrubIcon();
   });
   setInterval(()=>{
     if(document.hidden || timetableElement('timetableView').hidden)return;
@@ -1761,7 +1865,7 @@ export async function initializeTimetableView(setupBasemap) {
       const date=Number.isFinite(captured)?formatTimetableTime(captured):t('dataset.unknownDate');
       state.statusBase=t('dataset.snapshot',{date,avFrom:timetableDateLabel(av.included_from),avUntil:timetableDateLabel(av.included_until),cerFrom:timetableDateLabel(cer.included_from),cerUntil:timetableDateLabel(cer.included_until)});
       state.datasetMeta={av,cer,captured};
-      timetableElement('timetableRange').disabled=false;timetableElement('timetableSearch').disabled=false;
+      timetableElement('timetableRange').disabled=false;timetableElement('timetableSearch').disabled=false;updateClock();scheduleScrubIcon();
       state.line.groups=buildTimetableLines(state.index);
       updateResults({preserveSelection:true});
       renderLinePanel();
